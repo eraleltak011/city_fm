@@ -7,7 +7,8 @@ import { CONFIG } from './config.js';
 export const state = {
   location: 'bayshore',
   mood: 'midnight',
-  cameraMode: 'aerial',
+  screenFilter: 'nostalgia',
+  cameraMode: 'highway',
   speedKmh: 120,
   laneIndex: 0,
   carX: CONFIG.LANE_X[0],
@@ -30,7 +31,7 @@ export const state = {
   pointerDownTime: 0,
   pointerStart: { x: 0, y: 0 },
   lastPointer: { x: 0, y: 0 },
-  isPanelOpen: true,
+  isPanelOpen: false,
   isZen: false,
   isSwitchingLocation: false
 };

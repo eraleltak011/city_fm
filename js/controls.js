@@ -4,7 +4,7 @@
 
 import { CONFIG, MOODS, BAND_CONFIG } from './config.js';
 import { state, showToast } from './state.js';
-import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment } from './graphics.js';
+import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect } from './graphics.js';
 import { updateSkyTexture, updateCelestial, waterPlane, roadMat } from './environment.js';
 import { bayshoreGroup } from './bayshore.js';
 import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
@@ -38,6 +38,52 @@ export function applyMood(moodKey) {
 
   document.querySelectorAll('.mood-btn').forEach(btn => {
     btn.classList.toggle('pill-active', btn.dataset.mood === moodKey);
+  });
+}
+
+export const FILTER_CONFIG = {
+  none: {
+    name: 'OFF',
+    toast: '✨ フィルター: OFF (通常表示)',
+    className: '',
+    chromaOffset: [0.0005, 0.00025]
+  },
+  vhs: {
+    name: '80s VHS',
+    toast: '📼 フィルター: 80s VHSビデオ・走査線',
+    className: 'filter-vhs',
+    chromaOffset: [0.0028, 0.0014]
+  },
+  cyber: {
+    name: 'Cyber Neon',
+    toast: '⚡ フィルター: Cyber Neon・シンセウェイブ',
+    className: 'filter-cyber',
+    chromaOffset: [0.0016, 0.0008]
+  },
+  nostalgia: {
+    name: 'Tokyo 1989',
+    toast: '🎞️ フィルター: Tokyo 1989・シティポップフィルム',
+    className: 'filter-nostalgia',
+    chromaOffset: [0.0008, 0.0004]
+  }
+};
+
+export function applyFilter(filterKey) {
+  state.screenFilter = filterKey;
+  const cfg = FILTER_CONFIG[filterKey] || FILTER_CONFIG.none;
+  const layer = document.getElementById('screen-filter-layer');
+  if (layer) {
+    layer.className = cfg.className;
+  }
+  const readout = document.getElementById('filter-name-readout');
+  if (readout) {
+    readout.textContent = cfg.name;
+  }
+  if (chromaEffect && chromaEffect.offset) {
+    chromaEffect.offset.set(cfg.chromaOffset[0], cfg.chromaOffset[1]);
+  }
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.classList.toggle('pill-active', btn.dataset.filter === filterKey);
   });
 }
 
@@ -129,6 +175,14 @@ export function initControls() {
     });
   });
 
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const fKey = btn.dataset.filter;
+      applyFilter(fKey);
+      showToast(FILTER_CONFIG[fKey].toast);
+    });
+  });
+
   const radioPowerBtn = document.getElementById('radio-power-btn');
   if (radioPowerBtn) {
     radioPowerBtn.addEventListener('click', () => {
@@ -216,6 +270,13 @@ export function initControls() {
   window.addEventListener('keydown', (e) => {
     if (e.key.toLowerCase() === 'l') applyLocation(state.location === 'bayshore' ? 'shinjuku' : 'bayshore', true);
     else if (e.key.toLowerCase() === 'm') { state.isRadioOn ? turnRadioOff() : turnRadioOn(state.radioBand); }
+    else if (e.key.toLowerCase() === 'f') {
+      const keys = ['none', 'vhs', 'cyber', 'nostalgia'];
+      const nextIdx = (keys.indexOf(state.screenFilter) + 1) % keys.length;
+      const nextKey = keys[nextIdx];
+      applyFilter(nextKey);
+      showToast(FILTER_CONFIG[nextKey].toast);
+    }
     else if (e.key === '[') { playStaticNoise(); if (state.isRadioOn) tuneStation(radioState.index - 1, true); }
     else if (e.key === ']') { playStaticNoise(); if (state.isRadioOn) tuneStation(radioState.index + 1, true); }
   });
@@ -266,4 +327,7 @@ export function initControls() {
     if (e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY);
   }, { passive: true });
   window.addEventListener('touchend', () => onUp());
+
+  updatePanelOpenState(state.isPanelOpen);
+  applyFilter(state.screenFilter || 'nostalgia');
 }
