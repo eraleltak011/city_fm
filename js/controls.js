@@ -161,6 +161,7 @@ export function initControls() {
     btn.addEventListener('click', () => {
       state.cameraMode = btn.dataset.cam;
       state.orbitYaw = 0;
+      state.orbitPitch = btn.dataset.cam === 'highway' ? -0.06 : 0.08;
       document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('pill-active', b.dataset.cam === state.cameraMode));
     });
   });
@@ -271,7 +272,7 @@ export function initControls() {
     if (e.key.toLowerCase() === 'l') applyLocation(state.location === 'bayshore' ? 'shinjuku' : 'bayshore', true);
     else if (e.key.toLowerCase() === 'm') { state.isRadioOn ? turnRadioOff() : turnRadioOn(state.radioBand); }
     else if (e.key.toLowerCase() === 'f') {
-      const keys = ['none', 'vhs', 'cyber', 'nostalgia'];
+      const keys = ['vhs', 'nostalgia', 'cyber', 'none'];
       const nextIdx = (keys.indexOf(state.screenFilter) + 1) % keys.length;
       const nextKey = keys[nextIdx];
       applyFilter(nextKey);
@@ -329,5 +330,5 @@ export function initControls() {
   window.addEventListener('touchend', () => onUp());
 
   updatePanelOpenState(state.isPanelOpen);
-  applyFilter(state.screenFilter || 'nostalgia');
+  applyFilter(state.screenFilter || 'vhs');
 }

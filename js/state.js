@@ -7,7 +7,7 @@ import { CONFIG } from './config.js';
 export const state = {
   location: 'bayshore',
   mood: 'midnight',
-  screenFilter: 'nostalgia',
+  screenFilter: 'vhs',
   cameraMode: 'highway',
   speedKmh: 120,
   laneIndex: 0,
@@ -26,7 +26,7 @@ export const state = {
   radioVolume: 0.75,
   beatEnergy: 0,
   orbitYaw: 0,
-  orbitPitch: 0.08,
+  orbitPitch: -0.06,
   isDragging: false,
   pointerDownTime: 0,
   pointerStart: { x: 0, y: 0 },
