@@ -64,33 +64,37 @@ export const sharedMat = {
 // 航空障害灯用共有HDRネオンマテリアル（全塔一括で同調明滅制御）
 export const aviationBeaconMat = makeHDRNeonMat(0xff1828, 3.2);
 
-// ネオン看板テクスチャ生成ヘルパー
+// ネオン看板・標識テクスチャ生成ヘルパー（1024x256高精細＆異方性フィルタリングanisotropy=8で斜め視点でも文字クッキリ）
 export function createSignTexture(text, bg, fg, border, vertical = false) {
   const c = document.createElement('canvas');
-  c.width = vertical ? 128 : 512;
-  c.height = vertical ? 512 : 128;
+  c.width = vertical ? 256 : 1024;
+  c.height = vertical ? 1024 : 256;
   const ctx = c.getContext('2d');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, c.width, c.height);
   ctx.strokeStyle = border;
-  ctx.lineWidth = 10;
-  ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
+  ctx.lineWidth = 18;
+  ctx.strokeRect(14, 14, c.width - 28, c.height - 28);
   ctx.fillStyle = fg;
   ctx.shadowColor = border;
-  ctx.shadowBlur = 18;
+  ctx.shadowBlur = 24;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if (vertical) {
     const chars = Array.from(text);
-    const step = (c.height - 70) / Math.max(1, chars.length);
-    ctx.font = `900 ${Math.min(62, Math.floor(step * 0.82))}px "Noto Sans JP", sans-serif`;
-    chars.forEach((ch, idx) => ctx.fillText(ch, c.width / 2, 46 + idx * step + step * 0.35));
+    const step = (c.height - 120) / Math.max(1, chars.length);
+    ctx.font = `900 ${Math.min(120, Math.floor(step * 0.82))}px "Noto Sans JP", sans-serif`;
+    chars.forEach((ch, idx) => ctx.fillText(ch, c.width / 2, 88 + idx * step + step * 0.35));
   } else {
-    ctx.font = `900 ${text.length > 9 ? 44 : 56}px "Noto Sans JP", "Orbitron", sans-serif`;
-    ctx.fillText(text, c.width / 2, c.height / 2 + 2);
+    ctx.font = `900 ${text.length > 9 ? 88 : 110}px "Noto Sans JP", "Orbitron", sans-serif`;
+    ctx.fillText(text, c.width / 2, c.height / 2 + 4);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
   return tex;
 }
 
@@ -443,6 +447,10 @@ export function createRooftopAdTexture(options = {}) {
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
   return tex;
 }
 

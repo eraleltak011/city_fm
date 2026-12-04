@@ -7,7 +7,7 @@ import { CONFIG } from './config.js';
 export const state = {
   location: 'bayshore',
   mood: 'midnight',
-  cameraMode: 'highway',
+  cameraMode: 'aerial',
   speedKmh: 120,
   laneIndex: 0,
   carX: CONFIG.LANE_X[0],
