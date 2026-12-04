@@ -249,10 +249,10 @@ function animate() {
     const r = 11.2 * distScale;
     _camTargetPos.set(
       state.carX * 0.72 + Math.sin(state.orbitYaw) * r,
-      3.9 + state.orbitPitch * 5.5,
+      2.7 + state.orbitPitch * 5.0,
       playerZ + Math.cos(state.orbitYaw) * r
     );
-    _camLookAt.set(state.carX * 0.55 + aheadCurveShift, 2.8 + aheadSlopeShift, -36);
+    _camLookAt.set(state.carX * 0.55 + aheadCurveShift, 2.2 + aheadSlopeShift, -36);
   } else if (state.cameraMode === 'aerial') {
     const r = 34 * distScale;
     _camTargetPos.set(
