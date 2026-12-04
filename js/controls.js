@@ -5,7 +5,7 @@
 import { CONFIG, MOODS, BAND_CONFIG } from './config.js';
 import { state, showToast } from './state.js';
 import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment } from './graphics.js';
-import { updateSkyTexture, waterPlane, roadMat } from './environment.js';
+import { updateSkyTexture, updateCelestial, waterPlane, roadMat } from './environment.js';
 import { bayshoreGroup } from './bayshore.js';
 import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
 import { radioState, updateRadioHUD, turnRadioOn, turnRadioOff, tuneStation, playStaticNoise } from './radio.js';
@@ -15,6 +15,7 @@ export function applyMood(moodKey) {
   state.mood = moodKey;
   const m = MOODS[moodKey];
   updateSkyTexture(moodKey);
+  updateCelestial(moodKey);
   rebuildEnvironment(moodKey);
   scene.fog.color.setHex(m.fogColor);
   scene.fog.density = m.fogDensity;

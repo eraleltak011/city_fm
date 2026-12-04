@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { MOODS } from './config.js';
+import { state } from './state.js';
 import { scene } from './graphics.js';
 
 export const skyCanvas = document.createElement('canvas');
@@ -50,34 +51,121 @@ export const starField = new THREE.Points(
 );
 scene.add(starField);
 
-// レトロサン
+// 天体（夕日のレトロサン / 深夜の黄色い月 / 雨天の霞む月）
 export const sunCanvas = document.createElement('canvas');
 sunCanvas.width = 512; sunCanvas.height = 512;
-(() => {
-  const ctx = sunCanvas.getContext('2d');
-  const g = ctx.createLinearGradient(0, 40, 0, 470);
-  g.addColorStop(0, '#fff49b');
-  g.addColorStop(0.42, '#ff9852');
-  g.addColorStop(0.78, '#ff3ca6');
-  g.addColorStop(1, '#7c1788');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(256, 256, 224, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalCompositeOperation = 'destination-out';
-  for (let i = 0; i < 7; i++) {
-    const y = 285 + i * 26;
-    ctx.fillRect(0, y, 512, 4 + i * 2.4);
-  }
-})();
 export const sunTex = new THREE.CanvasTexture(sunCanvas);
 sunTex.colorSpace = THREE.SRGBColorSpace;
+
 export const retroSun = new THREE.Mesh(
   new THREE.PlaneGeometry(135, 135),
   new THREE.MeshBasicMaterial({ map: sunTex, transparent: true, fog: false, depthWrite: false, toneMapped: false })
 );
-retroSun.position.set(0, 64, -440);
+retroSun.position.set(85, 120, -440);
 scene.add(retroSun);
+
+export function updateCelestial(moodKey) {
+  const ctx = sunCanvas.getContext('2d');
+  ctx.clearRect(0, 0, 512, 512);
+
+  if (moodKey === 'sunset') {
+    state.celestialBaseX = 0;
+    state.celestialBaseY = 64;
+    retroSun.scale.set(1.0, 1.0, 1.0);
+    const g = ctx.createLinearGradient(0, 40, 0, 470);
+    g.addColorStop(0, '#fff49b');
+    g.addColorStop(0.42, '#ff9852');
+    g.addColorStop(0.78, '#ff3ca6');
+    g.addColorStop(1, '#7c1788');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(256, 256, 224, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 7; i++) {
+      const y = 285 + i * 26;
+      ctx.fillRect(0, y, 512, 4 + i * 2.4);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  } else if (moodKey === 'midnight') {
+    // 澄み切ったミッドナイトの夜空高く右上に浮かぶ、上品で小さな黄金の月（以前の半分のサイズ）
+    state.celestialBaseX = 85;
+    state.celestialBaseY = 120;
+    retroSun.scale.set(0.18, 0.18, 0.18);
+
+    // 外周の柔らかな月光グロー（ハロ）
+    const glow = ctx.createRadialGradient(256, 256, 120, 256, 256, 250);
+    glow.addColorStop(0, 'rgba(255, 235, 120, 0.65)');
+    glow.addColorStop(0.35, 'rgba(255, 215, 60, 0.25)');
+    glow.addColorStop(0.7, 'rgba(255, 195, 30, 0.08)');
+    glow.addColorStop(1, 'rgba(255, 180, 0, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(256, 256, 250, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 月球本体（温かみのある鮮やかな黄色・ゴールドのグラデーション）
+    const moonGrad = ctx.createRadialGradient(235, 230, 20, 256, 256, 140);
+    moonGrad.addColorStop(0.0, '#fffde6');
+    moonGrad.addColorStop(0.35, '#ffea75');
+    moonGrad.addColorStop(0.75, '#ffd233');
+    moonGrad.addColorStop(0.96, '#f0a500');
+    moonGrad.addColorStop(1.0, '#d98b00');
+    ctx.fillStyle = moonGrad;
+    ctx.beginPath();
+    ctx.arc(256, 256, 140, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 月面の静かな海の陰影
+    ctx.fillStyle = 'rgba(215, 140, 15, 0.2)';
+    const maria = [
+      { x: 215, y: 220, r: 42 },
+      { x: 275, y: 210, r: 35 },
+      { x: 295, y: 260, r: 36 },
+      { x: 235, y: 288, r: 46 },
+      { x: 198, y: 262, r: 28 }
+    ];
+    for (const m of maria) {
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 縁の微かな光彩リング
+    ctx.strokeStyle = 'rgba(255, 255, 210, 0.45)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(256, 256, 139, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    // rain: 雨雲に霞むペールイエローの月
+    state.celestialBaseX = 85;
+    state.celestialBaseY = 116;
+    retroSun.scale.set(0.16, 0.16, 0.16);
+
+    const glow = ctx.createRadialGradient(256, 256, 90, 256, 256, 250);
+    glow.addColorStop(0, 'rgba(245, 230, 160, 0.45)');
+    glow.addColorStop(0.5, 'rgba(180, 210, 240, 0.15)');
+    glow.addColorStop(1, 'rgba(100, 150, 200, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(256, 256, 250, 0, Math.PI * 2);
+    ctx.fill();
+
+    const moonGrad = ctx.createRadialGradient(240, 240, 20, 256, 256, 140);
+    moonGrad.addColorStop(0.0, 'rgba(255, 250, 210, 0.85)');
+    moonGrad.addColorStop(0.6, 'rgba(235, 210, 130, 0.7)');
+    moonGrad.addColorStop(1.0, 'rgba(160, 180, 200, 0.4)');
+    ctx.fillStyle = moonGrad;
+    ctx.beginPath();
+    ctx.arc(256, 256, 140, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  sunTex.needsUpdate = true;
+}
+
+// デフォルト初期化（Midnightの月）
+updateCelestial('midnight');
 
 // 東京湾の水面
 export const waterPlane = new THREE.Mesh(

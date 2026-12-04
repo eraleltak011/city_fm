@@ -17,6 +17,8 @@ export const state = {
   lapCount: 1,
   courseCurveX: 0,
   courseSlopeY: 0,
+  celestialBaseX: 85,
+  celestialBaseY: 120,
   isRadioOn: false,
   isRadioPlaying: false,
   radioBand: 'citypop',
