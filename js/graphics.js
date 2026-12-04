@@ -7,7 +7,6 @@ import {
   EffectComposer,
   RenderPass,
   EffectPass,
-  BloomEffect,
   ChromaticAberrationEffect,
   VignetteEffect,
   ToneMappingEffect,
@@ -15,7 +14,7 @@ import {
   SMAAEffect,
   SMAAPreset
 } from 'postprocessing';
-import { CONFIG, MOODS } from './config.js';
+import { CONFIG, MOODS, isMobileDevice } from './config.js';
 
 export const canvas = document.getElementById('city-canvas');
 
@@ -36,11 +35,10 @@ scene.fog = new THREE.FogExp2(MOODS.midnight.fogColor, MOODS.midnight.fogDensity
 
 export const isPortrait = () => window.innerHeight > window.innerWidth;
 export const camera = new THREE.PerspectiveCamera(isPortrait() ? 64 : 56, window.innerWidth / window.innerHeight, 0.2, 900);
-camera.position.set(2.3, 4.0, 16.5);
+camera.position.set(-6.9, 4.0, 16.5);
 
-// ポストプロセス（HDR MipmapBlur Bloom + SMAA + Chromatic + ACES）
+// ポストプロセス（SMAA + Chromatic Aberration + Vignette + ACES）
 export let composer = null;
-export let bloomEffect = null;
 export let chromaEffect = null;
 export let usePostProcessing = false;
 
@@ -48,23 +46,22 @@ try {
   composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
   composer.addPass(new RenderPass(scene, camera));
 
-  bloomEffect = new BloomEffect({
-    mipmapBlur: true,
-    luminanceThreshold: 0.76,
-    luminanceSmoothing: 0.24,
-    intensity: 1.05,
-    radius: 0.68
-  });
   chromaEffect = new ChromaticAberrationEffect({
     offset: new THREE.Vector2(0.0005, 0.00025),
     radialModulation: true,
     modulationOffset: 0.2
   });
   const vignetteEffect = new VignetteEffect({ darkness: 0.36, offset: 0.32 });
-  const smaaEffect = new SMAAEffect({ preset: SMAAPreset.MEDIUM });
   const toneMappingEffect = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
 
-  composer.addPass(new EffectPass(camera, bloomEffect, chromaEffect, vignetteEffect, smaaEffect, toneMappingEffect));
+  const effects = [chromaEffect, vignetteEffect];
+  // モバイル・Androidでは重いSMAAエッジ検出パスをスキップして60FPSを維持
+  if (!isMobileDevice) {
+    effects.push(new SMAAEffect({ preset: SMAAPreset.MEDIUM }));
+  }
+  effects.push(toneMappingEffect);
+
+  composer.addPass(new EffectPass(camera, ...effects));
   usePostProcessing = true;
   renderer.toneMapping = THREE.NoToneMapping;
 } catch (err) {

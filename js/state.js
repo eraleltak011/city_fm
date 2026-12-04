@@ -8,10 +8,9 @@ export const state = {
   location: 'bayshore',
   mood: 'midnight',
   cameraMode: 'highway',
-  bloomLevel: 2, // 0: OFF, 1: SOFT, 2: HIGH
   speedKmh: 120,
-  laneIndex: 2,
-  carX: CONFIG.LANE_X[2],
+  laneIndex: 0,
+  carX: CONFIG.LANE_X[0],
   carRoll: 0,
   autoEvadeCooldown: 0,
   lapDistance: 0,
