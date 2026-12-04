@@ -2,7 +2,11 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070414" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>TOKYO // MIDNIGHT CITYPOP 1989</title>
 
   <!-- Tailwind CSS -->
@@ -132,8 +136,8 @@
     </header>
 
     <!-- 下部コントロールデッキ -->
-    <div id="control-deck-wrap" class="w-full max-w-4xl mx-auto pointer-events-auto">
-      <div id="control-deck" class="city-glass rounded-3xl p-3 sm:p-4 flex flex-col gap-2.5 transition-all duration-300">
+    <div id="control-deck-wrap" class="w-full max-w-4xl mx-auto pointer-events-none">
+      <div id="control-deck" class="city-glass pointer-events-auto rounded-3xl p-3 sm:p-4 flex flex-col gap-2.5 transition-all duration-300">
 
         <!-- 80s 車載デジタルFMチューナー -->
         <div class="vfd-screen rounded-2xl p-2 sm:p-2.5 flex flex-col gap-2">
@@ -192,23 +196,18 @@
           </div>
         </div>
 
-        <!-- スピード＆アクション -->
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-2 border-t border-white/10">
-          <div class="flex items-center gap-2.5 flex-1">
+        <!-- スピード制御 -->
+        <div class="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
+          <div class="flex items-center gap-2.5 flex-1 min-w-0">
             <span class="text-[11px] font-bold text-slate-300 whitespace-nowrap">⚡ 速度</span>
-            <input id="speed-slider" type="range" min="40" max="240" value="120" class="neon-slider flex-1" />
-            <span id="speed-mobile-label" class="sm:hidden font-display text-xs font-bold text-cyan-300 w-24 text-right tabular-nums">120 · L1</span>
+            <input id="speed-slider" type="range" min="40" max="240" value="120" class="neon-slider flex-1 cursor-pointer" />
           </div>
-          <div class="grid grid-cols-3 sm:flex sm:flex-wrap items-center justify-end gap-1.5 sm:gap-2">
-            <button id="bloom-btn" type="button" class="pill-active px-2.5 py-2 rounded-xl border border-pink-300/40 text-[11px] sm:text-xs font-bold text-white transition-all active:scale-95 cursor-pointer whitespace-nowrap">✨ Bloom: HIGH</button>
-            <button id="lane-btn" type="button" class="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-cyan-500/30 active:scale-95 border border-cyan-400/30 text-[11px] sm:text-xs font-bold text-cyan-100 transition-all cursor-pointer whitespace-nowrap">🏎️ 車線変更</button>
-            <button id="firework-btn" type="button" class="px-2.5 py-2 rounded-xl bg-gradient-to-r from-pink-600/85 to-amber-500/85 hover:opacity-95 active:scale-95 border border-pink-300/40 text-[11px] sm:text-xs font-bold text-white shadow-md shadow-pink-500/25 transition-all cursor-pointer whitespace-nowrap">🎆 花火</button>
-          </div>
+          <span id="speed-mobile-label" class="font-display text-xs font-bold text-cyan-300 min-w-20 text-right tabular-nums shrink-0">120 · L1</span>
         </div>
       </div>
 
       <p class="text-center text-[10px] sm:text-xs text-slate-300/75 mt-1.5 drop-shadow px-2">
-        💡 ドラッグ視点回転 ・ タップ花火 ・ ←/→ 車線変更 ・ [ / ] 選局 ・ M ラジオON/OFF ・ L 湾岸↔新宿
+        💡 画面ドラッグで360°視点回転 ・ [ / ] 選局 ・ M ラジオON/OFF ・ L 湾岸↔新宿
       </p>
     </div>
   </div>

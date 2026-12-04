@@ -2,15 +2,25 @@
 // 定数・ムード定義・FM局設定
 // =========================================================================
 
+export const isMobileDevice = typeof navigator !== 'undefined' && (
+  /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+  (typeof window !== 'undefined' && window.innerWidth < 768)
+);
+
 export const CONFIG = {
+  // 日本規格レーン座標：
+  // レーン0: -6.9 (左側走行車線・自車基本レーン)
+  // レーン1: -2.3 (左側追越ファストレーン)
+  // レーン2: +2.3 (対向ファストレーン)
+  // レーン3: +6.9 (対向走行車線)
   LANE_X: [-6.9, -2.3, 2.3, 6.9],
   ARCH_SPACING: 38,
   ARCH_COUNT: 13,
   LOOP_DEPTH: 480,
   LAP_DISTANCE: 1680,
-  TRAFFIC_COUNT: 14,
-  RAIN_COUNT: 900,
-  MAX_DPR: 1.5
+  TRAFFIC_COUNT: 18,
+  RAIN_COUNT: isMobileDevice ? 520 : 900,
+  MAX_DPR: isMobileDevice ? 1.25 : 1.5
 };
 
 export const MOODS = {
@@ -22,7 +32,7 @@ export const MOODS = {
     keyColor: 0xffa06e, keyIntensity: 1.7,
     rimColor: 0x01cdfe, rimIntensity: 1.0,
     roadRoughness: 0.28, roadMetalness: 0.34, waterColor: 0x160b2e,
-    bloomBoost: 0.92, showRain: false
+    showRain: false
   },
   midnight: {
     name: 'Midnight Neon',
@@ -32,7 +42,7 @@ export const MOODS = {
     keyColor: 0xff71ce, keyIntensity: 1.5,
     rimColor: 0x01cdfe, rimIntensity: 1.35,
     roadRoughness: 0.26, roadMetalness: 0.38, waterColor: 0x070a24,
-    bloomBoost: 1.0, showRain: false
+    showRain: false
   },
   rain: {
     name: 'Bayshore Rain',
@@ -42,7 +52,7 @@ export const MOODS = {
     keyColor: 0x01cdfe, keyIntensity: 1.65,
     rimColor: 0xff71ce, rimIntensity: 1.35,
     roadRoughness: 0.09, roadMetalness: 0.62, waterColor: 0x051022,
-    bloomBoost: 1.24, showRain: true
+    showRain: true
   }
 };
 

@@ -4,12 +4,12 @@
 
 import { CONFIG, MOODS, BAND_CONFIG } from './config.js';
 import { state, showToast } from './state.js';
-import { canvas, scene, hemiLight, keyLight, rimLight, bloomEffect, rebuildEnvironment } from './graphics.js';
+import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment } from './graphics.js';
 import { updateSkyTexture, waterPlane, roadMat } from './environment.js';
 import { bayshoreGroup } from './bayshore.js';
 import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
 import { radioState, updateRadioHUD, turnRadioOn, turnRadioOff, tuneStation, playStaticNoise } from './radio.js';
-import { rainSystem, launchFirework } from './events.js';
+import { rainSystem } from './events.js';
 
 export function applyMood(moodKey) {
   state.mood = moodKey;
@@ -38,7 +38,6 @@ export function applyMood(moodKey) {
   document.querySelectorAll('.mood-btn').forEach(btn => {
     btn.classList.toggle('pill-active', btn.dataset.mood === moodKey);
   });
-  updateBloomUI();
 }
 
 export function commitLocation(locKey) {
@@ -96,23 +95,6 @@ export function applyLocation(locKey, withTransition = false) {
     state.isSwitchingLocation = false;
     showToast(locKey === 'bayshore' ? '🌉 湾岸お台場ルートに到着' : '🏙️ 新宿ナイトクルーズに到着');
   }, 650);
-}
-
-export function updateBloomUI() {
-  const btn = document.getElementById('bloom-btn');
-  const labels = ['✨ Bloom: OFF', '✨ Bloom: SOFT', '✨ Bloom: HIGH'];
-  if (btn) {
-    btn.textContent = labels[state.bloomLevel];
-    btn.classList.toggle('pill-active', state.bloomLevel > 0);
-  }
-  if (bloomEffect) {
-    const base = state.bloomLevel === 2 ? 1.05 : (state.bloomLevel === 1 ? 0.52 : 0.0);
-    bloomEffect.intensity = base * MOODS[state.mood].bloomBoost;
-  }
-}
-
-export function cycleLane(step = 1) {
-  state.laneIndex = (state.laneIndex + step + CONFIG.LANE_X.length) % CONFIG.LANE_X.length;
 }
 
 // DOMイベント登録
@@ -193,33 +175,25 @@ export function initControls() {
     });
   }
 
-  const bloomBtn = document.getElementById('bloom-btn');
-  if (bloomBtn) {
-    bloomBtn.addEventListener('click', () => {
-      state.bloomLevel = (state.bloomLevel + 1) % 3;
-      updateBloomUI();
-    });
-  }
-
-  const laneBtn = document.getElementById('lane-btn');
-  if (laneBtn) {
-    laneBtn.addEventListener('click', () => cycleLane(1));
-  }
-
-  const fireworkBtn = document.getElementById('firework-btn');
-  if (fireworkBtn) {
-    fireworkBtn.addEventListener('click', () => {
-      launchFirework();
-      setTimeout(() => launchFirework(), 180);
-    });
-  }
-
   const controlDeck = document.getElementById('control-deck');
   const togglePanelBtn = document.getElementById('toggle-panel-btn');
+  function updatePanelOpenState(isOpen) {
+    state.isPanelOpen = isOpen;
+    if (controlDeck) {
+      controlDeck.classList.toggle('hidden', !isOpen);
+      controlDeck.classList.toggle('pointer-events-none', !isOpen);
+      controlDeck.classList.toggle('pointer-events-auto', isOpen);
+      controlDeck.querySelectorAll('button, input').forEach(el => {
+        el.disabled = !isOpen;
+        if (!isOpen) el.setAttribute('tabindex', '-1');
+        else el.removeAttribute('tabindex');
+      });
+    }
+  }
+
   if (togglePanelBtn && controlDeck) {
     togglePanelBtn.addEventListener('click', () => {
-      state.isPanelOpen = !state.isPanelOpen;
-      controlDeck.classList.toggle('hidden', !state.isPanelOpen);
+      updatePanelOpenState(!state.isPanelOpen);
     });
   }
 
@@ -230,32 +204,41 @@ export function initControls() {
     zenBtn.addEventListener('click', () => {
       state.isZen = true;
       hudLayer.classList.add('opacity-0', 'pointer-events-none');
-      exitZenBtn.classList.remove('hidden');
+      hudLayer.querySelectorAll('button, input').forEach(el => {
+        el.disabled = true;
+        el.setAttribute('tabindex', '-1');
+      });
+      exitZenBtn.disabled = false;
+      exitZenBtn.classList.remove('hidden', 'pointer-events-none');
     });
     exitZenBtn.addEventListener('click', () => {
       state.isZen = false;
       hudLayer.classList.remove('opacity-0', 'pointer-events-none');
-      exitZenBtn.classList.add('hidden');
+      hudLayer.querySelectorAll('button, input').forEach(el => {
+        if (el.closest('#control-deck') && !state.isPanelOpen) return;
+        el.disabled = false;
+        el.removeAttribute('tabindex');
+      });
+      exitZenBtn.classList.add('hidden', 'pointer-events-none');
+      exitZenBtn.disabled = true;
     });
   }
 
   // キーボードショートカット
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowLeft') cycleLane(-1);
-    else if (e.key === 'ArrowRight') cycleLane(1);
-    else if (e.key.toLowerCase() === 'l') applyLocation(state.location === 'bayshore' ? 'shinjuku' : 'bayshore', true);
-    else if (e.key.toLowerCase() === 'b') { state.bloomLevel = (state.bloomLevel + 1) % 3; updateBloomUI(); }
+    if (e.key.toLowerCase() === 'l') applyLocation(state.location === 'bayshore' ? 'shinjuku' : 'bayshore', true);
     else if (e.key.toLowerCase() === 'm') { state.isRadioOn ? turnRadioOff() : turnRadioOn(state.radioBand); }
     else if (e.key === '[') { playStaticNoise(); if (state.isRadioOn) tuneStation(radioState.index - 1, true); }
     else if (e.key === ']') { playStaticNoise(); if (state.isRadioOn) tuneStation(radioState.index + 1, true); }
   });
 
-  // キャンバス操作（ドラッグ回転＆タップ花火）
+  // キャンバス操作（ドラッグ視点回転・ドラッグ中の誤タップ防止）
   function onDown(x, y) {
     state.isDragging = true;
     state.pointerDownTime = performance.now();
     state.pointerStart = { x, y };
     state.lastPointer = { x, y };
+    document.body.classList.add('dragging-camera');
   }
   function onMove(x, y) {
     if (!state.isDragging) return;
@@ -263,16 +246,9 @@ export function initControls() {
     state.orbitPitch = Math.max(-0.18, Math.min(0.62, state.orbitPitch + (y - state.lastPointer.y) * 0.004));
     state.lastPointer = { x, y };
   }
-  function onUp(x, y) {
-    if (!state.isDragging) return;
+  function onUp() {
     state.isDragging = false;
-    const dt = performance.now() - state.pointerDownTime;
-    const dist = Math.hypot(x - state.pointerStart.x, y - state.pointerStart.y);
-    if (dt < 260 && dist < 14) {
-      const nx = (x / window.innerWidth) * 2 - 1;
-      const ny = 1 - (y / window.innerHeight);
-      launchFirework(nx * 65, 22 + ny * 38);
-    }
+    document.body.classList.remove('dragging-camera');
   }
 
   canvas.addEventListener('mousedown', (e) => onDown(e.clientX, e.clientY));

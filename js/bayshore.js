@@ -25,10 +25,21 @@ function wrapZ(obj, dz, span = CONFIG.LOOP_DEPTH, frontLimit = 46) {
   if (obj.position.z > frontLimit) obj.position.z -= span;
 }
 
-// 高架床版＆ガードレール＆ネオン帯（Z72分割）
+// 高架床版＆ガードレール＆ネオン帯＆コンクリート橋脚（Z72分割）
 export const viaductUnderDeck = new THREE.Mesh(new THREE.BoxGeometry(21.2, 1.4, 580, 1, 1, 72), sharedMat.concrete);
 viaductUnderDeck.position.set(0, -0.78, -240);
 bayshoreGroup.add(viaductUnderDeck);
+
+// 海上高架橋脚（44mおきに海中へ打ち込まれた強固なコンクリート橋脚）
+for (let pz = 12; pz >= -520; pz -= 44) {
+  const pierL = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 7.5, 8), sharedMat.concrete);
+  pierL.position.set(-6.5, -4.5, pz);
+  const pierR = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 7.5, 8), sharedMat.concrete);
+  pierR.position.set(6.5, -4.5, pz);
+  const pierBeam = new THREE.Mesh(new THREE.BoxGeometry(19.4, 1.3, 2.4), sharedMat.concrete);
+  pierBeam.position.set(0, -1.2, pz);
+  bayshoreGroup.add(pierL, pierR, pierBeam);
+}
 
 [-1, 1].forEach(side => {
   const wall = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 580, 1, 1, 72), sharedMat.concrete);
@@ -67,30 +78,43 @@ for (let i = 0; i < CONFIG.ARCH_COUNT; i++) {
   if (i % 3 === 0) {
     const beam = new THREE.Mesh(new THREE.BoxGeometry(21.0, 0.55, 0.45), sharedMat.steel);
     beam.position.set(0, 8.9, 0);
+    const signBack = new THREE.Mesh(new THREE.BoxGeometry(11.6, 2.36, 0.12), sharedMat.steel);
+    signBack.position.set(0, 8.85, 0.22);
     const sign = new THREE.Mesh(
       new THREE.PlaneGeometry(11.5, 2.3),
-      new THREE.MeshBasicMaterial({ map: gantrySignTexs[(i / 3) % gantrySignTexs.length], toneMapped: false })
+      new THREE.MeshBasicMaterial({ map: gantrySignTexs[(i / 3) % gantrySignTexs.length], side: THREE.DoubleSide, toneMapped: false })
     );
-    sign.position.set(0, 8.85, 0.28);
-    g.add(beam, sign);
+    sign.position.set(0, 8.85, 0.29);
+    g.add(beam, signBack, sign);
   }
   g.position.z = -i * CONFIG.ARCH_SPACING;
   bayshoreGroup.add(g);
   bayshoreGantries.push(g);
 }
 
-// 湾岸レインボー吊り橋×2基
+// 湾岸レインボー吊り橋×2基（主塔基礎ピア・吊り下げワイヤー・アンカーブロック・航空障害灯・補剛トラス）
 export const bridges = [];
 function createSuspensionBridge(zPos) {
   const bg = new THREE.Group();
   const towerGeo = new THREE.BoxGeometry(2.2, 54, 2.6);
+
+  // 主塔・基礎ケーソン・航空障害灯
   [-12.2, 12.2].forEach(x => {
+    // 海中深く打ち込まれたコンクリート基礎ケーソン
+    const caisson = new THREE.Mesh(new THREE.BoxGeometry(5.4, 14, 7.2), sharedMat.concrete);
+    caisson.position.set(x, -3.5, 0);
+    // 巨大主塔
     const tower = new THREE.Mesh(towerGeo, sharedMat.silverMetal);
     tower.position.set(x, 23, 0);
     const strip = new THREE.Mesh(new THREE.BoxGeometry(0.26, 50, 2.7), sharedMat.neonCyan);
     strip.position.set(x, 23, 0);
-    bg.add(tower, strip);
+    // 主塔頂部・赤色航空障害灯
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.48, 8, 8), aviationBeaconMat);
+    beacon.position.set(x, 50.8, 0);
+    bg.add(caisson, tower, strip, beacon);
   });
+
+  // 主塔水平ブレース梁（ネオン装飾付き）
   [17, 34, 48].forEach(y => {
     const cross = new THREE.Mesh(new THREE.BoxGeometry(25.2, 1.5, 1.6), sharedMat.silverMetal);
     cross.position.set(0, y, 0);
@@ -98,18 +122,50 @@ function createSuspensionBridge(zPos) {
     led.position.set(0, y, 0);
     bg.add(cross, led);
   });
-  // 立体メインケーブル（TubeGeometry）
+
+  // 立体メインケーブル＆アンカーブロック＆吊り下げワイヤー
   [-12.2, 12.2].forEach(x => {
     const pts = [];
-    for (let k = -6; k <= 6; k++) {
-      const dz = k * 9;
-      const dy = 49 - Math.abs(dz) * 0.72 + (dz * dz) * 0.003;
-      pts.push(new THREE.Vector3(x, Math.max(2.5, dy), dz));
+    for (let k = -8; k <= 8; k++) {
+      const dz = k * 9; // -72m 〜 +72m
+      const norm = Math.abs(dz) / 72;
+      const dy = norm === 0 ? 49 : (1.2 + (1 - norm) * 47.8 * (1 - norm * 0.25));
+      pts.push(new THREE.Vector3(x, Math.max(1.2, dy), dz));
     }
     const curve = new THREE.CatmullRomCurve3(pts);
-    const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.28, 6, false), sharedMat.neonWhite);
+    const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.28, 6, false), sharedMat.neonWhite);
     bg.add(cable);
+
+    // 道路両端のケーブル固定アンカーブロック
+    [-72, 72].forEach(az => {
+      const anc = new THREE.Mesh(new THREE.BoxGeometry(3.4, 4.2, 5.2), sharedMat.concrete);
+      anc.position.set(x, 1.2, az);
+      bg.add(anc);
+    });
+
+    // 垂直吊り下げハンガーワイヤー
+    for (let hz = -64; hz <= 64; hz += 8) {
+      if (Math.abs(hz) < 3) continue;
+      const norm = Math.abs(hz) / 72;
+      const topY = 1.2 + (1 - norm) * 47.8 * (1 - norm * 0.25);
+      const wireH = topY - 1.2;
+      if (wireH > 0.6) {
+        const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, wireH, 6), sharedMat.silverMetal);
+        wire.position.set(x, 1.2 + wireH / 2, hz);
+        bg.add(wire);
+      }
+    }
   });
+
+  // 道路側面の補剛トラス桁
+  [-11.4, 11.4].forEach(tx => {
+    const truss = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.6, 144), sharedMat.steel);
+    truss.position.set(tx, 1.2, 0);
+    const tNeon = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.22, 144), sharedMat.neonCyan);
+    tNeon.position.set(tx, 2.4, 0);
+    bg.add(truss, tNeon);
+  });
+
   bg.position.z = zPos;
   bayshoreGroup.add(bg);
   return bg;
@@ -302,6 +358,8 @@ for (let i = 0; i < 16; i++) {
 // お台場主役①：フジテレビ球体展望室メガビル（専用広場ごとスクロール接近！）
 export const fujiBuilding = new THREE.Group();
 (() => {
+  const seaWall = new THREE.Mesh(new THREE.BoxGeometry(32, 6, 26), sharedMat.concrete);
+  seaWall.position.y = -1;
   const base = new THREE.Mesh(new THREE.BoxGeometry(28, 12, 22), bayshoreBuildMats[1]);
   base.position.y = 4;
   const tL = new THREE.Mesh(new THREE.BoxGeometry(7.5, 42, 16), bayshoreBuildMats[0]);
@@ -330,7 +388,7 @@ export const fujiBuilding = new THREE.Group();
     beacon.position.set(tx, 56.2, 0);
     fujiBuilding.add(mast, beacon);
   });
-  fujiBuilding.add(base, tL, tR, sphere, ring);
+  fujiBuilding.add(seaWall, base, tL, tR, sphere, ring);
   fujiBuilding.position.set(34, -1, -245);
   bayshoreGroup.add(fujiBuilding);
 })();

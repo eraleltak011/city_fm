@@ -53,33 +53,151 @@ export const sidewalkTex = (() => {
 })();
 export const sidewalkMat = new THREE.MeshStandardMaterial({ map: sidewalkTex, roughness: 0.55, metalness: 0.18 });
 
-[-1, 1].forEach(side => {
-  const walk = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.34, 580, 1, 1, 72), sidewalkMat);
-  walk.position.set(side * 13.4, 0.14, -240);
-  const curb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.38, 580, 1, 1, 72), sharedMat.concrete);
-  curb.position.set(side * 9.85, 0.16, -240);
-  shinjukuGroup.add(walk, curb);
-  [0.58, 0.96].forEach(py => {
-    const pipe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 580, 1, 1, 72), sharedMat.silverMetal);
-    pipe.position.set(side * 10.15, py, -240);
-    shinjukuGroup.add(pipe);
+// 新宿・歩道＆縁石＆ガードレール（交差点4箇所 z=-30, -150, -270, -390 で横道道路が開口するよう5分割配置）
+const sidewalkSegments = [
+  { z: 8.75, len: 62.5 },
+  { z: -90, len: 105 },
+  { z: -210, len: 105 },
+  { z: -330, len: 105 },
+  { z: -453.75, len: 112.5 }
+];
+
+sidewalkSegments.forEach(seg => {
+  [-1, 1].forEach(side => {
+    const walk = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.34, seg.len), sidewalkMat);
+    walk.position.set(side * 13.4, 0.14, seg.z);
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.38, seg.len), sharedMat.concrete);
+    curb.position.set(side * 9.85, 0.16, seg.z);
+    shinjukuGroup.add(walk, curb);
+    [0.58, 0.96].forEach(py => {
+      const pipe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, seg.len), sharedMat.silverMetal);
+      pipe.position.set(side * 10.15, py, seg.z);
+      shinjukuGroup.add(pipe);
+    });
   });
 });
 
-// 新宿交差点（横断歩道・3灯信号機・街路樹・交差点看板）
+// 新宿交差点マテリアル＆ヘルパー
+const crossRoadMat = new THREE.MeshStandardMaterial({ color: 0x141322, roughness: 0.45, metalness: 0.28 });
+const crossCenterLineMat = makeHDRNeonMat(0xff9c38, 1.4);
+const mailboxMat = new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.35, metalness: 0.4 });
+const phoneBoothMat = new THREE.MeshStandardMaterial({ color: 0x196f3d, roughness: 0.35, metalness: 0.45 });
+const phoneMat = makeHDRNeonMat(0x05ffa1, 2.2);
+
+function createMailbox() {
+  const mg = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.95, 0.45), mailboxMat);
+  box.position.y = 0.58;
+  const slot = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.06), sharedMat.concrete);
+  slot.position.set(0, 0.88, 0.23);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.35, 8), sharedMat.concrete);
+  base.position.y = 0.18;
+  mg.add(box, slot, base);
+  return mg;
+}
+
+function createPhoneBooth() {
+  const pg = new THREE.Group();
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.3, 1.05), phoneBoothMat);
+  frame.position.y = 1.15;
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.85, 1.08), sharedMat.darkGlass);
+  glass.position.y = 1.15;
+  const phone = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.25), phoneMat);
+  phone.position.set(0, 1.18, 0.2);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.16, 1.15), phoneBoothMat);
+  roof.position.y = 2.36;
+  pg.add(frame, glass, phone, roof);
+  return pg;
+}
+
+function createPedSignal() {
+  const sg = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.68, 0.24), sharedMat.steel);
+  const pedR = new THREE.Mesh(new THREE.CircleGeometry(0.1, 10), signalMats.red);
+  pedR.position.set(0, 0.16, 0.13);
+  const pedG = new THREE.Mesh(new THREE.CircleGeometry(0.1, 10), signalMats.off);
+  pedG.position.set(0, -0.16, 0.13);
+  sg.add(box, pedR, pedG);
+  return { sg, pedR, pedG };
+}
+
+// 新宿交差点（交差道路開口＆側道アスファルト・側道歩道・街灯・横断歩道・3灯＆歩行者信号機・郵便ポスト・電話ボックス・青看板）
 export const shinjukuIntersections = [];
 const crossNames = ['新宿大ガード東', '歌舞伎町入口', '西新宿二丁目', '靖国通り'];
 for (let i = 0; i < 4; i++) {
   const g = new THREE.Group();
-  // 横断歩道ゼブラ
+
+  // 1. 左右に大きく開口して遠景へ抜ける交差道路アスファルト（幅96m × 奥行15.0m）
+  const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(96, 15.0), crossRoadMat);
+  crossRoad.rotation.x = -Math.PI / 2;
+  crossRoad.position.set(0, 0.025, 0);
+  g.add(crossRoad);
+
+  // 交差道路の中央線（オレンジダブルライン）
+  [-30, 30].forEach(cx => {
+    const cLine = new THREE.Mesh(new THREE.PlaneGeometry(36, 0.24), crossCenterLineMat);
+    cLine.rotation.x = -Math.PI / 2;
+    cLine.position.set(cx, 0.032, 0);
+    g.add(cLine);
+  });
+
+  // 交差道路の両サイド歩道（街並みの奥へと続く歩道ブロック）
+  [-32, 32].forEach(cx => {
+    [-9.0, 9.0].forEach(cz => {
+      const sideWalk = new THREE.Mesh(new THREE.BoxGeometry(32, 0.34, 3.0), sidewalkMat);
+      sideWalk.position.set(cx, 0.14, cz);
+      g.add(sideWalk);
+    });
+  });
+
+  // 交差道路の街灯（左右の路地を照らすネオン街灯）
+  [-24, -38, 24, 38].forEach(lx => {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 5.8, 6), sharedMat.steel);
+    pole.position.set(lx, 2.9, -7.8);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.2, 0.35), lx < 0 ? sharedMat.neonCyan : sharedMat.neonAmber);
+    head.position.set(lx, 5.7, -7.8);
+    g.add(pole, head);
+  });
+
+  // 交差道路の停止線（左右車線）
+  const stopLineL = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 6.2), sharedMat.neonWhite);
+  stopLineL.rotation.x = -Math.PI / 2;
+  stopLineL.position.set(-10.2, 0.035, -3.2);
+  const stopLineR = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 6.2), sharedMat.neonWhite);
+  stopLineR.rotation.x = -Math.PI / 2;
+  stopLineR.position.set(10.2, 0.035, 3.2);
+  g.add(stopLineL, stopLineR);
+
+  // 左右交差道路の横断歩道ゼブラ
+  [-10.8, 10.8].forEach(cx => {
+    for (let z = -5.4; z <= 5.4; z += 1.8) {
+      const sb = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.85), sharedMat.neonWhite);
+      sb.rotation.x = -Math.PI / 2;
+      sb.position.set(cx, 0.034, z);
+      g.add(sb);
+    }
+  });
+
+  // 交差点の4隅の角丸縁石（コーナーブロック）
+  [
+    [-9.85, -7.5], [-9.85, 7.5], [9.85, -7.5], [9.85, 7.5]
+  ].forEach(([cx, cz]) => {
+    const curbCorner = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.38, 0.48), sharedMat.concrete);
+    curbCorner.position.set(cx, 0.16, cz);
+    g.add(curbCorner);
+  });
+
+  // 2. 本線横断歩道ゼブラ
   for (let x = -7.5; x <= 7.5; x += 2.15) {
     const zBar = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 4.6), sharedMat.neonWhite);
     zBar.rotation.x = -Math.PI / 2;
     zBar.position.set(x, 0.04, 0);
     g.add(zBar);
   }
-  // 信号柱＆アーム＆3灯ランプ
+
+  // 3. 信号柱＆車両用3灯ランプ＆歩行者用信号
   const lights = [];
+  const pedLights = [];
   [-1, 1].forEach(s => {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 6.8, 8), sharedMat.steel);
     pole.position.set(s * 10.2, 3.4, -3.2);
@@ -93,6 +211,13 @@ for (let i = 0; i < 4; i++) {
     g.add(pole, arm, box, lG, lY, lR);
     lights.push({ lG, lY, lR });
 
+    // 歩行者用縦型信号機
+    const ped = createPedSignal();
+    ped.sg.position.set(s * 10.2, 2.5, -3.2);
+    ped.sg.rotation.y = s > 0 ? -Math.PI / 2 : Math.PI / 2;
+    g.add(ped.sg);
+    pedLights.push(ped);
+
     // 街路樹
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 2.8, 6), sharedMat.concrete);
     trunk.position.set(s * 11.2, 1.4, 9);
@@ -100,14 +225,24 @@ for (let i = 0; i < 4; i++) {
     foliage.position.set(s * 11.2, 3.6, 9);
     g.add(trunk, foliage);
   });
-  // 交差点名青看板
+
+  // 4. 80s角地ストリートファニチャー（郵便ポスト＆緑の公衆電話ボックス）
+  const mb = createMailbox();
+  mb.position.set(-10.5, 0.16, -7.4);
+  const pb = createPhoneBooth();
+  pb.position.set(10.5, 0.16, -7.4);
+  g.add(mb, pb);
+
+  // 5. 交差点名青看板（スチール裏面フレーム付きで全角度対応）
   const signTex = createSignTexture(crossNames[i], '#0c3f8a', '#ffffff', '#ffffff', false);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.25), new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false }));
-  sign.position.set(5.6, 7.15, -3.1);
-  g.add(sign);
+  const signBack = new THREE.Mesh(new THREE.BoxGeometry(5.7, 1.3, 0.12), sharedMat.steel);
+  signBack.position.set(5.6, 7.15, -3.16);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.25), new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide, toneMapped: false }));
+  sign.position.set(5.6, 7.15, -3.09);
+  g.add(signBack, sign);
 
   g.position.z = -i * 120 - 30;
-  g.userData = { lights, phaseOffset: i * 2.5 };
+  g.userData = { lights, pedLights, phaseOffset: i * 2.5 };
   shinjukuGroup.add(g);
   shinjukuIntersections.push(g);
 }
@@ -594,7 +729,7 @@ export function updateShinjuku(dt, elapsed, dz, beatEnergy, now) {
   wrapZ(visionBuilding, dz, CONFIG.LOOP_DEPTH, 55);
   wrapZ(godzillaPlaza, dz, CONFIG.LOOP_DEPTH, 68);
 
-  // 新宿信号機サイクル（青→黄→赤）
+  // 新宿信号機サイクル（青→黄→赤 ＆ 歩行者信号連動）
   for (let i = 0; i < shinjukuIntersections.length; i++) {
     const inter = shinjukuIntersections[i];
     wrapZ(inter, dz, CONFIG.LOOP_DEPTH, 45);
@@ -604,6 +739,12 @@ export function updateShinjuku(dt, elapsed, dz, beatEnergy, now) {
       L.lG.material = phase === 'g' ? signalMats.green : signalMats.off;
       L.lY.material = phase === 'y' ? signalMats.yellow : signalMats.off;
       L.lR.material = phase === 'r' ? signalMats.red : signalMats.off;
+    }
+    if (inter.userData.pedLights) {
+      for (const P of inter.userData.pedLights) {
+        P.pedG.material = phase === 'r' ? signalMats.green : signalMats.off;
+        P.pedR.material = phase === 'r' ? signalMats.off : signalMats.red;
+      }
     }
   }
 

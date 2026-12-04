@@ -64,35 +64,6 @@ export const rainSystem = new THREE.Points(
 rainSystem.visible = false;
 scene.add(rainSystem);
 
-// 3D物理花火システム
-export const fireworks = [];
-const fwColors = [0xff4fc6, 0x01cdfe, 0xffd166, 0x05ffa1, 0xb967ff];
-export function launchFirework(x = (Math.random() - 0.5) * 90, y = 30 + Math.random() * 28) {
-  const count = 84;
-  const pos = new Float32Array(count * 3);
-  const vel = new Float32Array(count * 3);
-  const z = -110 - Math.random() * 90;
-  for (let i = 0; i < count; i++) {
-    pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
-    const th = Math.random() * Math.PI * 2;
-    const ph = Math.acos(2 * Math.random() - 1);
-    const spd = 9 + Math.random() * 14;
-    vel[i * 3] = Math.sin(ph) * Math.cos(th) * spd;
-    vel[i * 3 + 1] = Math.cos(ph) * spd;
-    vel[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * spd;
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const col = new THREE.Color(fwColors[Math.floor(Math.random() * fwColors.length)]).multiplyScalar(2.1);
-  const mat = new THREE.PointsMaterial({
-    color: col, size: 1.45, transparent: true, opacity: 1.0,
-    depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
-  });
-  const pts = new THREE.Points(geo, mat);
-  scene.add(pts);
-  fireworks.push({ pts, geo, mat, pos, vel, life: 1.0 });
-}
-
 // 環境イベント更新
 export function updateEvents(dt, elapsed, dz) {
   const hUd = heliGroup.userData;
@@ -134,25 +105,5 @@ export function updateEvents(dt, elapsed, dz) {
       if (arr[i * 3 + 2] > 24) arr[i * 3 + 2] = -150;
     }
     rainGeo.attributes.position.needsUpdate = true;
-  }
-
-  for (let i = fireworks.length - 1; i >= 0; i--) {
-    const fw = fireworks[i];
-    fw.life -= dt * 0.72;
-    if (fw.life <= 0) {
-      scene.remove(fw.pts);
-      fw.geo.dispose();
-      fw.mat.dispose();
-      fireworks.splice(i, 1);
-      continue;
-    }
-    for (let k = 0; k < fw.pos.length; k += 3) {
-      fw.vel[k + 1] -= 9.5 * dt;
-      fw.pos[k] += fw.vel[k] * dt;
-      fw.pos[k + 1] += fw.vel[k + 1] * dt;
-      fw.pos[k + 2] += fw.vel[k + 2] * dt;
-    }
-    fw.geo.attributes.position.needsUpdate = true;
-    fw.mat.opacity = Math.max(0, fw.life);
   }
 }

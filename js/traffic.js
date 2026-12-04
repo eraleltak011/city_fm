@@ -1,5 +1,5 @@
 // =========================================================================
-// 他車トラフィック（4車種＋HDRバックライト＋ウインカー譲り＋自動回避）
+// 他車トラフィック（6車種＋バス・トラック＋HDR発光＋自律車線変更・追越AI）
 // =========================================================================
 
 import * as THREE from 'three';
@@ -9,146 +9,534 @@ import { scene } from './graphics.js';
 import { state } from './state.js';
 
 export const trafficCars = [];
-export const carBodyColors = [0xe8ecf7, 0x1e253d, 0xd83256, 0x2675b8, 0xf6c428, 0x8e44ad];
+export const carBodyColors = [
+  0xf0f3fa, // クリスタルホワイト
+  0x1a2138, // ミッドナイトダークブルー
+  0xd32f48, // 80s クリムゾンレッド
+  0x1e6bb8, // メタリックブルー
+  0xf5c226, // イエローゴールド
+  0x7d3ca8, // バブルパープル
+  0x228b58, // ブリティッシュグリーン
+  0x343a40  // チャコールメタリック
+];
+
+// 車両共有マテリアル
+const wheelTireMat = new THREE.MeshStandardMaterial({ color: 0x14161c, roughness: 0.9, metalness: 0.1 });
+const wheelRimMat = new THREE.MeshStandardMaterial({ color: 0xd8e2f0, roughness: 0.25, metalness: 0.85 });
+const speedMarkerMat = makeHDRNeonMat(0x05ffa1, 2.5); // 80年代特有の3連グリーン速度表示灯
+const busRollsignMat = makeHDRNeonMat(0xffd166, 1.85); // バス方向幕（アンバー発光）
+const containerMat = new THREE.MeshStandardMaterial({ color: 0xc8d2de, roughness: 0.38, metalness: 0.68 });
+const busUpperMat = new THREE.MeshStandardMaterial({ color: 0xf8f9fc, roughness: 0.24, metalness: 0.2 });
+const busLowerMat = new THREE.MeshStandardMaterial({ color: 0x164670, roughness: 0.28, metalness: 0.52 });
+
+// ホイール追加ヘルパー
+function addWheel(group, x, y, z, r = 0.35, w = 0.24) {
+  const wg = new THREE.Group();
+  const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 12), wheelTireMat);
+  tire.rotation.z = Math.PI / 2;
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.55, r * 0.55, w + 0.02, 10), wheelRimMat);
+  rim.rotation.z = Math.PI / 2;
+  wg.add(tire, rim);
+  wg.position.set(x, y, z);
+  group.add(wg);
+}
 
 export function createTrafficCar(index) {
-  const type = index % 4; // 0:セダン, 1:クーペ, 2:東京ナイトタクシー, 3:ボックスバン
-  const laneIdx = index % 4;
-  const isOncoming = laneIdx < 2;
-  const g = new THREE.Group();
+  // 0: セダン, 1: クーペ, 2: タクシー, 3: ボックスバン, 4: 高速バス, 5: 大型トラック
+  const type = index % 6;
+  let laneIdx = index % 4;
+  let isOncoming = laneIdx >= 2;
 
-  const bodyColor = type === 2 ? 0xf5c828 : carBodyColors[index % carBodyColors.length];
-  const paintMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.24, metalness: 0.62, envMapIntensity: 1.4 });
-  const bH = type === 3 ? 1.55 : (type === 1 ? 0.82 : 1.05);
-  const bL = type === 3 ? 4.8 : (type === 1 ? 4.45 : 4.65);
-
-  const lower = new THREE.Mesh(new THREE.BoxGeometry(2.05, bH * 0.62, bL), paintMat);
-  lower.position.y = 0.56;
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.78, bH * 0.58, type === 3 ? bL * 0.78 : bL * 0.52), sharedMat.darkGlass);
-  cabin.position.set(0, 0.56 + bH * 0.52, type === 1 ? -0.25 : 0);
-  g.add(lower, cabin);
-
-  // 東京タクシーの行灯
-  if (type === 2) {
-    const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.26, 0.34), sharedMat.neonAmber);
-    lantern.position.set(0, 1.48, 0.1);
-    g.add(lantern);
+  // 日本仕様（左側通行）：
+  // レーン0: -6.9 (左側走行車線), レーン1: -2.3 (追越ファストレーン)
+  // レーン2: +2.3 (対向ファストレーン), レーン3: +6.9 (対向走行車線)
+  // 大型車（バス・トラック）は走行車線（同方向：0、対向：3）を基本初期位置とする
+  if (type === 4 || type === 5) {
+    laneIdx = isOncoming ? 3 : 0;
   }
 
-  // 対向車はZ+向き（こちらへ向かって来る）、同方向車はZ-向き（前へ進む）
+  const g = new THREE.Group();
+  const dirSign = isOncoming ? 1 : -1;
+
+  // 車体基本寸法
+  let bW = 2.0;
+  let bH = 1.1;
+  let bL = 4.7;
+
+  if (type === 1) { // クーペ
+    bW = 1.95; bH = 0.88; bL = 4.5;
+  } else if (type === 2) { // タクシー
+    bW = 2.0; bH = 1.08; bL = 4.75;
+  } else if (type === 3) { // 1BOXバン
+    bW = 2.02; bH = 1.75; bL = 4.85;
+  } else if (type === 4) { // バス
+    bW = 2.45; bH = 3.25; bL = 10.4;
+  } else if (type === 5) { // トラック
+    bW = 2.38; bH = 3.2; bL = 8.5;
+  }
+
   const frontZ = isOncoming ? bL / 2 + 0.03 : -bL / 2 - 0.03;
   const rearZ = -frontZ;
 
-  // ヘッドライト
-  const hlL = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.22, 0.08), sharedMat.neonWhite);
-  hlL.position.set(-0.68, 0.58, frontZ);
-  const hlR = hlL.clone(); hlR.position.x = 0.68;
+  const bodyColor = type === 2 ? 0xf5c828 : carBodyColors[index % carBodyColors.length];
+  const paintMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.24, metalness: 0.62, envMapIntensity: 1.4 });
+
+  // -------------------------------------------------------------
+  // 車種別モデリング
+  // -------------------------------------------------------------
+  if (type === 4) {
+    // ==================== 4. 80s 高速・観光バス ====================
+    // 下部スカート（濃色ツートン）
+    const lowerSkirt = new THREE.Mesh(new THREE.BoxGeometry(bW, 0.72, bL), busLowerMat);
+    lowerSkirt.position.y = 0.58;
+    // 上部メインボディ（パールホワイト）
+    const upperBody = new THREE.Mesh(new THREE.BoxGeometry(bW - 0.04, 1.85, bL - 0.08), busUpperMat);
+    upperBody.position.y = 1.84;
+    // 側面パノラマ大型ガラス帯
+    const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.04, 0.92, bL * 0.76), sharedMat.darkGlass);
+    sideGlass.position.set(0, 2.22, dirSign * -0.35);
+    // 前面2層ウインドシールド
+    const busWindshield = new THREE.Mesh(new THREE.BoxGeometry(bW - 0.12, 1.3, 0.14), sharedMat.darkGlass);
+    busWindshield.position.set(0, 2.12, frontZ - dirSign * 0.04);
+    // 前部・行灯方向幕（「湾岸線 / TOKYO EXPRESS」）
+    const rollSign = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.32, 0.12), busRollsignMat);
+    rollSign.position.set(0, 2.92, frontZ + dirSign * 0.02);
+    // 前頭部・速度表示灯（80年代高速車の緑色3連ランプ）
+    for (let s = -1; s <= 1; s++) {
+      const spd = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.08), speedMarkerMat);
+      spd.position.set(s * 0.32, 3.22, frontZ + dirSign * 0.02);
+      g.add(spd);
+    }
+    // 屋上エアコンキセ（2基）
+    const ac1 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.32, 1.9), sharedMat.hvacBox);
+    ac1.position.set(0, 3.16, -1.6);
+    const ac2 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.32, 1.9), sharedMat.hvacBox);
+    ac2.position.set(0, 3.16, 2.1);
+    // 背面エンジンルーバー
+    const louver = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.56, 0.06), sharedMat.concrete);
+    louver.position.set(0, 0.85, rearZ - dirSign * 0.02);
+    // 上部リア車幅灯（赤色マーカー）
+    const rMarkerL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.06), sharedMat.neonRed);
+    rMarkerL.position.set(-bW / 2 + 0.14, 3.15, rearZ - dirSign * 0.02);
+    const rMarkerR = rMarkerL.clone(); rMarkerR.position.x = bW / 2 - 0.14;
+
+    g.add(lowerSkirt, upperBody, sideGlass, busWindshield, rollSign, ac1, ac2, louver, rMarkerL, rMarkerR);
+
+    // バス車輪（前輪1軸、後輪2軸＝計6輪）
+    const wR = 0.44; const wW = 0.28;
+    addWheel(g, -bW / 2 + 0.05, wR, frontZ - dirSign * 2.1, wR, wW);
+    addWheel(g, bW / 2 - 0.05, wR, frontZ - dirSign * 2.1, wR, wW);
+    addWheel(g, -bW / 2 + 0.05, wR, rearZ + dirSign * 1.5, wR, wW);
+    addWheel(g, bW / 2 - 0.05, wR, rearZ + dirSign * 1.5, wR, wW);
+    addWheel(g, -bW / 2 + 0.05, wR, rearZ + dirSign * 2.8, wR, wW);
+    addWheel(g, bW / 2 - 0.05, wR, rearZ + dirSign * 2.8, wR, wW);
+
+  } else if (type === 5) {
+    // ==================== 5. 80s デコ・大型カーゴトラック ====================
+    // シャシーフレーム
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.36, 8.2), sharedMat.steel);
+    chassis.position.y = 0.46;
+    // 前部キャブ運転台（独立ボディ）
+    const cabLower = new THREE.Mesh(new THREE.BoxGeometry(2.32, 0.95, 2.1), paintMat);
+    cabLower.position.set(0, 0.98, frontZ - dirSign * 1.05);
+    const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.72, 1.8), sharedMat.darkGlass);
+    cabGlass.position.set(0, 1.76, frontZ - dirSign * 0.98);
+    // キャブ上部・エアロデフレクター（風防）
+    const deflector = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.55, 1.45), paintMat);
+    deflector.position.set(0, 2.65, frontZ - dirSign * 0.82);
+    // デフレクター上・3連速度表示灯
+    for (let s = -1; s <= 1; s++) {
+      const spd = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.08), speedMarkerMat);
+      spd.position.set(s * 0.3, 2.86, frontZ - dirSign * 0.12);
+      g.add(spd);
+    }
+    // 大型クロームフロントバンパー＆グリル
+    const chromeBumper = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.44, 0.22), sharedMat.silverMetal);
+    chromeBumper.position.set(0, 0.55, frontZ + dirSign * 0.02);
+    // サイド巻き込み防止ガードパイプ（左右）
+    const sideRailL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 3.4), sharedMat.silverMetal);
+    sideRailL.position.set(-1.18, 0.42, dirSign * -0.4);
+    const sideRailR = sideRailL.clone(); sideRailR.position.x = 1.18;
+    // 円筒形燃料タンク
+    const fuelTank = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.4, 10), sharedMat.silverMetal);
+    fuelTank.rotation.z = Math.PI / 2;
+    fuelTank.position.set(1.02, 0.46, dirSign * -0.6);
+    // 後部アルミバンコンテナ荷台
+    const cargoBox = new THREE.Mesh(new THREE.BoxGeometry(2.38, 2.36, 5.8), containerMat);
+    cargoBox.position.set(0, 1.96, rearZ + dirSign * 3.0);
+    // 荷台コーナーマーカーランプ（前アンバー、後レッド）
+    const clrFL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), sharedMat.neonAmber);
+    clrFL.position.set(-1.21, 3.12, frontZ - dirSign * 2.2);
+    const clrFR = clrFL.clone(); clrFR.position.x = 1.21;
+    const clrRL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), sharedMat.neonRed);
+    clrRL.position.set(-1.21, 3.12, rearZ - dirSign * 0.02);
+    const clrRR = clrRL.clone(); clrRR.position.x = 1.21;
+    // リア観音扉ロックバー（左右2本）
+    const lockBarL = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.15, 6), sharedMat.silverMetal);
+    lockBarL.position.set(-0.36, 1.95, rearZ - dirSign * 0.04);
+    const lockBarR = lockBarL.clone(); lockBarR.position.x = 0.36;
+    // リアマッドガード泥除け
+    const mudFlapL = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.38, 0.05), sharedMat.concrete);
+    mudFlapL.position.set(-0.88, 0.32, rearZ + dirSign * 0.45);
+    const mudFlapR = mudFlapL.clone(); mudFlapR.position.x = 0.88;
+
+    g.add(chassis, cabLower, cabGlass, deflector, chromeBumper, sideRailL, sideRailR, fuelTank, cargoBox, clrFL, clrFR, clrRL, clrRR, lockBarL, lockBarR, mudFlapL, mudFlapR);
+
+    // トラック車輪（前輪1軸、後輪2軸＝計6輪）
+    const wR = 0.44; const wW = 0.28;
+    addWheel(g, -bW / 2 + 0.05, wR, frontZ - dirSign * 1.2, wR, wW);
+    addWheel(g, bW / 2 - 0.05, wR, frontZ - dirSign * 1.2, wR, wW);
+    addWheel(g, -bW / 2 + 0.05, wR, rearZ + dirSign * 1.45, wR, wW);
+    addWheel(g, bW / 2 - 0.05, wR, rearZ + dirSign * 1.45, wR, wW);
+    addWheel(g, -bW / 2 + 0.05, wR, rearZ + dirSign * 2.65, wR, wW);
+    addWheel(g, bW / 2 - 0.05, wR, rearZ + dirSign * 2.65, wR, wW);
+
+  } else {
+    // ==================== 0: セダン / 1: クーペ / 2: タクシー / 3: 1BOX ====================
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(bW, bH * 0.62, bL), paintMat);
+    lower.position.y = 0.56;
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(bW * 0.88, bH * 0.58, type === 3 ? bL * 0.78 : (type === 1 ? bL * 0.48 : bL * 0.54)), sharedMat.darkGlass);
+    cabin.position.set(0, 0.56 + bH * 0.52, type === 1 ? dirSign * 0.25 : 0);
+    g.add(lower, cabin);
+
+    // クーペのリアスポイラーウイング
+    if (type === 1) {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.08, 0.32), paintMat);
+      wing.position.set(0, 0.88, rearZ - dirSign * 0.25);
+      g.add(wing);
+    }
+    // 東京タクシーの行灯
+    if (type === 2) {
+      const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.26, 0.34), sharedMat.neonAmber);
+      lantern.position.set(0, 1.48, 0.1);
+      g.add(lantern);
+    }
+    // セダン・タクシーのクロームバンパー
+    if (type === 0 || type === 2) {
+      const fBump = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.02, 0.16, 0.12), sharedMat.silverMetal);
+      fBump.position.set(0, 0.45, frontZ + dirSign * 0.02);
+      const rBump = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.02, 0.16, 0.12), sharedMat.silverMetal);
+      rBump.position.set(0, 0.45, rearZ - dirSign * 0.02);
+      g.add(fBump, rBump);
+    }
+
+    // 4輪ホイール
+    const wR = 0.34; const wW = 0.22;
+    addWheel(g, -bW / 2 + 0.06, wR, frontZ - dirSign * 1.1, wR, wW);
+    addWheel(g, bW / 2 - 0.06, wR, frontZ - dirSign * 1.1, wR, wW);
+    addWheel(g, -bW / 2 + 0.06, wR, rearZ + dirSign * 1.1, wR, wW);
+    addWheel(g, bW / 2 - 0.06, wR, rearZ + dirSign * 1.1, wR, wW);
+  }
+
+  // -------------------------------------------------------------
+  // ヘッドライト＆対向路面光束
+  // -------------------------------------------------------------
+  const hlW = (type === 4 || type === 5) ? 0.38 : 0.48;
+  const hlH = (type === 4 || type === 5) ? 0.24 : 0.22;
+  const hlY = (type === 4 || type === 5) ? 0.58 : 0.58;
+  const hlSpread = (type === 4 || type === 5) ? (bW / 2 - 0.35) : 0.68;
+
+  const hlL = new THREE.Mesh(new THREE.BoxGeometry(hlW, hlH, 0.08), sharedMat.neonWhite);
+  hlL.position.set(-hlSpread, hlY, frontZ);
+  const hlR = hlL.clone(); hlR.position.x = hlSpread;
   g.add(hlL, hlR);
+
+  // バスの追加デュアルライト
+  if (type === 4) {
+    const hlL2 = hlL.clone(); hlL2.position.x = -hlSpread + 0.42;
+    const hlR2 = hlR.clone(); hlR2.position.x = hlSpread - 0.42;
+    g.add(hlL2, hlR2);
+  }
 
   if (isOncoming) {
     // 対向車の路面ヘッドライト光束
     const beam = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.8, 12),
-      new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending })
+      new THREE.PlaneGeometry(bW * 1.35, 13),
+      new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending })
     );
     beam.rotation.x = -Math.PI / 2;
-    beam.position.set(0, 0.05, frontZ + 6.2);
+    beam.position.set(0, 0.05, frontZ + 6.5);
     g.add(beam);
   }
 
-  // テールライト（ブレーキ強発光用に個別マテリアル）
+  // -------------------------------------------------------------
+  // テールライト＆ウインカー＆路面グロー
+  // -------------------------------------------------------------
   const tailMat = makeHDRNeonMat(0xff2244, 1.75);
-  const tailBar = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.22, 0.08), tailMat);
-  tailBar.position.set(0, 0.62, rearZ);
+  const tailW = (type === 4 || type === 5) ? (bW * 0.72) : (bW * 0.86);
+  const tailH = (type === 4 || type === 5) ? 0.26 : 0.22;
+  const tailY = (type === 4 || type === 5) ? 0.62 : 0.62;
+
+  const tailBar = new THREE.Mesh(new THREE.BoxGeometry(tailW, tailH, 0.08), tailMat);
+  tailBar.position.set(0, tailY, rearZ);
+
   const plate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 0.06), sharedMat.neonWhite);
   plate.position.set(0, 0.36, rearZ);
+
   // 路面の赤いテール反射グロー
   const tailGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.6, 5.5),
+    new THREE.PlaneGeometry(bW * 1.3, 5.8),
     new THREE.MeshBasicMaterial({ color: 0xff2255, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending })
   );
   tailGlow.rotation.x = -Math.PI / 2;
   tailGlow.position.set(0, 0.04, rearZ + (isOncoming ? -2.8 : 2.8));
 
   // 左右ウインカー
-  const blinkLMat = makeHDRNeonMat(0xffa500, 0.1);
-  const blinkRMat = makeHDRNeonMat(0xffa500, 0.1);
-  const blinkL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.1), blinkLMat);
-  blinkL.position.set(-0.88, 0.62, rearZ);
-  const blinkR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.1), blinkRMat);
-  blinkR.position.set(0.88, 0.62, rearZ);
+  const blinkLMat = makeHDRNeonMat(0xffa500, 0.08);
+  const blinkRMat = makeHDRNeonMat(0xffa500, 0.08);
+  const blinkW = 0.24;
+  const blinkSpread = bW / 2 - 0.16;
+
+  const blinkL = new THREE.Mesh(new THREE.BoxGeometry(blinkW, 0.18, 0.1), blinkLMat);
+  blinkL.position.set(-blinkSpread, tailY, rearZ);
+  const blinkR = new THREE.Mesh(new THREE.BoxGeometry(blinkW, 0.18, 0.1), blinkRMat);
+  blinkR.position.set(blinkSpread, tailY, rearZ);
 
   g.add(tailBar, plate, tailGlow, blinkL, blinkR);
 
-  g.position.set(CONFIG.LANE_X[laneIdx], 0.02, -index * 36 - 25);
+  // 速度設定（車種に応じた速度レンジ：大型車は落ち着いた重低速、クーペは俊足）
+  let baseSpeed = 22;
+  if (type === 0) { // セダン
+    baseSpeed = isOncoming ? (21 + (index % 3) * 3) : (23 + (index % 3) * 3.5);
+  } else if (type === 1) { // クーペ
+    baseSpeed = isOncoming ? (25 + (index % 3) * 4) : (27 + (index % 3) * 4.5);
+  } else if (type === 2) { // タクシー
+    baseSpeed = isOncoming ? (19 + (index % 3) * 2) : (21 + (index % 3) * 2.5);
+  } else if (type === 3) { // 1BOX
+    baseSpeed = isOncoming ? (19 + (index % 3) * 2) : (20 + (index % 3) * 2.5);
+  } else if (type === 4) { // バス
+    baseSpeed = isOncoming ? (17 + (index % 2) * 2) : (18.5 + (index % 2) * 2);
+  } else if (type === 5) { // トラック
+    baseSpeed = isOncoming ? (16 + (index % 2) * 2) : (17.5 + (index % 2) * 2);
+  }
+
+  g.position.set(CONFIG.LANE_X[laneIdx], 0.02, -index * 26 - 25);
   g.userData = {
+    index,
+    type,
     laneIdx,
     targetLaneIdx: laneIdx,
     isOncoming,
-    speed: isOncoming ? (18 + (index % 4) * 4) : (20 + (index % 3) * 4.5),
+    baseSpeed,
+    speed: baseSpeed,
     tailMat,
     blinkLMat,
     blinkRMat,
-    yieldTimer: 0
+    signalTimer: 0,
+    laneChangeTimer: 6 + Math.random() * 14,
+    isBraking: false
   };
+
   scene.add(g);
   return g;
 }
 
+// トラフィック初期生成
 for (let i = 0; i < CONFIG.TRAFFIC_COUNT; i++) {
   trafficCars.push(createTrafficCar(i));
 }
 
+// =========================================================================
+// トラフィック更新ループ（自律車線変更・前方低速車追越・スマート譲り）
+// =========================================================================
 export function updateTraffic(dt, elapsed, speedMps, playerZ = 5.2) {
+  const blinkOn = Math.floor(elapsed * 7.5) % 2 === 0;
+
   for (let i = 0; i < trafficCars.length; i++) {
     const car = trafficCars[i];
     const ud = car.userData;
+
+    // 1. 縦方向（Z軸）移動とラップ循環
     if (ud.isOncoming) {
       car.position.z += (speedMps + ud.speed) * dt;
-      if (car.position.z > 50) car.position.z = -440 - Math.random() * 80;
-    } else {
-      car.position.z += (speedMps - ud.speed) * dt;
-      if (car.position.z > 50) {
-        car.position.z = -430 - Math.random() * 90;
-        ud.laneIdx = 2 + (i % 2);
+      if (car.position.z > 55) {
+        car.position.z = -440 - Math.random() * 80;
+        // バス・トラックは対向走行車線（レーン3）を優先
+        if (ud.type === 4 || ud.type === 5) {
+          ud.laneIdx = 3;
+        } else {
+          ud.laneIdx = 2 + (i % 2); // レーン2または3
+        }
         ud.targetLaneIdx = ud.laneIdx;
         car.position.x = CONFIG.LANE_X[ud.laneIdx];
+        ud.speed = ud.baseSpeed;
+      }
+    } else {
+      car.position.z += (speedMps - ud.speed) * dt;
+      if (car.position.z > 55) {
+        car.position.z = -430 - Math.random() * 90;
+        // バス・トラックは左側走行車線（レーン0）を優先
+        if (ud.type === 4 || ud.type === 5) {
+          ud.laneIdx = 0;
+        } else {
+          ud.laneIdx = (i % 2 === 0 ? 0 : 1); // レーン0または1
+        }
+        ud.targetLaneIdx = ud.laneIdx;
+        car.position.x = CONFIG.LANE_X[ud.laneIdx];
+        ud.speed = ud.baseSpeed;
       } else if (car.position.z < -470) {
-        car.position.z = 35;
+        car.position.z = 40;
       }
     }
 
-    // 前方車のスマート譲り（同方向車に近づくとウインカーを出して隣車線へ移動）
-    const distZ = playerZ - car.position.z;
-    const sameLane = Math.abs(car.position.x - state.carX) < 2.2;
-    if (!ud.isOncoming && sameLane && distZ > 10 && distZ < 58 && ud.laneIdx === ud.targetLaneIdx) {
-      ud.targetLaneIdx = ud.laneIdx === 2 ? 3 : 2;
-      ud.yieldTimer = 1.6;
-    }
-    // 接触直前の華麗な自動回避（対向車・塞がれた車線ですり抜け防止）
-    if (sameLane && distZ > 1.5 && distZ < 17 && state.autoEvadeCooldown <= 0) {
-      const safeLane = state.laneIndex === 2 ? 3 : (state.laneIndex === 3 ? 2 : (state.laneIndex === 1 ? 2 : 1));
-      state.laneIndex = safeLane;
-      state.autoEvadeCooldown = 0.75;
+    // 2. 自律車線変更 & 前方低速車（バス・トラック等）の追越AI
+    if (!ud.isOncoming) {
+      const isCruisingLane = (ud.laneIdx === 0);
+      const isPassingLane = (ud.laneIdx === 1);
+
+      if (ud.laneIdx === ud.targetLaneIdx) {
+        // 同一レーン前方の先行車を探す
+        let leaderDist = 999;
+        let leaderSpeed = 999;
+        for (let j = 0; j < trafficCars.length; j++) {
+          if (i === j) continue;
+          const other = trafficCars[j];
+          if (other.userData.isOncoming) continue;
+          if (other.userData.targetLaneIdx === ud.laneIdx || other.userData.laneIdx === ud.laneIdx) {
+            const dz = car.position.z - other.position.z;
+            if (dz > 0 && dz < leaderDist) {
+              leaderDist = dz;
+              leaderSpeed = other.userData.speed;
+            }
+          }
+        }
+
+        // 前方に遅い車（トラック・バス等）がいる場合、追越ファストレーン（レーン1）へウインカーを出して車線変更！
+        if (isCruisingLane && leaderDist > 6 && leaderDist < 44 && ud.speed > leaderSpeed) {
+          let lane1Safe = true;
+          // プレイヤーとの位置確認
+          if (state.laneIndex === 1 && Math.abs(playerZ - car.position.z) < 28) {
+            lane1Safe = false;
+          }
+          if (lane1Safe) {
+            for (let j = 0; j < trafficCars.length; j++) {
+              if (i === j) continue;
+              const other = trafficCars[j];
+              if (other.userData.isOncoming) continue;
+              if (other.userData.targetLaneIdx === 1 || other.userData.laneIdx === 1) {
+                if (Math.abs(car.position.z - other.position.z) < 26) {
+                  lane1Safe = false;
+                  break;
+                }
+              }
+            }
+          }
+
+          if (lane1Safe) {
+            ud.targetLaneIdx = 1;
+            ud.signalTimer = 2.4;
+          } else if (leaderDist < 18) {
+            // 安全に車線変更できない場合は車間を維持して減速
+            ud.speed = Math.max(leaderSpeed * 0.96, ud.speed - dt * 12);
+            ud.isBraking = true;
+          }
+        }
+
+        // 追越車線（レーン1）にいて前方がクリアな場合、走行車線（レーン0）へ復帰
+        if (isPassingLane && ud.type !== 1) { // クーペは高速維持
+          ud.laneChangeTimer -= dt;
+          if (ud.laneChangeTimer <= 0) {
+            let lane0Safe = true;
+            if (state.laneIndex === 0 && Math.abs(playerZ - car.position.z) < 24) {
+              lane0Safe = false;
+            }
+            if (lane0Safe) {
+              for (let j = 0; j < trafficCars.length; j++) {
+                if (i === j) continue;
+                const other = trafficCars[j];
+                if (other.userData.isOncoming) continue;
+                if (other.userData.targetLaneIdx === 0 || other.userData.laneIdx === 0) {
+                  if (Math.abs(car.position.z - other.position.z) < 26) {
+                    lane0Safe = false;
+                    break;
+                  }
+                }
+              }
+            }
+
+            if (lane0Safe) {
+              ud.targetLaneIdx = 0;
+              ud.signalTimer = 2.2;
+              ud.laneChangeTimer = 10 + Math.random() * 15;
+            } else {
+              ud.laneChangeTimer = 3.5;
+            }
+          }
+        } else if (isCruisingLane && ud.type <= 1) {
+          // 普通乗用車・クーペの時折の自律追越レーンチェンジ
+          ud.laneChangeTimer -= dt;
+          if (ud.laneChangeTimer <= 0) {
+            ud.targetLaneIdx = 1;
+            ud.signalTimer = 2.4;
+            ud.laneChangeTimer = 14 + Math.random() * 18;
+          }
+        }
+      }
+
+      // 減速後の速度復帰
+      if (!ud.isBraking && ud.speed < ud.baseSpeed) {
+        ud.speed = Math.min(ud.baseSpeed, ud.speed + dt * 4.5);
+      }
+      ud.isBraking = false;
+    } else {
+      // 対向車の自律レーンチェンジ（レーン2↔3の時折の車線変更）
+      if (ud.laneIdx === ud.targetLaneIdx && ud.type <= 3) {
+        ud.laneChangeTimer -= dt;
+        if (ud.laneChangeTimer <= 0) {
+          const altLane = (ud.laneIdx === 3 ? 2 : 3);
+          let safe = true;
+          for (let j = 0; j < trafficCars.length; j++) {
+            if (i === j) continue;
+            const other = trafficCars[j];
+            if (!other.userData.isOncoming) continue;
+            if (other.userData.targetLaneIdx === altLane && Math.abs(car.position.z - other.position.z) < 32) {
+              safe = false; break;
+            }
+          }
+          if (safe) {
+            ud.targetLaneIdx = altLane;
+            ud.signalTimer = 2.2;
+            ud.laneChangeTimer = 16 + Math.random() * 20;
+          } else {
+            ud.laneChangeTimer = 5;
+          }
+        }
+      }
     }
 
+    // 3. 横方向（X軸）移動＆車体ロール・ヨー操舵角（Zero-Allocation）
     const tx = CONFIG.LANE_X[ud.targetLaneIdx];
     const moveDx = tx - car.position.x;
-    car.position.x += moveDx * Math.min(1, dt * 3.8);
-    if (Math.abs(moveDx) < 0.08) ud.laneIdx = ud.targetLaneIdx;
+    car.position.x += moveDx * Math.min(1, dt * 1.8); // 緩やかでリアルな車線変更
 
-    // ウインカー点滅＆ブレーキランプ強発光
-    const blinkOn = Math.floor(elapsed * 7) % 2 === 0;
-    if (ud.yieldTimer > 0) {
-      ud.yieldTimer -= dt;
-      const movingRight = moveDx > 0.1;
-      ud.blinkRMat.color.setHex(0xffa500).multiplyScalar(movingRight && blinkOn ? 2.4 : 0.1);
-      ud.blinkLMat.color.setHex(0xffa500).multiplyScalar(!movingRight && blinkOn ? 2.4 : 0.1);
+    // 車線変更中のリアルな車体姿勢（操舵ヨー角と車体ロール）
+    car.rotation.y = moveDx * (ud.isOncoming ? -0.022 : 0.022);
+    car.rotation.z = -moveDx * 0.016;
+
+    if (Math.abs(moveDx) < 0.06) {
+      ud.laneIdx = ud.targetLaneIdx;
+      car.rotation.y = 0;
+      car.rotation.z = 0;
+    }
+
+    // 4. ウインカー点滅＆ブレーキランプ強発光
+    if (ud.signalTimer > 0 || Math.abs(moveDx) > 0.08) {
+      if (ud.signalTimer > 0) ud.signalTimer -= dt;
+      const movingRight = moveDx > 0.03;
+      const rightBlink = movingRight ? blinkOn : false;
+      const leftBlink = !movingRight ? blinkOn : false;
+
+      // 対向車は運転席視点で左右が反転
+      const blinkRActive = ud.isOncoming ? leftBlink : rightBlink;
+      const blinkLActive = ud.isOncoming ? rightBlink : leftBlink;
+
+      ud.blinkRMat.color.setHex(0xffa500).multiplyScalar(blinkRActive ? 2.8 : 0.08);
+      ud.blinkLMat.color.setHex(0xffa500).multiplyScalar(blinkLActive ? 2.8 : 0.08);
       ud.tailMat.color.setHex(0xff2244).multiplyScalar(2.6);
     } else {
-      ud.blinkLMat.color.setHex(0xffa500).multiplyScalar(0.1);
-      ud.blinkRMat.color.setHex(0xffa500).multiplyScalar(0.1);
-      ud.tailMat.color.setHex(0xff2244).multiplyScalar(1.75);
+      ud.blinkLMat.color.setHex(0xffa500).multiplyScalar(0.08);
+      ud.blinkRMat.color.setHex(0xffa500).multiplyScalar(0.08);
+      ud.tailMat.color.setHex(0xff2244).multiplyScalar(ud.isBraking ? 2.5 : 1.75);
     }
   }
 }
