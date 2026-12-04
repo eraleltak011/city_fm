@@ -81,7 +81,6 @@ function animate() {
   if (state.lapDistance >= CONFIG.LAP_DISTANCE) {
     state.lapDistance -= CONFIG.LAP_DISTANCE;
     state.lapCount++;
-    showToast(`🏁 LAP ${state.lapCount} 突入！`);
     if (speedMobileLabel) speedMobileLabel.textContent = `${state.speedKmh} · L${state.lapCount}`;
   }
   const lapProgress = state.lapDistance / CONFIG.LAP_DISTANCE;

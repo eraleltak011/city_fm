@@ -126,36 +126,117 @@ export const kabukiArch = new THREE.Group();
   shinjukuGroup.add(kabukiArch);
 })();
 
-// 新宿・歩道の歩行者たち（Rainモードで一斉にカラフルな傘をさす！）
+// 新宿・歩道の歩行者たち（80sスタイリッシュモデリング＆Rain傘連動）
 export const pedestrians = [];
-const pedColors = [0xff6b9d, 0x38d9ff, 0xffd166, 0xb388ff, 0x5ef2a8, 0xf8fafc];
+const pedSkinMat = new THREE.MeshStandardMaterial({ color: 0xf4d3bf, roughness: 0.65 });
+const pedHairMat = new THREE.MeshStandardMaterial({ color: 0x181420, roughness: 0.85 });
+const pedPantMat = new THREE.MeshStandardMaterial({ color: 0x1c2438, roughness: 0.7 });
+const pedShoeMat = new THREE.MeshStandardMaterial({ color: 0x111116, roughness: 0.5 });
+const pedCoatMats = [
+  new THREE.MeshStandardMaterial({ color: 0xc89e6e, roughness: 0.6 }), // キャメルトレンチ
+  new THREE.MeshStandardMaterial({ color: 0xff2a75, roughness: 0.55 }), // マゼンタボディコン
+  new THREE.MeshStandardMaterial({ color: 0x00d2d3, roughness: 0.55 }), // ターコイズジャケット
+  new THREE.MeshStandardMaterial({ color: 0x845ec2, roughness: 0.6 }), // パープルジャケット
+  new THREE.MeshStandardMaterial({ color: 0x2d3436, roughness: 0.65 }), // ブラックモードコート
+  new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.6 }) // アンバーゴールド
+];
+
 for (let i = 0; i < 24; i++) {
   const p = new THREE.Group();
   const side = i % 2 === 0 ? -1 : 1;
-  const coatCol = pedColors[i % pedColors.length];
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 1.15, 7), new THREE.MeshStandardMaterial({ color: coatCol, roughness: 0.6 }));
-  body.position.y = 0.82;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshStandardMaterial({ color: 0xf1d5c2, roughness: 0.7 }));
-  head.position.y = 1.62;
-  // 傘（Rain時のみ表示）
+  const dir = i % 3 === 0 ? 1 : -1;
+  const coatMat = pedCoatMats[i % pedCoatMats.length];
+
+  // 1. 頭部（顔＋80sボリュームヘア＋サングラス）
+  const headGroup = new THREE.Group();
+  const face = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.22), pedSkinMat);
+  face.position.y = 1.54;
+  const hair = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.26), pedHairMat);
+  hair.position.set(0, 1.64, -0.02);
+  headGroup.add(face, hair);
+  if (i % 2 === 0) {
+    const glasses = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.06), sharedMat.darkGlass);
+    glasses.position.set(0, 1.55, 0.11);
+    headGroup.add(glasses);
+  }
+  p.add(headGroup);
+
+  // 2. 胴体（80sパワーショルダーコート/ジャケット）
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.28), coatMat);
+  torso.position.y = 1.10;
+  const waist = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.30, 0.25), pedPantMat);
+  waist.position.y = 0.78;
+  p.add(torso, waist);
+
+  // 3. 左右の脚（股関節ピボットで歩行スイング）
+  const legL = new THREE.Group();
+  legL.position.set(-0.12, 0.65, 0);
+  const legMeshL = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.62, 0.15), pedPantMat);
+  legMeshL.position.y = -0.31;
+  const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.22), pedShoeMat);
+  shoeL.position.set(0, -0.62, 0.04);
+  legL.add(legMeshL, shoeL);
+
+  const legR = new THREE.Group();
+  legR.position.set(0.12, 0.65, 0);
+  const legMeshR = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.62, 0.15), pedPantMat);
+  legMeshR.position.y = -0.31;
+  const shoeR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.22), pedShoeMat);
+  shoeR.position.set(0, -0.62, 0.04);
+  legR.add(legMeshR, shoeR);
+  p.add(legL, legR);
+
+  // 4. 左右の腕（肩ピボットで歩行スイング＋アタッシュケース）
+  const armL = new THREE.Group();
+  armL.position.set(-0.32, 1.30, 0);
+  const armMeshL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 0.13), coatMat);
+  armMeshL.position.y = -0.24;
+  const handL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 0.08), pedSkinMat);
+  handL.position.y = -0.52;
+  armL.add(armMeshL, handL);
+
+  const armR = new THREE.Group();
+  armR.position.set(0.32, 1.30, 0);
+  const armMeshR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 0.13), coatMat);
+  armMeshR.position.y = -0.24;
+  const handR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 0.08), pedSkinMat);
+  handR.position.y = -0.52;
+  armR.add(armMeshR, handR);
+
+  if (i % 3 !== 1) {
+    const bag = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.24, 0.32), sharedMat.steel);
+    bag.position.set(0.05, -0.60, 0.02);
+    armR.add(bag);
+  }
+  p.add(armL, armR);
+
+  // 5. 傘（Rain時のみ表示）
   const umbrella = new THREE.Group();
   const canopy = new THREE.Mesh(
-    new THREE.ConeGeometry(0.88, 0.42, 10),
-    makeHDRNeonMat(pedColors[(i + 2) % pedColors.length], 1.25)
+    new THREE.ConeGeometry(0.92, 0.44, 10),
+    makeHDRNeonMat(pedCoatMats[(i + 2) % pedCoatMats.length].color.getHex(), 1.25)
   );
-  canopy.position.y = 2.18;
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), sharedMat.silverMetal);
+  canopy.position.y = 2.22;
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.95, 6), sharedMat.silverMetal);
   handle.position.y = 1.75;
   umbrella.add(canopy, handle);
+  umbrella.position.set(0.25, 0, 0.12);
   umbrella.visible = false;
+  p.add(umbrella);
 
-  p.add(body, head, umbrella);
-  p.position.set(side * (12.2 + (i % 3) * 1.45), 0.3, -i * 19 - 5);
+  // 向き（進行方向に向ける）
+  p.rotation.y = dir > 0 ? Math.PI : 0;
+  p.position.set(side * (12.2 + (i % 3) * 1.45), 0.28, -i * 19 - 5);
+
   p.userData = {
-    dir: i % 3 === 0 ? 1 : -1,
+    dir,
     walkSpeed: 1.8 + (i % 4) * 0.55,
     phase: Math.random() * Math.PI * 2,
-    umbrella
+    umbrella,
+    legL,
+    legR,
+    armL,
+    armR
   };
   shinjukuGroup.add(p);
   pedestrians.push(p);
@@ -526,11 +607,23 @@ export function updateShinjuku(dt, elapsed, dz, beatEnergy, now) {
     }
   }
 
-  // 歩行者アニメーション
+  // 歩行者アニメーション（手足の交互スイング＆自然な歩行ピッチ）
   for (let i = 0; i < pedestrians.length; i++) {
     const p = pedestrians[i];
     p.position.z += dz + p.userData.dir * p.userData.walkSpeed * dt;
-    p.position.y = 0.3 + Math.abs(Math.sin(elapsed * 7.5 + p.userData.phase)) * 0.14;
+    const walkPhase = elapsed * p.userData.walkSpeed * 3.8 + p.userData.phase;
+    const swing = Math.sin(walkPhase);
+
+    // 手足の交互スイング
+    p.userData.legL.rotation.x = swing * 0.48;
+    p.userData.legR.rotation.x = -swing * 0.48;
+    p.userData.armL.rotation.x = -swing * 0.42;
+    p.userData.armR.rotation.x = swing * 0.42;
+
+    // 自然な上下バウンス＆腰の微小スウェイ
+    p.position.y = 0.25 + Math.abs(swing) * 0.06;
+    p.rotation.z = (p.userData.dir > 0 ? -1 : 1) * Math.sin(walkPhase) * 0.02;
+
     if (p.position.z > 42) p.position.z -= 456;
     if (p.position.z < -420) p.position.z += 456;
   }
