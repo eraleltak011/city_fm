@@ -33,8 +33,16 @@ renderer.toneMappingExposure = 1.05;
 export const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(MOODS.midnight.fogColor, MOODS.midnight.fogDensity);
 
+// アスペクト比に基づく最適画角計算（PC横画面は従来の基準56度を厳格維持し、スマホ縦画面のみ適正広角化）
+export function computeOptimalFov(aspect) {
+  if (aspect >= 1.0) return 56;
+  const t = Math.max(0, Math.min(1, (1.0 - aspect) / 0.55));
+  return 56 + t * 12;
+}
+
 export const isPortrait = () => window.innerHeight > window.innerWidth;
-export const camera = new THREE.PerspectiveCamera(isPortrait() ? 64 : 56, window.innerWidth / window.innerHeight, 0.2, 900);
+const initAspect = window.innerWidth / window.innerHeight;
+export const camera = new THREE.PerspectiveCamera(computeOptimalFov(initAspect), initAspect, 0.2, 900);
 camera.position.set(-6.9, 4.0, 16.5);
 
 // ポストプロセス（SMAA + Chromatic Aberration + Vignette + ACES）
@@ -116,8 +124,9 @@ export function rebuildEnvironment(moodKey) {
 // ウィンドウリサイズ対応
 window.addEventListener('resize', () => {
   const w = window.innerWidth, h = window.innerHeight;
-  camera.fov = isPortrait() ? 64 : 56;
-  camera.aspect = w / h;
+  const aspect = w / h;
+  camera.fov = computeOptimalFov(aspect);
+  camera.aspect = aspect;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CONFIG.MAX_DPR));
   renderer.setSize(w, h);

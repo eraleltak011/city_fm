@@ -238,11 +238,15 @@ function animate() {
   // 6. ランダムヘリ＆航空機＆雨＆花火
   updateEvents(dt, elapsed, dz);
 
-  // 7. カメラ追従（カーブ先読み＆バンク角連動）
+  // 7. カメラ追従（カーブ先読み＆バンク角連動＆スマホ画角最適化）
   const aheadCurveShift = state.courseCurveX * 2200;
   const aheadSlopeShift = state.courseSlopeY * 1400;
+  const aspect = window.innerWidth / window.innerHeight;
+  // PC横画面（aspect >= 1.0）では従来の完全等倍（1.0）、スマホ縦画面のみ適正スケール（最大1.18倍）
+  const distScale = aspect < 1.0 ? 1.0 + (1.0 - aspect) * 0.32 : 1.0;
+
   if (state.cameraMode === 'highway') {
-    const r = 11.2;
+    const r = 11.2 * distScale;
     _camTargetPos.set(
       state.carX * 0.72 + Math.sin(state.orbitYaw) * r,
       3.9 + state.orbitPitch * 5.5,
@@ -250,10 +254,10 @@ function animate() {
     );
     _camLookAt.set(state.carX * 0.55 + aheadCurveShift, 2.8 + aheadSlopeShift, -36);
   } else if (state.cameraMode === 'aerial') {
-    const r = 34;
+    const r = 34 * distScale;
     _camTargetPos.set(
       Math.sin(state.orbitYaw + 0.32) * r,
-      24 + state.orbitPitch * 10,
+      (24 + state.orbitPitch * 10) * distScale,
       playerZ + Math.cos(state.orbitYaw + 0.32) * r
     );
     _camLookAt.set(aheadCurveShift * 1.2, 2 + aheadSlopeShift, -48);
@@ -261,7 +265,7 @@ function animate() {
     _camTargetPos.set(
       state.carX + 7.5 + Math.sin(state.orbitYaw) * 5,
       2.6 + state.orbitPitch * 4,
-      playerZ + 5.2 + Math.cos(state.orbitYaw) * 3
+      playerZ + (5.2 + Math.cos(state.orbitYaw) * 3) * distScale
     );
     _camLookAt.set(state.carX + aheadCurveShift * 0.5, 2.2 + aheadSlopeShift * 0.5, -18);
   }
