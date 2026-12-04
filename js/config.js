@@ -1,0 +1,108 @@
+// =========================================================================
+// 定数・ムード定義・FM局設定
+// =========================================================================
+
+export const CONFIG = {
+  LANE_X: [-6.9, -2.3, 2.3, 6.9],
+  ARCH_SPACING: 38,
+  ARCH_COUNT: 13,
+  LOOP_DEPTH: 480,
+  LAP_DISTANCE: 1680,
+  TRAFFIC_COUNT: 14,
+  RAIN_COUNT: 900,
+  MAX_DPR: 1.5
+};
+
+export const MOODS = {
+  sunset: {
+    name: 'Sunset Magic Hour',
+    skyTop: '#160936', skyMid: '#7c2569', skyHorizon: '#ff7b54',
+    fogColor: 0x3b1546, fogDensity: 0.0029,
+    hemiSky: 0xff9ec4, hemiGround: 0x24103a,
+    keyColor: 0xffa06e, keyIntensity: 1.7,
+    rimColor: 0x01cdfe, rimIntensity: 1.0,
+    roadRoughness: 0.28, roadMetalness: 0.34, waterColor: 0x160b2e,
+    bloomBoost: 0.92, showRain: false
+  },
+  midnight: {
+    name: 'Midnight Neon',
+    skyTop: '#040212', skyMid: '#18093c', skyHorizon: '#56155f',
+    fogColor: 0x12062a, fogDensity: 0.0031,
+    hemiSky: 0x7d5fff, hemiGround: 0x09041c,
+    keyColor: 0xff71ce, keyIntensity: 1.5,
+    rimColor: 0x01cdfe, rimIntensity: 1.35,
+    roadRoughness: 0.26, roadMetalness: 0.38, waterColor: 0x070a24,
+    bloomBoost: 1.0, showRain: false
+  },
+  rain: {
+    name: 'Bayshore Rain',
+    skyTop: '#020612', skyMid: '#0b1c36', skyHorizon: '#1e3958',
+    fogColor: 0x0b162c, fogDensity: 0.0040,
+    hemiSky: 0x52c7ff, hemiGround: 0x040914,
+    keyColor: 0x01cdfe, keyIntensity: 1.65,
+    rimColor: 0xff71ce, rimIntensity: 1.35,
+    roadRoughness: 0.09, roadMetalness: 0.62, waterColor: 0x051022,
+    bloomBoost: 1.24, showRain: true
+  }
+};
+
+export const RADIO_MIRRORS = [
+  'https://de1.api.radio-browser.info',
+  'https://at1.api.radio-browser.info',
+  'https://nl1.api.radio-browser.info'
+];
+
+export const BAND_CONFIG = {
+  citypop: {
+    label: 'CITYPOP',
+    freqBase: 89.4,
+    queries: [
+      '/json/stations/search?tag=citypop&hidebroken=true&order=votes&reverse=true&limit=25',
+      '/json/stations/search?tag=vaporwave&hidebroken=true&order=votes&reverse=true&limit=25',
+      '/json/stations/search?tag=future%20funk&hidebroken=true&order=votes&reverse=true&limit=20'
+    ],
+    fallback: [
+      { name: 'Nightwave Plaza', countrycode: 'JP', codec: 'MP3', bitrate: 128, url_resolved: 'https://radio.plaza.one/mp3' },
+      { name: 'SomaFM Groove Salad', countrycode: 'US', codec: 'MP3', bitrate: 128, url_resolved: 'https://ice2.somafm.com/groovesalad-128-mp3' },
+      { name: 'SomaFM Vaporwaves', countrycode: 'US', codec: 'MP3', bitrate: 128, url_resolved: 'https://ice2.somafm.com/vaporwaves-128-mp3' }
+    ]
+  },
+  synthwave: {
+    label: 'SYNTHWAVE',
+    freqBase: 84.7,
+    queries: [
+      '/json/stations/search?tag=synthwave&hidebroken=true&order=votes&reverse=true&limit=25',
+      '/json/stations/search?tag=retrowave&hidebroken=true&order=votes&reverse=true&limit=20'
+    ],
+    fallback: [
+      { name: 'Nightride FM', countrycode: 'US', codec: 'MP3', bitrate: 192, url_resolved: 'https://stream.nightride.fm/nightride.mp3' },
+      { name: 'Chillsynth FM', countrycode: 'US', codec: 'MP3', bitrate: 192, url_resolved: 'https://stream.nightride.fm/chillsynth.mp3' },
+      { name: 'SomaFM Synthwave', countrycode: 'US', codec: 'MP3', bitrate: 128, url_resolved: 'https://ice2.somafm.com/defcon-128-mp3' }
+    ]
+  },
+  lofi: {
+    label: 'LO-FI CHILL',
+    freqBase: 81.3,
+    queries: [
+      '/json/stations/search?tag=lofi&hidebroken=true&order=votes&reverse=true&limit=25',
+      '/json/stations/search?tag=chillhop&hidebroken=true&order=votes&reverse=true&limit=20'
+    ],
+    fallback: [
+      { name: 'SomaFM Lush', countrycode: 'US', codec: 'MP3', bitrate: 128, url_resolved: 'https://ice2.somafm.com/lush-128-mp3' },
+      { name: 'SomaFM Beat Blender', countrycode: 'US', codec: 'MP3', bitrate: 128, url_resolved: 'https://ice2.somafm.com/beatblender-128-mp3' },
+      { name: 'Nightwave Plaza Chill', countrycode: 'JP', codec: 'MP3', bitrate: 128, url_resolved: 'https://radio.plaza.one/mp3' }
+    ]
+  },
+  japan: {
+    label: 'JAPAN FM',
+    freqBase: 79.5,
+    queries: [
+      '/json/stations/search?countrycode=JP&hidebroken=true&order=clickcount&reverse=true&limit=35'
+    ],
+    fallback: [
+      { name: 'J-Pop Sakura Nostalgic', countrycode: 'JP', codec: 'MP3', bitrate: 128, url_resolved: 'https://cast1.torontocast.com:2170/stream' },
+      { name: 'Nightwave Plaza Tokyo', countrycode: 'JP', codec: 'MP3', bitrate: 128, url_resolved: 'https://radio.plaza.one/mp3' },
+      { name: 'SomaFM Groove Salad', countrycode: 'US', codec: 'MP3', bitrate: 128, url_resolved: 'https://ice2.somafm.com/groovesalad-128-mp3' }
+    ]
+  }
+};

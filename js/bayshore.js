@@ -1,0 +1,370 @@
+// =========================================================================
+// 湾岸お台場（Bayshore）:
+// 左＝海＆観覧車＆メカスタチュー／右＝フジテレビ＆湾岸ビル＆女神像＆吊り橋＆モノレール
+// =========================================================================
+
+import * as THREE from 'three';
+import { CONFIG } from './config.js';
+import { sharedMat, createSignTexture, bayshoreBuildMats, makeHDRNeonMat } from './materials.js';
+import { scene } from './graphics.js';
+
+export const bayshoreGroup = new THREE.Group();
+scene.add(bayshoreGroup);
+
+function wrapZ(obj, dz, span = CONFIG.LOOP_DEPTH, frontLimit = 46) {
+  obj.position.z += dz;
+  if (obj.position.z > frontLimit) obj.position.z -= span;
+}
+
+// 高架床版＆ガードレール＆ネオン帯（Z72分割）
+export const viaductUnderDeck = new THREE.Mesh(new THREE.BoxGeometry(21.2, 1.4, 580, 1, 1, 72), sharedMat.concrete);
+viaductUnderDeck.position.set(0, -0.78, -240);
+bayshoreGroup.add(viaductUnderDeck);
+
+[-1, 1].forEach(side => {
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 580, 1, 1, 72), sharedMat.concrete);
+  wall.position.set(side * 10.25, 0.45, -240);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.3, 580, 1, 1, 72), sharedMat.steel);
+  beam.position.set(side * 9.7, 0.78, -240);
+  const neon = new THREE.Mesh(
+    new THREE.BoxGeometry(0.16, 0.14, 580, 1, 1, 72),
+    side === -1 ? sharedMat.neonPink : sharedMat.neonCyan
+  );
+  neon.position.set(side * 9.76, 1.28, -240);
+  bayshoreGroup.add(wall, beam, neon);
+});
+
+// 首都高ガントリー＆街灯（スクロール配列）
+export const bayshoreGantries = [];
+const gantrySignTexs = [
+  createSignTexture('湾岸線 B  お台場・羽田', '#07482b', '#ffffff', '#ffffff', false),
+  createSignTexture('RAINBOW BRIDGE ↗ C1', '#07482b', '#ffffff', '#ffffff', false),
+  createSignTexture('TOKYO BAY // FM 89.4', '#160a38', '#01cdfe', '#ff4fc6', false)
+];
+for (let i = 0; i < CONFIG.ARCH_COUNT; i++) {
+  const g = new THREE.Group();
+  const postGeo = new THREE.BoxGeometry(0.45, 9.2, 0.45);
+  const pL = new THREE.Mesh(postGeo, sharedMat.steel); pL.position.set(-10.2, 4.6, 0);
+  const pR = new THREE.Mesh(postGeo, sharedMat.steel); pR.position.set(10.2, 4.6, 0);
+  g.add(pL, pR);
+
+  // 街灯アーム
+  [-1, 1].forEach(s => {
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 0.35), s === -1 ? sharedMat.neonAmber : sharedMat.neonCyan);
+    lamp.position.set(s * 8.6, 8.9, 0);
+    g.add(lamp);
+  });
+
+  if (i % 3 === 0) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(21.0, 0.55, 0.45), sharedMat.steel);
+    beam.position.set(0, 8.9, 0);
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(11.5, 2.3),
+      new THREE.MeshBasicMaterial({ map: gantrySignTexs[(i / 3) % gantrySignTexs.length], toneMapped: false })
+    );
+    sign.position.set(0, 8.85, 0.28);
+    g.add(beam, sign);
+  }
+  g.position.z = -i * CONFIG.ARCH_SPACING;
+  bayshoreGroup.add(g);
+  bayshoreGantries.push(g);
+}
+
+// 湾岸レインボー吊り橋×2基
+export const bridges = [];
+function createSuspensionBridge(zPos) {
+  const bg = new THREE.Group();
+  const towerGeo = new THREE.BoxGeometry(2.2, 54, 2.6);
+  [-12.2, 12.2].forEach(x => {
+    const tower = new THREE.Mesh(towerGeo, sharedMat.silverMetal);
+    tower.position.set(x, 23, 0);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.26, 50, 2.7), sharedMat.neonCyan);
+    strip.position.set(x, 23, 0);
+    bg.add(tower, strip);
+  });
+  [17, 34, 48].forEach(y => {
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(25.2, 1.5, 1.6), sharedMat.silverMetal);
+    cross.position.set(0, y, 0);
+    const led = new THREE.Mesh(new THREE.BoxGeometry(24.8, 0.28, 1.75), sharedMat.neonPink);
+    led.position.set(0, y, 0);
+    bg.add(cross, led);
+  });
+  // 立体メインケーブル（TubeGeometry）
+  [-12.2, 12.2].forEach(x => {
+    const pts = [];
+    for (let k = -6; k <= 6; k++) {
+      const dz = k * 9;
+      const dy = 49 - Math.abs(dz) * 0.72 + (dz * dz) * 0.003;
+      pts.push(new THREE.Vector3(x, Math.max(2.5, dy), dz));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.28, 6, false), sharedMat.neonWhite);
+    bg.add(cable);
+  });
+  bg.position.z = zPos;
+  bayshoreGroup.add(bg);
+  return bg;
+}
+bridges.push(createSuspensionBridge(-130));
+bridges.push(createSuspensionBridge(-370));
+
+// 高架ネオン・モノレール（右側上空を疾走）
+export const monorailTrain = new THREE.Group();
+(() => {
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.6, 560, 1, 1, 64), sharedMat.concrete);
+  rail.position.set(16.4, 13.8, -240);
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.2, 560, 1, 1, 64), sharedMat.neonCyan);
+  glow.position.set(16.4, 14.7, -240);
+  bayshoreGroup.add(rail, glow);
+
+  for (let c = 0; c < 4; c++) {
+    const car = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.5, 9.5), sharedMat.silverMetal);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.85, 8.2), sharedMat.neonCyan);
+    win.position.y = 0.25;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.22, 9.4), sharedMat.neonPink);
+    stripe.position.y = -0.55;
+    car.add(body, win, stripe);
+    car.position.z = -c * 10.2;
+    monorailTrain.add(car);
+  }
+  monorailTrain.position.set(16.4, 16.0, -180);
+  bayshoreGroup.add(monorailTrain);
+})();
+
+// お台場・右側湾岸ホテル群（フジテレビ周辺を避け高さを抑制して抜け感を確保）
+export const bayshoreBuildings = [];
+const baySignTexts = ['お台場', '東京湾', 'FM89.4', 'BAYSIDE', '夢幻都市'];
+for (let i = 0; i < 16; i++) {
+  const z = -i * 30 - 10;
+  // フジテレビ専用広場（z ≈ -210〜-290）と女神広場（z ≈ -70〜-120）付近は開ける
+  if ((i >= 2 && i <= 3) || (i >= 7 && i <= 9)) continue;
+  const g = new THREE.Group();
+  const w = 13 + (i % 3) * 4;
+  const d = 14 + (i % 2) * 5;
+  const h = 24 + (i % 4) * 9;
+  const bMesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bayshoreBuildMats[i % bayshoreBuildMats.length]);
+  bMesh.position.y = h / 2 - 2;
+  g.add(bMesh);
+  const roof = new THREE.Mesh(
+    new THREE.BoxGeometry(w + 0.4, 0.5, d + 0.4),
+    i % 2 === 0 ? sharedMat.neonPink : sharedMat.neonCyan
+  );
+  roof.position.y = h - 1.8;
+  g.add(roof);
+  if (i % 2 === 0) {
+    const sTex = createSignTexture(baySignTexts[i % baySignTexts.length], '#0c0824', '#ffffff', i % 4 === 0 ? '#ff4fc6' : '#01cdfe', true);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 9.5), new THREE.MeshBasicMaterial({ map: sTex, side: THREE.DoubleSide, toneMapped: false }));
+    sign.position.set(-w / 2 - 0.8, h * 0.55, 0);
+    sign.rotation.y = -Math.PI / 2;
+    g.add(sign);
+  }
+  g.position.set(27 + (i % 3) * 6, 0, z);
+  bayshoreGroup.add(g);
+  bayshoreBuildings.push(g);
+}
+
+// お台場主役①：フジテレビ球体展望室メガビル（専用広場ごとスクロール接近！）
+export const fujiBuilding = new THREE.Group();
+(() => {
+  const base = new THREE.Mesh(new THREE.BoxGeometry(28, 12, 22), bayshoreBuildMats[1]);
+  base.position.y = 4;
+  const tL = new THREE.Mesh(new THREE.BoxGeometry(7.5, 42, 16), bayshoreBuildMats[0]);
+  tL.position.set(-9.5, 29, 0);
+  const tR = new THREE.Mesh(new THREE.BoxGeometry(7.5, 42, 16), bayshoreBuildMats[0]);
+  tR.position.set(9.5, 29, 0);
+  // 空中渡り廊下×3本
+  [18, 28, 38].forEach(y => {
+    const corridor = new THREE.Mesh(new THREE.BoxGeometry(14, 2.2, 4.2), sharedMat.silverMetal);
+    corridor.position.set(0, y, 4);
+    const cNeon = new THREE.Mesh(new THREE.BoxGeometry(14.2, 0.35, 4.4), sharedMat.neonCyan);
+    cNeon.position.set(0, y, 4);
+    fujiBuilding.add(corridor, cNeon);
+  });
+  // 銀色の巨大球体展望室
+  const sphere = new THREE.Mesh(new THREE.SphereGeometry(7.6, 24, 18), sharedMat.silverMetal);
+  sphere.position.set(0, 32, -2);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(8.1, 0.25, 10, 36), sharedMat.neonPink);
+  ring.position.set(0, 32, -2);
+  ring.rotation.x = Math.PI / 2.2;
+  fujiBuilding.add(base, tL, tR, sphere, ring);
+  fujiBuilding.position.set(34, -1, -245);
+  bayshoreGroup.add(fujiBuilding);
+})();
+
+// お台場主役②：自由の女神風ネオン像（右側専用広場）
+export const libertyStatue = new THREE.Group();
+export let libertyFlame = null;
+(() => {
+  const ped = new THREE.Mesh(new THREE.BoxGeometry(7, 8, 7), sharedMat.concrete);
+  ped.position.y = 2;
+  const robe = new THREE.Mesh(new THREE.ConeGeometry(2.6, 13, 8), new THREE.MeshStandardMaterial({ color: 0x35c2a8, roughness: 0.4, metalness: 0.6 }));
+  robe.position.y = 12.5;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 10), sharedMat.neonMint);
+  head.position.y = 19.6;
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 6.2, 8), sharedMat.silverMetal);
+  arm.position.set(-1.6, 20.5, 0.6);
+  arm.rotation.z = 0.28;
+  libertyFlame = new THREE.Mesh(new THREE.OctahedronGeometry(1.25, 1), sharedMat.neonAmber);
+  libertyFlame.position.set(-2.5, 24.2, 0.6);
+  const beam = new THREE.Mesh(
+    new THREE.ConeGeometry(5.5, 30, 14, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x05ffa1, transparent: true, opacity: 0.11, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+  );
+  beam.position.y = 16;
+  libertyStatue.add(ped, robe, head, arm, libertyFlame, beam);
+  libertyStatue.position.set(24, -1, -96);
+  bayshoreGroup.add(libertyStatue);
+})();
+
+// お台場主役③：左側オープン海域・浮島の実物大ネオン・メカスタチュー（アップライト付き）
+export const mechaStatue = new THREE.Group();
+export const mechaPsychoMats = [];
+(() => {
+  const island = new THREE.Mesh(new THREE.CylinderGeometry(11, 13, 2.2, 16), sharedMat.concrete);
+  island.position.y = -2.2;
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xe6eefc, roughness: 0.25, metalness: 0.55 });
+  const psychoMat = makeHDRNeonMat(0xff4fc6, 2.1);
+  mechaPsychoMats.push(psychoMat);
+
+  const legL = new THREE.Mesh(new THREE.BoxGeometry(2.3, 10, 2.6), whiteMat); legL.position.set(-2.4, 4, 0);
+  const legR = new THREE.Mesh(new THREE.BoxGeometry(2.3, 10, 2.6), whiteMat); legR.position.set(2.4, 4, 0);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(6.8, 7.5, 4.2), whiteMat); torso.position.set(0, 12.5, 0);
+  const chest = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.4, 4.5), psychoMat); chest.position.set(0, 13.5, 0);
+  const shL = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.4, 3.6), whiteMat); shL.position.set(-4.8, 14.8, 0);
+  const shR = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.4, 3.6), whiteMat); shR.position.set(4.8, 14.8, 0);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.4, 2.6), whiteMat); head.position.set(0, 17.8, 0);
+  const vFinL = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.35, 0.25), sharedMat.neonAmber);
+  vFinL.position.set(-1.3, 19.3, 1.3); vFinL.rotation.z = 0.45;
+  const vFinR = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.35, 0.25), sharedMat.neonAmber);
+  vFinR.position.set(1.3, 19.3, 1.3); vFinR.rotation.z = -0.45;
+  const beam = new THREE.Mesh(
+    new THREE.ConeGeometry(8, 38, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x01cdfe, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+  );
+  beam.position.y = 18;
+  mechaStatue.add(island, legL, legR, torso, chest, shL, shR, head, vFinL, vFinR, beam);
+  mechaStatue.rotation.y = 0.48;
+  mechaStatue.position.set(-34, 0, -165);
+  bayshoreGroup.add(mechaStatue);
+})();
+
+// お台場遠景：大観覧車（左オープン海上にそびえる・Instancedスポーク＆ゴンドラ）
+export const ferrisWheel = new THREE.Group();
+export const ferrisRotor = new THREE.Group();
+(() => {
+  const legMat = sharedMat.silverMetal;
+  const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.3, 46, 8), legMat);
+  leg1.position.set(-9, 18, 0); leg1.rotation.z = -0.24;
+  const leg2 = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.3, 46, 8), legMat);
+  leg2.position.set(9, 18, 0); leg2.rotation.z = 0.24;
+  ferrisWheel.add(leg1, leg2);
+
+  const rimOuter = new THREE.Mesh(new THREE.TorusGeometry(28, 0.55, 10, 48), sharedMat.neonPink);
+  const rimInner = new THREE.Mesh(new THREE.TorusGeometry(22, 0.35, 8, 40), sharedMat.neonCyan);
+  ferrisRotor.add(rimOuter, rimInner);
+
+  const spokeCount = 24;
+  const spokeInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 56, 0.24), sharedMat.neonWhite, spokeCount / 2);
+  const gondolaInst = new THREE.InstancedMesh(new THREE.BoxGeometry(2.1, 2.3, 2.1), sharedMat.neonAmber, spokeCount);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < spokeCount; i++) {
+    const ang = (i / spokeCount) * Math.PI * 2;
+    if (i < spokeCount / 2) {
+      dummy.position.set(0, 0, 0);
+      dummy.rotation.set(0, 0, ang);
+      dummy.updateMatrix();
+      spokeInst.setMatrixAt(i, dummy.matrix);
+    }
+    dummy.position.set(Math.cos(ang) * 28.6, Math.sin(ang) * 28.6, 0);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    gondolaInst.setMatrixAt(i, dummy.matrix);
+  }
+  ferrisRotor.add(spokeInst, gondolaInst);
+  ferrisRotor.position.y = 40;
+  ferrisWheel.add(ferrisRotor);
+  ferrisWheel.rotation.y = 0.38;
+  ferrisWheel.position.set(-68, -2, -255);
+  bayshoreGroup.add(ferrisWheel);
+})();
+
+// お台場超遠景：東京タワー（レトロサン右脇の純粋な夜空に抜ける）
+export const tokyoTower = new THREE.Group();
+(() => {
+  const tower = tokyoTower;
+  const redSteel = makeHDRNeonMat(0xff422a, 1.55);
+  const whiteBand = makeHDRNeonMat(0xffe9dc, 1.55);
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(sx * 14, 0, sz * 14),
+      new THREE.Vector3(sx * 6.5, 42, sz * 6.5),
+      new THREE.Vector3(sx * 2.2, 85, sz * 2.2),
+      new THREE.Vector3(0, 128, 0)
+    ]);
+    tower.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.75, 6, false), redSteel));
+  });
+  const deck1 = new THREE.Mesh(new THREE.BoxGeometry(14, 6, 14), whiteBand); deck1.position.y = 52;
+  const deck2 = new THREE.Mesh(new THREE.BoxGeometry(7.5, 4.5, 7.5), whiteBand); deck2.position.y = 88;
+  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 1.1, 24, 8), whiteBand); antenna.position.y = 136;
+  tower.add(deck1, deck2, antenna);
+  tower.position.set(58, -4, -365);
+  bayshoreGroup.add(tower);
+})();
+
+// 東京湾ナイトクルーズ船＆屋形船（左側オープン海域を航行）
+export const bayBoats = [];
+for (let i = 0; i < 4; i++) {
+  const isYakatabune = i % 2 === 0;
+  const boat = new THREE.Group();
+  const hull = new THREE.Mesh(
+    new THREE.BoxGeometry(isYakatabune ? 4.2 : 6.5, 1.6, isYakatabune ? 12 : 24),
+    sharedMat.concrete
+  );
+  const cabin = new THREE.Mesh(
+    new THREE.BoxGeometry(isYakatabune ? 3.5 : 5.2, isYakatabune ? 2.1 : 3.8, isYakatabune ? 8.5 : 16),
+    isYakatabune ? sharedMat.neonAmber : sharedMat.neonCyan
+  );
+  cabin.position.y = isYakatabune ? 1.7 : 2.5;
+  const trim = new THREE.Mesh(
+    new THREE.BoxGeometry(isYakatabune ? 4.4 : 6.7, 0.3, isYakatabune ? 11.5 : 22),
+    isYakatabune ? sharedMat.neonRed : sharedMat.neonPink
+  );
+  trim.position.y = 0.6;
+  boat.add(hull, cabin, trim);
+  boat.position.set(-28 - i * 16, -2.5, -60 - i * 95);
+  boat.userData = { speed: (isYakatabune ? 3.5 : 6.5) * (i % 2 === 0 ? 1 : -1) };
+  bayshoreGroup.add(boat);
+  bayBoats.push(boat);
+}
+
+// 湾岸お台場アニメーション更新
+export function updateBayshore(dt, elapsed, dz) {
+  for (let i = 0; i < bayshoreGantries.length; i++) wrapZ(bayshoreGantries[i], dz, CONFIG.ARCH_COUNT * CONFIG.ARCH_SPACING, 42);
+  for (let i = 0; i < bridges.length; i++) wrapZ(bridges[i], dz, CONFIG.LOOP_DEPTH, 56);
+  for (let i = 0; i < bayshoreBuildings.length; i++) wrapZ(bayshoreBuildings[i], dz, CONFIG.LOOP_DEPTH, 55);
+  wrapZ(fujiBuilding, dz, CONFIG.LOOP_DEPTH, 65);
+  wrapZ(libertyStatue, dz, CONFIG.LOOP_DEPTH, 55);
+  wrapZ(mechaStatue, dz, CONFIG.LOOP_DEPTH, 60);
+
+  ferrisRotor.rotation.z += dt * 0.14;
+  if (libertyFlame) libertyFlame.scale.setScalar(0.92 + Math.sin(elapsed * 9) * 0.16);
+  // メカスタチューのサイコフレーム呼吸
+  const psychoMix = 0.5 + 0.5 * Math.sin(elapsed * 1.1);
+  mechaPsychoMats[0].color.setRGB(
+    (1.0 - psychoMix * 0.95) * 2.1,
+    (0.3 + psychoMix * 0.7) * 2.1,
+    (0.78 - psychoMix * 0.15) * 2.1
+  );
+
+  monorailTrain.position.z += (dz + 22 * dt);
+  if (monorailTrain.position.z > 85) monorailTrain.position.z = -460;
+
+  for (let i = 0; i < bayBoats.length; i++) {
+    const b = bayBoats[i];
+    b.position.z += (dz * 0.6 + b.userData.speed * dt);
+    b.position.y = -2.5 + Math.sin(elapsed * 2 + i) * 0.22;
+    if (b.position.z > 65) b.position.z = -410;
+    if (b.position.z < -430) b.position.z = 55;
+  }
+}

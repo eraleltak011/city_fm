@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TOKYO // MIDNIGHT CITYPOP 1989</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js r170 ESM + pmndrs/postprocessing -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://esm.sh/three@0.170.0",
+        "postprocessing": "https://esm.sh/postprocessing@6.36.4?external=three"
+      }
+    }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+            display: ['Orbitron', 'Inter', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body class="font-sans antialiased">
+
+  <canvas id="city-canvas"></canvas>
+  <div class="retro-vignette"></div>
+
+  <!-- エリア切替ローディング -->
+  <div id="location-loader" class="fixed inset-0 z-40 flex flex-col items-center justify-center p-6 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div class="city-glass rounded-3xl px-7 py-6 max-w-sm w-full text-center border border-cyan-400/40 shadow-2xl">
+      <div class="text-[10px] font-display tracking-[0.28em] text-cyan-300 uppercase mb-1.5">FM 89.4 // ROUTE TRANSFER</div>
+      <div id="loader-title" class="font-display text-xl sm:text-2xl font-black neon-title tracking-wider mb-1">SHINJUKU MIDNIGHT</div>
+      <p id="loader-sub" class="text-xs text-pink-200/85 mb-4">ルート切り替え中...</p>
+      <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden border border-white/10">
+        <div id="loader-bar-fill" class="h-full rounded-full" style="width: 0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-2 transition-all duration-300 max-w-[92vw]">
+    <div class="city-glass px-4 py-2 rounded-full border border-cyan-400/40 text-xs sm:text-sm font-semibold text-pink-100 flex items-center gap-2 whitespace-nowrap overflow-hidden text-ellipsis">
+      <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping shrink-0"></span>
+      <span id="toast-text" class="truncate">CAR FM TUNER READY</span>
+    </div>
+  </div>
+
+  <!-- メインHUDオーバーレイ -->
+  <div id="hud-layer" class="relative z-10 w-full h-full flex flex-col justify-between p-3 sm:p-5 pointer-events-none transition-opacity duration-500">
+
+    <!-- ヘッダー -->
+    <header class="flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
+      <div class="city-glass px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl flex items-center gap-2.5 sm:gap-3 max-w-full">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-pink-500 via-purple-600 to-cyan-400 flex items-center justify-center shadow-lg shadow-pink-500/30 shrink-0">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 3a9 9 0 0 0-8.94 8h17.88A9 9 0 0 0 12 3zm-8.65 10c.16.69.4 1.36.71 2h15.88c.31-.64.55-1.31.71-2H3.35zm1.93 4c.72.81 1.59 1.49 2.58 2h8.28c.99-.51 1.86-1.19 2.58-2H5.28z"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-display text-xs sm:text-base font-black tracking-wider neon-title leading-tight truncate">TOKYO // MIDNIGHT 1989</h1>
+          <div class="flex items-center gap-2 text-[10px] sm:text-xs text-cyan-200/85 font-medium">
+            <span id="radio-live-dot" class="inline-block w-1.5 h-1.5 rounded-full bg-slate-500 shrink-0"></span>
+            <span id="station-label" class="truncate max-w-[175px] sm:max-w-[260px]">FM TUNER STANDBY · BAYSIDE</span>
+            <span class="hidden md:inline text-white/30">|</span>
+            <span id="radio-meta-display" class="hidden md:inline font-mono text-emerald-300">RADIO BROWSER API</span>
+            <span class="hidden lg:inline text-white/30">|</span>
+            <span id="perf-badge" class="hidden lg:inline font-mono text-[10px] text-amber-300/90">60 FPS · HDR</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- スピード＆周回メーター -->
+        <div class="hidden sm:flex city-glass px-3 py-2 rounded-2xl items-center gap-2.5 border border-cyan-400/25">
+          <div class="flex items-baseline gap-1.5">
+            <span id="speed-readout" class="font-display text-lg font-extrabold text-cyan-300 tabular-nums">120</span>
+            <span class="text-[10px] font-bold tracking-wider text-pink-300">KM/H</span>
+          </div>
+          <span class="h-4 w-[1px] bg-white/15"></span>
+          <div class="flex flex-col leading-none">
+            <span id="lap-readout" class="font-display text-[11px] font-black text-amber-300 tabular-nums">LAP 1</span>
+            <span id="lap-pct-readout" class="font-mono text-[9px] text-cyan-200/80 tabular-nums mt-0.5">0% LOOP</span>
+          </div>
+        </div>
+
+        <!-- リアルFM電源 -->
+        <button id="radio-power-btn" type="button" class="city-glass hover:bg-pink-500/25 active:scale-95 transition-all px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl flex items-center gap-2 text-xs sm:text-sm font-bold text-white border border-pink-400/45 cursor-pointer shadow-lg shadow-pink-500/20 whitespace-nowrap">
+          <span id="radio-power-icon">📻</span>
+          <span id="radio-power-label">FM ON</span>
+          <span id="mini-eq" class="flex items-end gap-[2px] h-3.5 ml-0.5">
+            <span class="eq-bar" style="height: 25%"></span>
+            <span class="eq-bar" style="height: 45%"></span>
+            <span class="eq-bar" style="height: 30%"></span>
+            <span class="eq-bar" style="height: 55%"></span>
+          </span>
+        </button>
+
+        <!-- パネル開閉 -->
+        <button id="toggle-panel-btn" type="button" class="city-glass hover:bg-white/10 active:scale-95 transition-all p-2.5 rounded-2xl text-cyan-200 border border-white/15 cursor-pointer" title="操作パネルの開閉">
+          <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+          </svg>
+        </button>
+
+        <!-- Zenモード -->
+        <button id="zen-btn" type="button" class="city-glass hover:bg-white/10 active:scale-95 transition-all p-2.5 rounded-2xl text-pink-200 border border-white/15 cursor-pointer" title="HUDを隠して全画面鑑賞">
+          <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 下部コントロールデッキ -->
+    <div id="control-deck-wrap" class="w-full max-w-4xl mx-auto pointer-events-auto">
+      <div id="control-deck" class="city-glass rounded-3xl p-3 sm:p-4 flex flex-col gap-2.5 transition-all duration-300">
+
+        <!-- 80s 車載デジタルFMチューナー -->
+        <div class="vfd-screen rounded-2xl p-2 sm:p-2.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <span id="vfd-freq" class="font-display text-xs sm:text-sm font-black text-emerald-300 shrink-0 tracking-wider">89.4<span class="text-[9px] text-cyan-300 ml-0.5">MHz</span></span>
+              <div class="min-w-0 flex-1">
+                <div id="vfd-station-name" class="text-[11px] sm:text-xs font-bold text-cyan-100 truncate">FM ONを押して世界中のネットラジオを受信</div>
+                <div id="vfd-station-sub" class="text-[9px] sm:text-[10px] font-mono text-emerald-300/80 truncate">STANDBY · 4 BANDS READY (HTTPS LIVE STREAM)</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="radio-prev-btn" type="button" class="px-2 py-1.5 rounded-lg bg-white/10 hover:bg-cyan-500/30 active:scale-95 border border-cyan-400/30 text-[11px] font-bold text-cyan-100 cursor-pointer" title="前の局へ">◀</button>
+              <button id="radio-next-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-pink-500/30 active:scale-95 border border-pink-400/35 text-[11px] font-bold text-pink-100 cursor-pointer whitespace-nowrap" title="次の局へ">SEEK ▶</button>
+              <div class="hidden sm:flex items-center gap-1.5 pl-1 border-l border-white/10">
+                <span class="text-[11px] text-cyan-300">🔊</span>
+                <input id="radio-vol-slider" type="range" min="0" max="100" value="75" class="neon-slider w-16" title="ラジオ音量" />
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-4 gap-1 bg-black/35 p-1 rounded-xl border border-white/10">
+            <button type="button" data-band="citypop" class="band-btn pill-active py-1.5 px-1 rounded-lg text-[10px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌴 Citypop</button>
+            <button type="button" data-band="synthwave" class="band-btn py-1.5 px-1 rounded-lg text-[10px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌆 Synth</button>
+            <button type="button" data-band="lofi" class="band-btn py-1.5 px-1 rounded-lg text-[10px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">☕ Lo-Fi</button>
+            <button type="button" data-band="japan" class="band-btn py-1.5 px-1 rounded-lg text-[10px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🇯🇵 Japan</button>
+          </div>
+        </div>
+
+        <!-- ロケーション・ムード・カメラ -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+          <div class="flex flex-col gap-1">
+            <span class="text-[10px] font-bold tracking-widest uppercase text-amber-300/90 px-1">Location / Area</span>
+            <div class="grid grid-cols-2 gap-1.5 bg-black/35 p-1 rounded-2xl border border-white/10">
+              <button type="button" data-location="bayshore" class="loc-btn pill-active py-1.5 sm:py-2 px-2 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌉 湾岸お台場</button>
+              <button type="button" data-location="shinjuku" class="loc-btn py-1.5 sm:py-2 px-2 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🏙️ 新宿</button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <span class="text-[10px] font-bold tracking-widest uppercase text-pink-300/85 px-1">Mood / Atmosphere</span>
+            <div class="grid grid-cols-3 gap-1 bg-black/35 p-1 rounded-2xl border border-white/10">
+              <button type="button" data-mood="sunset" class="mood-btn py-1.5 sm:py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌇 Sunset</button>
+              <button type="button" data-mood="midnight" class="mood-btn pill-active py-1.5 sm:py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌃 Midnight</button>
+              <button type="button" data-mood="rain" class="mood-btn py-1.5 sm:py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">☔ Rain</button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <span class="text-[10px] font-bold tracking-widest uppercase text-cyan-300/85 px-1">Camera View</span>
+            <div class="grid grid-cols-3 gap-1 bg-black/35 p-1 rounded-2xl border border-white/10">
+              <button type="button" data-cam="highway" class="cam-btn pill-active py-1.5 sm:py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🚗 ドライブ</button>
+              <button type="button" data-cam="aerial" class="cam-btn py-1.5 sm:py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🚁 俯瞰</button>
+              <button type="button" data-cam="bayside" class="cam-btn py-1.5 sm:py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌊 サイド</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- スピード＆アクション -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-2 border-t border-white/10">
+          <div class="flex items-center gap-2.5 flex-1">
+            <span class="text-[11px] font-bold text-slate-300 whitespace-nowrap">⚡ 速度</span>
+            <input id="speed-slider" type="range" min="40" max="240" value="120" class="neon-slider flex-1" />
+            <span id="speed-mobile-label" class="sm:hidden font-display text-xs font-bold text-cyan-300 w-24 text-right tabular-nums">120 · L1</span>
+          </div>
+          <div class="grid grid-cols-3 sm:flex sm:flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+            <button id="bloom-btn" type="button" class="pill-active px-2.5 py-2 rounded-xl border border-pink-300/40 text-[11px] sm:text-xs font-bold text-white transition-all active:scale-95 cursor-pointer whitespace-nowrap">✨ Bloom: HIGH</button>
+            <button id="lane-btn" type="button" class="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-cyan-500/30 active:scale-95 border border-cyan-400/30 text-[11px] sm:text-xs font-bold text-cyan-100 transition-all cursor-pointer whitespace-nowrap">🏎️ 車線変更</button>
+            <button id="firework-btn" type="button" class="px-2.5 py-2 rounded-xl bg-gradient-to-r from-pink-600/85 to-amber-500/85 hover:opacity-95 active:scale-95 border border-pink-300/40 text-[11px] sm:text-xs font-bold text-white shadow-md shadow-pink-500/25 transition-all cursor-pointer whitespace-nowrap">🎆 花火</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="text-center text-[10px] sm:text-xs text-slate-300/75 mt-1.5 drop-shadow px-2">
+        💡 ドラッグ視点回転 ・ タップ花火 ・ ←/→ 車線変更 ・ [ / ] 選局 ・ M ラジオON/OFF ・ L 湾岸↔新宿
+      </p>
+    </div>
+  </div>
+
+  <!-- Zen解除ボタン -->
+  <button id="exit-zen-btn" type="button" class="hidden fixed top-4 right-4 z-50 city-glass px-4 py-2 rounded-full text-xs font-bold text-white border border-pink-400/50 hover:bg-pink-500/25 transition-all cursor-pointer shadow-xl">
+    👁️ HUDを表示する
+  </button>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

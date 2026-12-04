@@ -1,0 +1,51 @@
+// =========================================================================
+// アプリケーション共有状態 & トースト通知
+// =========================================================================
+
+import { CONFIG } from './config.js';
+
+export const state = {
+  location: 'bayshore',
+  mood: 'midnight',
+  cameraMode: 'highway',
+  bloomLevel: 2, // 0: OFF, 1: SOFT, 2: HIGH
+  speedKmh: 120,
+  laneIndex: 2,
+  carX: CONFIG.LANE_X[2],
+  carRoll: 0,
+  autoEvadeCooldown: 0,
+  lapDistance: 0,
+  lapCount: 1,
+  courseCurveX: 0,
+  courseSlopeY: 0,
+  isRadioOn: false,
+  isRadioPlaying: false,
+  radioBand: 'citypop',
+  radioVolume: 0.75,
+  beatEnergy: 0,
+  orbitYaw: 0,
+  orbitPitch: 0.08,
+  isDragging: false,
+  pointerDownTime: 0,
+  pointerStart: { x: 0, y: 0 },
+  lastPointer: { x: 0, y: 0 },
+  isPanelOpen: true,
+  isZen: false,
+  isSwitchingLocation: false
+};
+
+// トースト表示
+let toastTimer = null;
+export function showToast(msg) {
+  const box = document.getElementById('toast-box');
+  const txt = document.getElementById('toast-text');
+  if (!box || !txt) return;
+  txt.textContent = msg;
+  box.classList.remove('opacity-0', '-translate-y-2');
+  box.classList.add('opacity-100', 'translate-y-0');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    box.classList.remove('opacity-100', 'translate-y-0');
+    box.classList.add('opacity-0', '-translate-y-2');
+  }, 2400);
+}

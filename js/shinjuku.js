@@ -1,0 +1,400 @@
+// =========================================================================
+// 新宿（Shinjuku）:
+// 歩道・点字ブロック・信号・歩行者＆傘・ゴジラ広場・3Dビジョン・都庁
+// =========================================================================
+
+import * as THREE from 'three';
+import { CONFIG } from './config.js';
+import {
+  sharedMat,
+  createSignTexture,
+  shinjukuShopMats,
+  officeTowerMats,
+  signalMats,
+  makeHDRNeonMat
+} from './materials.js';
+import { scene } from './graphics.js';
+
+export const shinjukuGroup = new THREE.Group();
+shinjukuGroup.visible = false;
+scene.add(shinjukuGroup);
+
+function wrapZ(obj, dz, span = CONFIG.LOOP_DEPTH, frontLimit = 46) {
+  obj.position.z += dz;
+  if (obj.position.z > frontLimit) obj.position.z -= span;
+}
+
+// 歩道テクスチャ＆マテリアル
+export const sidewalkTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#25263a';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i <= 256; i += 32) {
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
+  }
+  // 黄色い点字ブロック帯
+  ctx.fillStyle = '#f2c94c';
+  ctx.fillRect(42, 0, 22, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1, 56);
+  return t;
+})();
+export const sidewalkMat = new THREE.MeshStandardMaterial({ map: sidewalkTex, roughness: 0.55, metalness: 0.18 });
+
+[-1, 1].forEach(side => {
+  const walk = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.34, 580, 1, 1, 72), sidewalkMat);
+  walk.position.set(side * 13.4, 0.14, -240);
+  const curb = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.38, 580, 1, 1, 72), sharedMat.concrete);
+  curb.position.set(side * 9.85, 0.16, -240);
+  shinjukuGroup.add(walk, curb);
+  [0.58, 0.96].forEach(py => {
+    const pipe = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 580, 1, 1, 72), sharedMat.silverMetal);
+    pipe.position.set(side * 10.15, py, -240);
+    shinjukuGroup.add(pipe);
+  });
+});
+
+// 新宿交差点（横断歩道・3灯信号機・街路樹・交差点看板）
+export const shinjukuIntersections = [];
+const crossNames = ['新宿大ガード東', '歌舞伎町入口', '西新宿二丁目', '靖国通り'];
+for (let i = 0; i < 4; i++) {
+  const g = new THREE.Group();
+  // 横断歩道ゼブラ
+  for (let x = -7.5; x <= 7.5; x += 2.15) {
+    const zBar = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 4.6), sharedMat.neonWhite);
+    zBar.rotation.x = -Math.PI / 2;
+    zBar.position.set(x, 0.04, 0);
+    g.add(zBar);
+  }
+  // 信号柱＆アーム＆3灯ランプ
+  const lights = [];
+  [-1, 1].forEach(s => {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 6.8, 8), sharedMat.steel);
+    pole.position.set(s * 10.2, 3.4, -3.2);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.16, 0.16), sharedMat.steel);
+    arm.position.set(s * 7.6, 6.2, -3.2);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.62, 0.45), sharedMat.concrete);
+    box.position.set(s * 5.6, 6.2, -3.2);
+    const lG = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12), signalMats.green); lG.position.set(s * 5.6 - 0.55, 6.2, -2.95);
+    const lY = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12), signalMats.off); lY.position.set(s * 5.6, 6.2, -2.95);
+    const lR = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12), signalMats.off); lR.position.set(s * 5.6 + 0.55, 6.2, -2.95);
+    g.add(pole, arm, box, lG, lY, lR);
+    lights.push({ lG, lY, lR });
+
+    // 街路樹
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 2.8, 6), sharedMat.concrete);
+    trunk.position.set(s * 11.2, 1.4, 9);
+    const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(1.55, 0), new THREE.MeshStandardMaterial({ color: 0x165e46, roughness: 0.8 }));
+    foliage.position.set(s * 11.2, 3.6, 9);
+    g.add(trunk, foliage);
+  });
+  // 交差点名青看板
+  const signTex = createSignTexture(crossNames[i], '#0c3f8a', '#ffffff', '#ffffff', false);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.25), new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false }));
+  sign.position.set(5.6, 7.15, -3.1);
+  g.add(sign);
+
+  g.position.z = -i * 120 - 30;
+  g.userData = { lights, phaseOffset: i * 2.5 };
+  shinjukuGroup.add(g);
+  shinjukuIntersections.push(g);
+}
+
+// 歌舞伎町ネオンアーチ
+export const kabukiArch = new THREE.Group();
+(() => {
+  const pL = new THREE.Mesh(new THREE.BoxGeometry(0.7, 9.8, 0.7), sharedMat.neonRed); pL.position.set(-10.2, 4.9, 0);
+  const pR = new THREE.Mesh(new THREE.BoxGeometry(0.7, 9.8, 0.7), sharedMat.neonRed); pR.position.set(10.2, 4.9, 0);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(21.6, 2.2, 0.8), sharedMat.neonRed); top.position.set(0, 9.2, 0);
+  const archTex = createSignTexture('新宿・歌舞伎町', '#b80f32', '#ffffff', '#ffdd55', false);
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(16, 2.0), new THREE.MeshBasicMaterial({ map: archTex, side: THREE.DoubleSide, toneMapped: false }));
+  board.position.set(0, 9.2, 0.45);
+  kabukiArch.add(pL, pR, top, board);
+  kabukiArch.position.z = -75;
+  shinjukuGroup.add(kabukiArch);
+})();
+
+// 新宿・歩道の歩行者たち（Rainモードで一斉にカラフルな傘をさす！）
+export const pedestrians = [];
+const pedColors = [0xff6b9d, 0x38d9ff, 0xffd166, 0xb388ff, 0x5ef2a8, 0xf8fafc];
+for (let i = 0; i < 24; i++) {
+  const p = new THREE.Group();
+  const side = i % 2 === 0 ? -1 : 1;
+  const coatCol = pedColors[i % pedColors.length];
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 1.15, 7), new THREE.MeshStandardMaterial({ color: coatCol, roughness: 0.6 }));
+  body.position.y = 0.82;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshStandardMaterial({ color: 0xf1d5c2, roughness: 0.7 }));
+  head.position.y = 1.62;
+  // 傘（Rain時のみ表示）
+  const umbrella = new THREE.Group();
+  const canopy = new THREE.Mesh(
+    new THREE.ConeGeometry(0.88, 0.42, 10),
+    makeHDRNeonMat(pedColors[(i + 2) % pedColors.length], 1.25)
+  );
+  canopy.position.y = 2.18;
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 6), sharedMat.silverMetal);
+  handle.position.y = 1.75;
+  umbrella.add(canopy, handle);
+  umbrella.visible = false;
+
+  p.add(body, head, umbrella);
+  p.position.set(side * (12.2 + (i % 3) * 1.45), 0.3, -i * 19 - 5);
+  p.userData = {
+    dir: i % 3 === 0 ? 1 : -1,
+    walkSpeed: 1.8 + (i % 4) * 0.55,
+    phase: Math.random() * Math.PI * 2,
+    umbrella
+  };
+  shinjukuGroup.add(p);
+  pedestrians.push(p);
+}
+
+// 新宿・手前商業雑居ビル＆中景オフィスビル（高さルール厳守＆ゴジラ広場を空ける）
+export const shinjukuBuildings = [];
+const shinjukuSigns = ['新宿一番街', '深夜営業', 'カラオケ', '純喫茶89', 'BAR夢幻', 'FM東京'];
+for (let i = 0; i < 16; i++) {
+  const z = -i * 30 - 12;
+  [-1, 1].forEach(side => {
+    // 左側ゴジラ専用広場（i = 7〜9）は手前・背後ともに完全に空けて視界を開く！
+    if (side === -1 && i >= 7 && i <= 9) return;
+    // 右側3Dビジョン広場（i = 3）も空ける
+    if (side === 1 && i === 3) return;
+
+    // 手前雑居ビル（高さ12〜21）
+    const fg = new THREE.Group();
+    const fw = 10 + (i % 3) * 2.5;
+    const fh = 12 + ((i * 5 + (side > 0 ? 3 : 0)) % 10);
+    const fd = 13;
+    const fMesh = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, fd), shinjukuShopMats[(i + (side > 0 ? 1 : 0)) % shinjukuShopMats.length]);
+    fMesh.position.y = fh / 2;
+    fg.add(fMesh);
+    const neonRoof = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.3, 0.45, fd + 0.3), side === -1 ? sharedMat.neonPink : sharedMat.neonCyan);
+    neonRoof.position.y = fh + 0.2;
+    fg.add(neonRoof);
+    // 突き出し縦ネオン看板
+    const sTex = createSignTexture(shinjukuSigns[(i + (side > 0 ? 2 : 0)) % shinjukuSigns.length], '#120726', '#ffffff', side === -1 ? '#ff4fc6' : '#01cdfe', true);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 7.2), new THREE.MeshBasicMaterial({ map: sTex, side: THREE.DoubleSide, toneMapped: false }));
+    sign.position.set(-side * (fw / 2 + 1.15), fh * 0.58, 0);
+    fg.add(sign);
+    fg.position.set(side * (17.2 + fw / 2), 0, z);
+    shinjukuGroup.add(fg);
+    shinjukuBuildings.push(fg);
+
+    // 中景オフィスビル（高さ26〜42に制限して都庁＆ゴジラを絶対に隠さない）
+    if (i % 2 === 0) {
+      const bg = new THREE.Group();
+      const bw = 15, bh = 26 + (i % 4) * 4.5, bd = 16;
+      const bMesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), officeTowerMats[i % officeTowerMats.length]);
+      bMesh.position.y = bh / 2;
+      bg.add(bMesh);
+      bg.position.set(side * 38, 0, z - 6);
+      shinjukuGroup.add(bg);
+      shinjukuBuildings.push(bg);
+    }
+  });
+}
+
+// 新宿主役①：ゴジラ専用広場（シネマビル＋巨大ネオン怪獣＋背びれチャージ＆放射熱線！）
+export const godzillaPlaza = new THREE.Group();
+export const godzillaSpines = [];
+export let godzillaBeam = null;
+export let godzillaMouthGlow = null;
+(() => {
+  const cinema = new THREE.Mesh(new THREE.BoxGeometry(24, 24, 24), shinjukuShopMats[0]);
+  cinema.position.set(0, 12, 0);
+  const marqueeTex = createSignTexture('CINEMA 89 // SHINJUKU', '#1c0726', '#ffd166', '#ff3596', false);
+  const marquee = new THREE.Mesh(new THREE.PlaneGeometry(20, 3.6), new THREE.MeshBasicMaterial({ map: marqueeTex, toneMapped: false }));
+  marquee.position.set(12.2, 21.5, 0);
+  marquee.rotation.y = Math.PI / 2;
+
+  // 怪獣シルエット（少し明るめの青黒＋リム感で夜空にクッキリ）
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0x262e45, roughness: 0.55, metalness: 0.35, emissive: 0x0b1630, emissiveIntensity: 0.65 });
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 6.2, 16, 10), skinMat);
+  neck.position.set(0, 31, 0);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(8.2, 6.4, 11.2), skinMat);
+  head.position.set(2.4, 39.5, 1.5);
+  head.rotation.z = -0.14;
+  const jaw = new THREE.Mesh(new THREE.BoxGeometry(6.8, 2.4, 9.6), skinMat);
+  jaw.position.set(3.4, 35.4, 1.5);
+  jaw.rotation.z = -0.32;
+
+  // 目＆牙
+  [-1, 1].forEach(ez => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 8), sharedMat.neonAmber);
+    eye.position.set(6.2, 41.0, 1.5 + ez * 2.5);
+    godzillaPlaza.add(eye);
+  });
+  godzillaMouthGlow = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 10), makeHDRNeonMat(0x00e5ff, 0.2));
+  godzillaMouthGlow.position.set(5.4, 37.5, 1.5);
+
+  // 背びれ×5（下から順に青白くチャージ発光）
+  for (let s = 0; s < 5; s++) {
+    const spMat = makeHDRNeonMat(0x00d9ff, 0.45);
+    const sp = new THREE.Mesh(new THREE.ConeGeometry(1.7 - s * 0.14, 5.4 - s * 0.4, 4), spMat);
+    sp.position.set(-4.6 - s * 0.4, 25 + s * 3.8, 0);
+    sp.rotation.z = 0.72;
+    godzillaPlaza.add(sp);
+    godzillaSpines.push({ mesh: sp, mat: spMat });
+  }
+
+  // 放射熱線ビーム
+  godzillaBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.0, 2.6, 120, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0x00f0ff).multiplyScalar(2.4), transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
+  );
+  godzillaBeam.position.set(56, 62, 1.5);
+  godzillaBeam.rotation.z = -1.16;
+
+  // 専用広場アップライト光柱×3本
+  for (let b = -1; b <= 1; b++) {
+    const pillar = new THREE.Mesh(
+      new THREE.ConeGeometry(7.5, 58, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x38b6ff, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+    );
+    pillar.position.set(b * 6, 29, b * 4);
+    godzillaPlaza.add(pillar);
+  }
+
+  godzillaPlaza.add(cinema, marquee, neck, head, jaw, godzillaMouthGlow, godzillaBeam);
+  godzillaPlaza.position.set(-30, 0, -252);
+  shinjukuGroup.add(godzillaPlaza);
+})();
+
+// 新宿主役②：交差点角の大型曲面3Dビジョン（サングラス猫＆リアルタイムEQ連動）
+export const visionCanvas = document.createElement('canvas');
+visionCanvas.width = 512; visionCanvas.height = 256;
+export const visionCtx = visionCanvas.getContext('2d');
+export const visionTex = new THREE.CanvasTexture(visionCanvas);
+visionTex.colorSpace = THREE.SRGBColorSpace;
+
+export function updateShinjukuVision(elapsed, beat) {
+  const ctx = visionCtx;
+  const g = ctx.createLinearGradient(0, 0, 512, 256);
+  g.addColorStop(0, '#13052e');
+  g.addColorStop(1, '#082542');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 256);
+  // 背後EQバー
+  for (let i = 0; i < 16; i++) {
+    const h = 28 + Math.abs(Math.sin(elapsed * 4.5 + i * 0.6)) * (95 + beat * 90);
+    ctx.fillStyle = i % 2 === 0 ? '#ff4fc6' : '#01cdfe';
+    ctx.fillRect(18 + i * 30, 240 - h, 18, h);
+  }
+  // ネオンサングラス猫シルエット
+  const bounce = Math.sin(elapsed * 4) * 8 - beat * 12;
+  ctx.save();
+  ctx.translate(256, 134 + bounce);
+  ctx.fillStyle = '#ffe29a';
+  ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-46, -24); ctx.lineTo(-32, -68); ctx.lineTo(-8, -42); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(46, -24); ctx.lineTo(32, -68); ctx.lineTo(8, -42); ctx.fill();
+  // サングラス
+  ctx.fillStyle = '#090418';
+  ctx.fillRect(-40, -16, 34, 20);
+  ctx.fillRect(6, -16, 34, 20);
+  ctx.strokeStyle = '#01cdfe';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(-40, -16, 34, 20);
+  ctx.strokeRect(6, -16, 34, 20);
+  ctx.restore();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 26px "Orbitron", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('SHINJUKU 3D VISION // FM 89.4', 256, 38);
+  visionTex.needsUpdate = true;
+}
+
+export const visionBuilding = new THREE.Group();
+(() => {
+  const base = new THREE.Mesh(new THREE.BoxGeometry(16, 26, 16), shinjukuShopMats[1]);
+  base.position.y = 13;
+  const screen = new THREE.Mesh(
+    new THREE.CylinderGeometry(10.5, 10.5, 9.6, 20, 1, true, Math.PI * 0.9, Math.PI * 0.65),
+    new THREE.MeshBasicMaterial({ map: visionTex, side: THREE.DoubleSide, toneMapped: false })
+  );
+  screen.position.set(-2, 16.5, 2);
+  visionBuilding.add(base, screen);
+  visionBuilding.position.set(27, 0, -102);
+  shinjukuGroup.add(visionBuilding);
+})();
+
+// 新宿超遠景：東京都庁ツインタワー＆コクーン風タワー（奥の夜空に抜ける）
+export const tocho = new THREE.Group();
+(() => {
+  const base = new THREE.Mesh(new THREE.BoxGeometry(36, 70, 22), officeTowerMats[0]); base.position.y = 35;
+  const leftT = new THREE.Mesh(new THREE.BoxGeometry(13, 52, 18), officeTowerMats[0]); leftT.position.set(-10.5, 96, 0);
+  const rightT = new THREE.Mesh(new THREE.BoxGeometry(13, 52, 18), officeTowerMats[0]); rightT.position.set(10.5, 96, 0);
+  const neonL = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.8, 18.4), sharedMat.neonCyan); neonL.position.set(-10.5, 122, 0);
+  const neonR = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.8, 18.4), sharedMat.neonCyan); neonR.position.set(10.5, 122, 0);
+  tocho.add(base, leftT, rightT, neonL, neonR);
+  tocho.position.set(-46, -2, -360);
+  shinjukuGroup.add(tocho);
+
+  const cocoon = new THREE.Mesh(
+    new THREE.SphereGeometry(14, 16, 14),
+    new THREE.MeshStandardMaterial({ color: 0x1a284c, wireframe: true, emissive: 0x01cdfe, emissiveIntensity: 0.65 })
+  );
+  cocoon.scale.set(1.0, 4.2, 1.0);
+  cocoon.position.set(52, 54, -345);
+  shinjukuGroup.add(cocoon);
+})();
+
+let lastVisionTime = 0;
+
+// 新宿アニメーション更新
+export function updateShinjuku(dt, elapsed, dz, beatEnergy, now) {
+  sidewalkTex.offset.y += dz * 0.096;
+  for (let i = 0; i < shinjukuBuildings.length; i++) wrapZ(shinjukuBuildings[i], dz, CONFIG.LOOP_DEPTH, 55);
+  wrapZ(kabukiArch, dz, CONFIG.LOOP_DEPTH, 52);
+  wrapZ(visionBuilding, dz, CONFIG.LOOP_DEPTH, 55);
+  wrapZ(godzillaPlaza, dz, CONFIG.LOOP_DEPTH, 68);
+
+  // 新宿信号機サイクル（青→黄→赤）
+  for (let i = 0; i < shinjukuIntersections.length; i++) {
+    const inter = shinjukuIntersections[i];
+    wrapZ(inter, dz, CONFIG.LOOP_DEPTH, 45);
+    const cyc = (elapsed + inter.userData.phaseOffset) % 10;
+    const phase = cyc < 5.5 ? 'g' : (cyc < 7.0 ? 'y' : 'r');
+    for (const L of inter.userData.lights) {
+      L.lG.material = phase === 'g' ? signalMats.green : signalMats.off;
+      L.lY.material = phase === 'y' ? signalMats.yellow : signalMats.off;
+      L.lR.material = phase === 'r' ? signalMats.red : signalMats.off;
+    }
+  }
+
+  // 歩行者アニメーション
+  for (let i = 0; i < pedestrians.length; i++) {
+    const p = pedestrians[i];
+    p.position.z += dz + p.userData.dir * p.userData.walkSpeed * dt;
+    p.position.y = 0.3 + Math.abs(Math.sin(elapsed * 7.5 + p.userData.phase)) * 0.14;
+    if (p.position.z > 42) p.position.z -= 456;
+    if (p.position.z < -420) p.position.z += 456;
+  }
+
+  // ゴジラ背びれチャージ＆放射熱線サイクル（10秒周期）
+  const gCycle = elapsed % 10.0;
+  const charge = gCycle > 4.2 && gCycle < 6.4 ? (gCycle - 4.2) / 2.2 : (gCycle >= 6.4 && gCycle < 8.4 ? 1.0 : 0.0);
+  const firing = gCycle >= 6.4 && gCycle < 8.4;
+  for (let s = 0; s < godzillaSpines.length; s++) {
+    const thresh = s / godzillaSpines.length;
+    const glow = charge > thresh ? 2.4 : 0.42;
+    godzillaSpines[s].mat.color.setHex(0x00e5ff).multiplyScalar(glow);
+  }
+  if (godzillaMouthGlow) godzillaMouthGlow.material.color.setHex(0x00f0ff).multiplyScalar(firing ? 2.8 : charge * 1.4);
+  if (godzillaBeam) {
+    godzillaBeam.material.opacity = firing ? (0.55 + Math.sin(elapsed * 40) * 0.18) : 0.0;
+    godzillaBeam.scale.set(firing ? 1.0 + Math.sin(elapsed * 30) * 0.15 : 0.1, 1, 1);
+  }
+
+  if (now - lastVisionTime > 65) {
+    updateShinjukuVision(elapsed, beatEnergy);
+    lastVisionTime = now;
+  }
+}
