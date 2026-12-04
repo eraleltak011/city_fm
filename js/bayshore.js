@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { sharedMat, createSignTexture, bayshoreBuildMats, makeHDRNeonMat } from './materials.js';
+import { sharedMat, createSignTexture, bayshoreBuildMats, makeHDRNeonMat, aviationBeaconMat, buildRooftopBillboard } from './materials.js';
 import { scene } from './graphics.js';
 
 export const bayshoreGroup = new THREE.Group();
@@ -132,7 +132,76 @@ export const monorailTrain = new THREE.Group();
   bayshoreGroup.add(monorailTrain);
 })();
 
-// お台場・右側湾岸ホテル群（フジテレビ周辺を避け高さを抑制して抜け感を確保）
+// 屋上ディテール生成ヘルパー（給水塔・室外機・アンテナ尖塔・航空障害灯・パラペット）
+function buildRooftopDetails(roofW, roofD, roofY, options = {}) {
+  const g = new THREE.Group();
+  g.position.y = roofY;
+
+  // 1. 屋上床面（防水アスファルト）
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(roofW - 0.2, 0.25, roofD - 0.2), sharedMat.roofFloor);
+  floor.position.y = 0.12;
+  g.add(floor);
+
+  // 2. パラペット（屋上立ち上がり壁：4辺）
+  const parH = 0.85;
+  const parThick = 0.35;
+  const parZ1 = new THREE.Mesh(new THREE.BoxGeometry(roofW, parH, parThick), sharedMat.concrete);
+  parZ1.position.set(0, parH / 2, roofD / 2 - parThick / 2);
+  const parZ2 = new THREE.Mesh(new THREE.BoxGeometry(roofW, parH, parThick), sharedMat.concrete);
+  parZ2.position.set(0, parH / 2, -roofD / 2 + parThick / 2);
+  const parX1 = new THREE.Mesh(new THREE.BoxGeometry(parThick, parH, roofD - parThick * 2), sharedMat.concrete);
+  parX1.position.set(-roofW / 2 + parThick / 2, parH / 2, 0);
+  const parX2 = new THREE.Mesh(new THREE.BoxGeometry(parThick, parH, roofD - parThick * 2), sharedMat.concrete);
+  parX2.position.set(roofW / 2 - parThick / 2, parH / 2, 0);
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.15, 0.12, roofD + 0.15), sharedMat.parapetCap);
+  cap.position.y = parH + 0.06;
+  g.add(parZ1, parZ2, parX1, parX2, cap);
+
+  // 3. エレベーター機械室（ペントハウスボックス）
+  const phW = Math.max(3.2, roofW * 0.32);
+  const phD = Math.max(3.2, roofD * 0.32);
+  const phH = 2.4;
+  const ph = new THREE.Mesh(new THREE.BoxGeometry(phW, phH, phD), sharedMat.concrete);
+  ph.position.set(roofW * 0.12, phH / 2, -roofD * 0.08);
+  g.add(ph);
+
+  // 4. 給水塔（円筒タンク＋スチール脚）
+  if (options.hasWaterTower !== false) {
+    const wtGroup = new THREE.Group();
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.2, 12), sharedMat.tankSteel);
+    tank.position.y = 2.3;
+    const legGeo = new THREE.BoxGeometry(0.12, 1.4, 0.12);
+    [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(legGeo, sharedMat.trussSteel);
+      leg.position.set(lx, 0.7, lz);
+      wtGroup.add(leg);
+    });
+    wtGroup.add(tank);
+    wtGroup.position.set(-roofW * 0.22, 0, roofD * 0.18);
+    g.add(wtGroup);
+  }
+
+  // 5. 空調室外機（HVACユニット群）
+  const hvacCount = options.hvacCount || 2;
+  const hvacGeo = new THREE.BoxGeometry(1.5, 1.1, 1.1);
+  for (let k = 0; k < hvacCount; k++) {
+    const hvac = new THREE.Mesh(hvacGeo, sharedMat.hvacBox);
+    hvac.position.set(-roofW * 0.2 + k * 1.8, 0.55, -roofD * 0.22);
+    g.add(hvac);
+  }
+
+  // 6. アンテナ尖塔＆赤色航空障害灯
+  const mastH = 4.8;
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.18, mastH, 8), sharedMat.silverMetal);
+  mast.position.set(ph.position.x, phH + mastH / 2, ph.position.z);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8), aviationBeaconMat);
+  beacon.position.set(ph.position.x, phH + mastH + 0.2, ph.position.z);
+  g.add(mast, beacon);
+
+  return g;
+}
+
+// お台場・右側湾岸ホテル群（多層セットバック＆屋上ディテール＆航空障害灯）
 export const bayshoreBuildings = [];
 const baySignTexts = ['お台場', '東京湾', 'FM89.4', 'BAYSIDE', '夢幻都市'];
 for (let i = 0; i < 16; i++) {
@@ -142,23 +211,62 @@ for (let i = 0; i < 16; i++) {
   const g = new THREE.Group();
   const w = 13 + (i % 3) * 4;
   const d = 14 + (i % 2) * 5;
-  const h = 24 + (i % 4) * 9;
-  const bMesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bayshoreBuildMats[i % bayshoreBuildMats.length]);
-  bMesh.position.y = h / 2 - 2;
-  g.add(bMesh);
-  const roof = new THREE.Mesh(
-    new THREE.BoxGeometry(w + 0.4, 0.5, d + 0.4),
-    i % 2 === 0 ? sharedMat.neonPink : sharedMat.neonCyan
-  );
-  roof.position.y = h - 1.8;
-  g.add(roof);
+  const totalH = 24 + (i % 4) * 9;
+  const bMat = bayshoreBuildMats[i % bayshoreBuildMats.length];
+  const neonAccent = i % 2 === 0 ? sharedMat.neonPink : sharedMat.neonCyan;
+
+  // 1. 低層ポディウム（エントランス＆テラス基壇）
+  const podH = 5.5;
+  const podW = w * 1.15;
+  const podD = d * 1.12;
+  const podium = new THREE.Mesh(new THREE.BoxGeometry(podW, podH, podD), sharedMat.concrete);
+  podium.position.y = podH / 2 - 2;
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.35, podD * 0.45), sharedMat.silverMetal);
+  canopy.position.set(-podW / 2 - 1.2, podH - 2.8, 0);
+  const canopyLight = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, podD * 0.42), sharedMat.neonWhite);
+  canopyLight.position.set(-podW / 2 - 1.2, podH - 3.0, 0);
+  g.add(podium, canopy, canopyLight);
+
+  // 2. 中層メインタワー
+  const midH = (totalH - podH) * 0.65;
+  const midMesh = new THREE.Mesh(new THREE.BoxGeometry(w, midH, d), bMat);
+  midMesh.position.y = podH - 2 + midH / 2;
+  const midTrim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.35, 0.4, d + 0.35), neonAccent);
+  midTrim.position.y = podH - 2 + midH;
+  g.add(midMesh, midTrim);
+
+  // 3. 上層セットバック部（ペントハウス/スカイフロア）
+  const topH = (totalH - podH) * 0.35;
+  const topW = w * 0.8;
+  const topD = d * 0.82;
+  const topMesh = new THREE.Mesh(new THREE.BoxGeometry(topW, topH, topD), bMat);
+  topMesh.position.y = podH - 2 + midH + topH / 2;
+  const topTrim = new THREE.Mesh(new THREE.BoxGeometry(topW + 0.35, 0.4, topD + 0.35), i % 2 === 0 ? sharedMat.neonCyan : sharedMat.neonPink);
+  topTrim.position.y = podH - 2 + midH + topH;
+  g.add(topMesh, topTrim);
+
+  // 4. 屋上ディテール群（給水塔・室外機・アンテナ・航空障害灯）
+  const roofY = podH - 2 + midH + topH;
+  const rooftop = buildRooftopDetails(topW, topD, roofY, { hasWaterTower: i % 2 === 0, hvacCount: 2 + (i % 2) });
+  g.add(rooftop);
+
+  // 5. 突き出し縦ネオン看板
   if (i % 2 === 0) {
     const sTex = createSignTexture(baySignTexts[i % baySignTexts.length], '#0c0824', '#ffffff', i % 4 === 0 ? '#ff4fc6' : '#01cdfe', true);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 9.5), new THREE.MeshBasicMaterial({ map: sTex, side: THREE.DoubleSide, toneMapped: false }));
-    sign.position.set(-w / 2 - 0.8, h * 0.55, 0);
+    sign.position.set(-w / 2 - 0.8, (podH - 2 + midH) * 0.65, 0);
     sign.rotation.y = -Math.PI / 2;
     g.add(sign);
   }
+
+  // 6. 80s巨大ルーフトップ広告看板（一部のビル屋上にトラス鉄骨付きで設置）
+  if (i === 1 || i === 5 || i === 11) {
+    const adIdx = i === 1 ? 0 : (i === 5 ? 1 : 2);
+    const billboard = buildRooftopBillboard(Math.min(topW * 0.85, 11), 5.2, adIdx, -Math.PI / 2 + 0.16);
+    billboard.position.set(0, roofY, 0);
+    g.add(billboard);
+  }
+
   g.position.set(27 + (i % 3) * 6, 0, z);
   bayshoreGroup.add(g);
   bayshoreBuildings.push(g);
@@ -187,6 +295,14 @@ export const fujiBuilding = new THREE.Group();
   const ring = new THREE.Mesh(new THREE.TorusGeometry(8.1, 0.25, 10, 36), sharedMat.neonPink);
   ring.position.set(0, 32, -2);
   ring.rotation.x = Math.PI / 2.2;
+  // 左右タワー頂部アンテナマスト＆赤色航空障害灯
+  [-9.5, 9.5].forEach(tx => {
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.22, 6.0, 8), sharedMat.silverMetal);
+    mast.position.set(tx, 53, 0);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), aviationBeaconMat);
+    beacon.position.set(tx, 56.2, 0);
+    fujiBuilding.add(mast, beacon);
+  });
   fujiBuilding.add(base, tL, tR, sphere, ring);
   fujiBuilding.position.set(34, -1, -245);
   bayshoreGroup.add(fujiBuilding);
@@ -307,7 +423,9 @@ export const tokyoTower = new THREE.Group();
   const deck1 = new THREE.Mesh(new THREE.BoxGeometry(14, 6, 14), whiteBand); deck1.position.y = 52;
   const deck2 = new THREE.Mesh(new THREE.BoxGeometry(7.5, 4.5, 7.5), whiteBand); deck2.position.y = 88;
   const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 1.1, 24, 8), whiteBand); antenna.position.y = 136;
-  tower.add(deck1, deck2, antenna);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 8), aviationBeaconMat);
+  beacon.position.set(0, 148.5, 0);
+  tower.add(deck1, deck2, antenna, beacon);
   tower.position.set(58, -4, -365);
   bayshoreGroup.add(tower);
 })();

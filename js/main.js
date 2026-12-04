@@ -19,7 +19,7 @@ import {
   computeCourseCurvature,
   applyWorldCurvature
 } from './curvature.js';
-import { signalMats } from './materials.js';
+import { signalMats, aviationBeaconMat, rooftopChaseMats } from './materials.js';
 import {
   skyDome,
   starField,
@@ -147,6 +147,24 @@ function animate() {
   // 4. トラフィック車更新（ウインカー譲り＆自動回避）
   const playerZ = 5.2;
   updateTraffic(dt, elapsed, speedMps, playerZ);
+
+  // 航空障害灯の同調フラッシュ（1.2秒周期：0.75秒点灯 / 0.45秒消灯残光・Zero-Allocation一括更新）
+  const beaconCycle = elapsed % 1.2;
+  const beaconIntensity = beaconCycle < 0.75 ? 3.4 : 0.18;
+  aviationBeaconMat.color.setRGB(1.0 * beaconIntensity, 0.08 * beaconIntensity, 0.12 * beaconIntensity);
+
+  // 看板外枠チェイスネオンのZero-Allocation巡回更新（約0.14秒ごとに1ステップシフト）
+  const chaseStep = Math.floor(elapsed * 7.2) % 4;
+  const chaseColors = [0xff1866, 0x00e5ff, 0xffcc00, 0x05ffa1];
+  for (let c = 0; c < 4; c++) {
+    const activeIdx = (c + chaseStep) % 4;
+    const mult = activeIdx === 0 ? 3.6 : (activeIdx === 1 ? 1.8 : 0.45);
+    const hex = chaseColors[c];
+    const r = ((hex >> 16) & 255) / 255;
+    const g = ((hex >> 8) & 255) / 255;
+    const b = (hex & 255) / 255;
+    rooftopChaseMats[c].color.setRGB(r * mult, g * mult, b * mult);
+  }
 
   // 5. ロケーション別オブジェクト更新
   if (state.location === 'bayshore') {

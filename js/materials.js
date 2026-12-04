@@ -20,8 +20,17 @@ export const sharedMat = {
   neonMint: makeHDRNeonMat(0x05ffa1, 1.85),
   neonRed: makeHDRNeonMat(0xff2855, 2.15),
   neonWhite: makeHDRNeonMat(0xdff8ff, 1.95),
-  neonBlue: makeHDRNeonMat(0x3894ff, 2.1)
+  neonBlue: makeHDRNeonMat(0x3894ff, 2.1),
+  // 屋上設備・パラペット用共有マテリアル
+  roofFloor: new THREE.MeshStandardMaterial({ color: 0x0e111a, roughness: 0.92, metalness: 0.08 }),
+  tankSteel: new THREE.MeshStandardMaterial({ color: 0x485568, roughness: 0.32, metalness: 0.78 }),
+  hvacBox: new THREE.MeshStandardMaterial({ color: 0x222838, roughness: 0.65, metalness: 0.45 }),
+  trussSteel: new THREE.MeshStandardMaterial({ color: 0x1c2030, roughness: 0.48, metalness: 0.75 }),
+  parapetCap: new THREE.MeshStandardMaterial({ color: 0x30364d, roughness: 0.4, metalness: 0.6 })
 };
+
+// 航空障害灯用共有HDRネオンマテリアル（全塔一括で同調明滅制御）
+export const aviationBeaconMat = makeHDRNeonMat(0xff1828, 3.2);
 
 // ネオン看板テクスチャ生成ヘルパー
 export function createSignTexture(text, bg, fg, border, vertical = false) {
@@ -53,103 +62,234 @@ export function createSignTexture(text, bg, fg, border, vertical = false) {
   return tex;
 }
 
-// お台場：ゆったり横長ガラス＆バルコニー帯マテリアル
+// お台場：ゆったり横長ガラス＆バルコニー帯・ブラインド陰影・高級リゾートホテル窓マテリアル
 export function createBayshoreBuildingMaterial(accentHex) {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 512;
+  c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#0e142c';
-  ctx.fillRect(0, 0, 256, 512);
-  for (let y = 14; y < 498; y += 34) {
-    ctx.fillStyle = '#1b2444';
-    ctx.fillRect(0, y + 20, 256, 7);
-    for (let x = 12; x < 244; x += 58) {
-      const lit = Math.random();
-      if (lit > 0.42) {
-        ctx.fillStyle = lit > 0.82 ? accentHex : (lit > 0.62 ? '#ffe4a8' : '#7ae7ff');
-        ctx.fillRect(x, y, 48, 17);
+  // 外壁ベース（ダークネイビー）
+  ctx.fillStyle = '#0a0f24';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // 最上階ペントハウス・スカイラウンジ（y = 8〜38）
+  ctx.fillStyle = '#fff0c4';
+  ctx.fillRect(16, 12, 480, 24);
+  ctx.fillStyle = accentHex;
+  ctx.fillRect(20, 38, 472, 3); // ネオンアンダーライト
+
+  // 各階フロア（y = 48〜496、フロア高さ36px）
+  for (let y = 52; y < 490; y += 36) {
+    // コンクリートスラブ＆バルコニー手すりベース
+    ctx.fillStyle = '#161e38';
+    ctx.fillRect(0, y + 26, 512, 10);
+    // バルコニー手すり反射ライン
+    ctx.fillStyle = '#3a4b78';
+    ctx.fillRect(0, y + 26, 512, 2);
+
+    for (let x = 12; x < 490; x += 60) {
+      const roomSeed = Math.random();
+      const w = 50;
+      const h = 22;
+
+      if (roomSeed > 0.38) {
+        // 点灯部屋：ホテル・マンションの豊かな階調
+        let winCol = '#ffe8b4'; // ウォームゴールド
+        if (roomSeed > 0.82) winCol = accentHex; // テーマアクセントネオン
+        else if (roomSeed > 0.64) winCol = '#7ae7ff'; // クールシアン
+
+        ctx.fillStyle = winCol;
+        ctx.fillRect(x, y, w, h);
+
+        // ブラインドの横縞陰影（リアルな窓の奥行き）
+        ctx.fillStyle = 'rgba(10, 15, 36, 0.42)';
+        for (let sl = y + 4; sl < y + h - 2; sl += 4) {
+          ctx.fillRect(x, sl, w, 1.5);
+        }
+
+        // カーテンの左右影
+        ctx.fillStyle = 'rgba(8, 12, 30, 0.55)';
+        ctx.fillRect(x, y, 6, h);
+        ctx.fillRect(x + w - 6, y, 6, h);
       } else {
-        ctx.fillStyle = '#141d38';
-        ctx.fillRect(x, y, 48, 17);
+        // 消灯部屋（ダークガラス＋うっすらとした外光反射）
+        ctx.fillStyle = '#101730';
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = '#182448';
+        ctx.fillRect(x + 2, y + 2, w - 4, 3);
       }
+
+      // アルミサッシ縦フレーム
+      ctx.fillStyle = '#222f52';
+      ctx.fillRect(x + w, y, 10, h + 14);
     }
   }
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   return new THREE.MeshStandardMaterial({
-    color: 0x161d38,
-    emissive: new THREE.Color(0xffffff),
-    emissiveMap: tex,
-    emissiveIntensity: 1.05,
-    roughness: 0.18,
-    metalness: 0.72,
-    envMapIntensity: 1.5
-  });
-}
-
-// 新宿手前：1〜2F大店舗ガラス＋大きめ雑居ビル窓マテリアル
-export function createShinjukuCommercialMaterial(accentHex) {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 512;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#121024';
-  ctx.fillRect(0, 0, 256, 512);
-  // 1F〜2F 大きな店舗ショーウィンドウ
-  ctx.fillStyle = accentHex;
-  ctx.fillRect(10, 415, 236, 86);
-  ctx.fillStyle = '#fff0c8';
-  ctx.fillRect(18, 424, 100, 68);
-  ctx.fillStyle = '#8ef5ff';
-  ctx.fillRect(130, 424, 108, 68);
-  // 3F以上 大きめで不規則なテナント窓
-  for (let y = 20; y < 395; y += 54) {
-    const cols = 3;
-    const w = 68;
-    for (let i = 0; i < cols; i++) {
-      const x = 14 + i * 78;
-      const r = Math.random();
-      ctx.fillStyle = r > 0.45 ? (r > 0.8 ? accentHex : (r > 0.62 ? '#ffd88a' : '#80f0ff')) : '#1c1934';
-      ctx.fillRect(x, y, w, 34);
-    }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshStandardMaterial({
-    color: 0x1a162e,
+    color: 0x141a32,
     emissive: new THREE.Color(0xffffff),
     emissiveMap: tex,
     emissiveIntensity: 1.15,
-    roughness: 0.34,
-    metalness: 0.48
+    roughness: 0.18,
+    metalness: 0.72,
+    envMapIntensity: 1.6
   });
 }
 
-// 西新宿高層オフィス：細かいグリッド窓
-export function createOfficeTowerMaterial(tintHex) {
+// 新宿手前：1〜2F赤ちょうちん・ネオン店舗＋3F以上昭和雑居テナント窓マテリアル
+export function createShinjukuCommercialMaterial(accentHex) {
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 512;
+  c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#0c1026';
-  ctx.fillRect(0, 0, 256, 512);
-  for (let y = 10; y < 502; y += 18) {
-    for (let x = 8; x < 248; x += 22) {
+  // タイル調外壁
+  ctx.fillStyle = '#130e26';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // 1F〜2F 繁華街店舗（赤ちょうちん、居酒屋、カラオケ、BAR）
+  // 1F
+  const g1 = ctx.createLinearGradient(0, 420, 0, 508);
+  g1.addColorStop(0, '#ff3b30');
+  g1.addColorStop(0.5, '#ff9500');
+  g1.addColorStop(1, '#ffcc00');
+  ctx.fillStyle = g1;
+  ctx.fillRect(12, 420, 238, 88);
+
+  ctx.fillStyle = '#ff2a85';
+  ctx.fillRect(262, 420, 238, 88);
+  // 店舗内照明
+  ctx.fillStyle = '#fff4d0';
+  ctx.fillRect(24, 434, 96, 64);
+  ctx.fillStyle = '#00f0ff';
+  ctx.fillRect(276, 434, 104, 64);
+  ctx.fillStyle = '#ffd166';
+  ctx.fillRect(396, 434, 90, 64);
+
+  // 2F 店舗看板・帯サイン
+  ctx.fillStyle = accentHex;
+  ctx.fillRect(12, 350, 488, 56);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(22, 358, 220, 40);
+  ctx.fillStyle = '#ffe9a0';
+  ctx.fillRect(260, 358, 228, 40);
+
+  // 3F以上 多様で不揃いな昭和〜平成雑居ビル窓
+  for (let y = 18; y < 330; y += 52) {
+    const cols = 4;
+    const w = 104;
+    const h = 34;
+    for (let i = 0; i < cols; i++) {
+      const x = 16 + i * 122;
       const r = Math.random();
-      if (r > 0.55) {
-        ctx.fillStyle = r > 0.86 ? tintHex : '#cdefff';
-        ctx.fillRect(x, y, 14, 10);
+
+      // サッシ枠
+      ctx.fillStyle = '#261f3f';
+      ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+
+      if (r > 0.35) {
+        // テナント用途別の個性的な光
+        if (r > 0.8) {
+          ctx.fillStyle = accentHex; // ピンク/パープルのバー照明
+        } else if (r > 0.6) {
+          ctx.fillStyle = '#fff0bc'; // 純喫茶・小料理の電球色
+        } else if (r > 0.45) {
+          ctx.fillStyle = '#e4faff'; // クールホワイト蛍光灯（事務所・麻雀）
+        } else {
+          ctx.fillStyle = '#00e5ff'; // サイバーネオン
+        }
+        ctx.fillRect(x, y, w, h);
+
+        // ブラインドスリット
+        ctx.fillStyle = 'rgba(18, 14, 38, 0.4)';
+        for (let s = y + 5; s < y + h - 2; s += 5) {
+          ctx.fillRect(x, s, w, 2);
+        }
+      } else {
+        // 消灯テナント
+        ctx.fillStyle = '#16122a';
+        ctx.fillRect(x, y, w, h);
       }
     }
   }
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return new THREE.MeshStandardMaterial({
-    color: 0x111730,
+    color: 0x18132e,
     emissive: new THREE.Color(0xffffff),
     emissiveMap: tex,
-    emissiveIntensity: 0.95,
-    roughness: 0.2,
-    metalness: 0.78
+    emissiveIntensity: 1.25,
+    roughness: 0.32,
+    metalness: 0.52
+  });
+}
+
+// 西新宿超高層オフィス：深夜残業フロア・クラスタ密集点灯・アルミサッシ窓マテリアル
+export function createOfficeTowerMaterial(tintHex) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  // ダークスレート外壁
+  ctx.fillStyle = '#070b18';
+  ctx.fillRect(0, 0, 512, 512);
+
+  const floorHeight = 16;
+  const winW = 16;
+  const winH = 9;
+
+  for (let y = 10; y < 504; y += floorHeight) {
+    // フロアごとの残業確率（リアルな残業都市パターン！）
+    // あるフロアは全室点灯（締切前の開発フロア）、あるフロアは全消灯、あるフロアは小クラスタ
+    const floorType = Math.random();
+    const isOvertimeFloor = floorType > 0.82; // 深夜残業フロア（全点灯）
+    const isDarkFloor = floorType < 0.32; // 消灯フロア
+
+    for (let x = 10; x < 500; x += 22) {
+      let isLit = false;
+      if (isOvertimeFloor) {
+        isLit = Math.random() > 0.12;
+      } else if (!isDarkFloor) {
+        isLit = Math.random() > 0.62;
+      }
+
+      if (isLit) {
+        const tone = Math.random();
+        // 蛍光灯クールホワイト、会議室アンバー、タワーティント
+        if (tone > 0.88) ctx.fillStyle = tintHex;
+        else if (tone > 0.68) ctx.fillStyle = '#fff4db';
+        else ctx.fillStyle = '#d8f4ff';
+
+        ctx.fillRect(x, y, winW, winH);
+
+        // 蛍光灯ルーバーの微細な横縞スリット
+        ctx.fillStyle = 'rgba(7, 11, 24, 0.32)';
+        ctx.fillRect(x, y + 4, winW, 1.2);
+      } else {
+        // 消灯窓＋ダークサッシ
+        ctx.fillStyle = '#0c1224';
+        ctx.fillRect(x, y, winW, winH);
+      }
+
+      // サッシフレーム
+      ctx.fillStyle = '#151d34';
+      ctx.fillRect(x + winW, y - 2, 6, floorHeight);
+    }
+
+    // スラブフレーム
+    ctx.fillStyle = '#18223e';
+    ctx.fillRect(0, y + winH + 1, 512, floorHeight - winH - 1);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({
+    color: 0x0e1428,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: tex,
+    emissiveIntensity: 1.1,
+    roughness: 0.18,
+    metalness: 0.82
   });
 }
 
@@ -177,3 +317,241 @@ export const signalMats = {
   red: makeHDRNeonMat(0xff2244, 2.2),
   off: new THREE.MeshBasicMaterial({ color: 0x161824 })
 };
+
+// =========================================================================
+// 80s巨大ルーフトップ広告看板＆チェイス点滅用マテリアルプール
+// =========================================================================
+
+// 外枠チェイス点滅用HDRマテリアル（4フェーズ循環・Zero-Allocation一括更新）
+export const rooftopChaseMats = [
+  makeHDRNeonMat(0xff1866, 3.0),
+  makeHDRNeonMat(0x00e5ff, 3.0),
+  makeHDRNeonMat(0xffcc00, 3.0),
+  makeHDRNeonMat(0x05ffa1, 3.0)
+];
+
+// 80s巨大ルーフトップ広告看板テクスチャ生成器
+export function createRooftopAdTexture(options = {}) {
+  const {
+    brand = 'NATIONAL HI-FI',
+    slogan = 'TECHNOLOGY & SOUND 1989',
+    subText = 'TOKYO STEREO // FM 89.4',
+    bgCol = '#0c142c',
+    borderCol = '#00d9ff',
+    textCol = '#ffffff',
+    accentCol = '#ff3388'
+  } = options;
+
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+
+  // 背景グラデーション
+  const grad = ctx.createLinearGradient(0, 0, 512, 256);
+  grad.addColorStop(0, bgCol);
+  grad.addColorStop(1, '#050714');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 256);
+
+  // 80s風グリッド/ストライプパターン背景
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+  ctx.lineWidth = 1;
+  for (let x = 16; x < 512; x += 24) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
+  }
+  for (let y = 16; y < 256; y += 24) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+  }
+
+  // ネオン二重外枠
+  ctx.strokeStyle = borderCol;
+  ctx.lineWidth = 8;
+  ctx.strokeRect(10, 10, 492, 236);
+  ctx.strokeStyle = accentCol;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(22, 22, 468, 212);
+
+  // 四隅コーナーL字アクセント
+  ctx.fillStyle = borderCol;
+  [[10, 10], [482, 10], [10, 226], [482, 226]].forEach(([cx, cy]) => {
+    ctx.fillRect(cx, cy, 20, 20);
+  });
+
+  // レトロレーシングストライプ（3本ライン）
+  const stripeY = 162;
+  ctx.fillStyle = accentCol;
+  ctx.fillRect(32, stripeY, 448, 4);
+  ctx.fillStyle = borderCol;
+  ctx.fillRect(32, stripeY + 8, 448, 3);
+  ctx.fillStyle = '#ffcc00';
+  ctx.fillRect(32, stripeY + 14, 448, 2);
+
+  // ブランドロゴ（メインテキスト）
+  ctx.fillStyle = textCol;
+  ctx.shadowColor = borderCol;
+  ctx.shadowBlur = 18;
+  ctx.font = '900 46px "Orbitron", "Noto Sans JP", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(brand, 256, 92);
+
+  // スローガン（サブテキスト）
+  ctx.shadowBlur = 10;
+  ctx.shadowColor = accentCol;
+  ctx.fillStyle = accentCol;
+  ctx.font = '800 22px "Orbitron", "Noto Sans JP", sans-serif';
+  ctx.fillText(slogan, 256, 140);
+
+  // 下部テックリードテキスト
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#a8b8db';
+  ctx.font = '700 16px "Orbitron", sans-serif';
+  ctx.fillText(subText, 256, 204);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export const rooftopAdPresets = [
+  {
+    brand: 'NATIONAL HI-FI',
+    slogan: 'STEREO CASSETTE & AUDIO',
+    subText: 'HIGH DENSITY DIGITAL SOUND 1989',
+    bgCol: '#0a1838',
+    borderCol: '#00d9ff',
+    textCol: '#ffffff',
+    accentCol: '#ffcc00'
+  },
+  {
+    brand: 'MAXELL 89',
+    slogan: 'POSITION NORMAL // HIGH BIAS',
+    subText: 'PURE METAL CASSETTE TAPE',
+    bgCol: '#160822',
+    borderCol: '#ff2a70',
+    textCol: '#ffffff',
+    accentCol: '#ffd166'
+  },
+  {
+    brand: 'SEIKO QUARTZ',
+    slogan: 'THE WATCH OF TOKYO METROPOLIS',
+    subText: 'CHRONOGRAPH PRECISION 1989',
+    bgCol: '#071628',
+    borderCol: '#05ffa1',
+    textCol: '#ffffff',
+    accentCol: '#01cdfe'
+  },
+  {
+    brand: 'TOKYO CASSETTE',
+    slogan: 'CITY POP FM 89.4 // MIDNIGHT',
+    subText: 'AUTOREVERSE STEREO SYSTEM',
+    bgCol: '#1a0628',
+    borderCol: '#ff4fc6',
+    textCol: '#ffffff',
+    accentCol: '#00e5ff'
+  },
+  {
+    brand: 'SUNTORY WHISKY',
+    slogan: '琥珀色の夜風 // 80s HIGHBALL',
+    subText: 'DISTILLED IN JAPAN // 1989',
+    bgCol: '#140c04',
+    borderCol: '#ffaa00',
+    textCol: '#fff2d0',
+    accentCol: '#ff4500'
+  }
+];
+
+export const rooftopAdMaterials = rooftopAdPresets.map(preset => {
+  const tex = createRooftopAdTexture(preset);
+  return new THREE.MeshBasicMaterial({
+    map: tex,
+    side: THREE.DoubleSide,
+    toneMapped: false
+  });
+});
+
+// 80s巨大ルーフトップ広告看板ビルダー（看板本体＋トラス鉄骨組み骨＋外枠チェイスランプ列）
+export function buildRooftopBillboard(width = 14, height = 7, adIndex = 0, facingAngle = 0) {
+  const g = new THREE.Group();
+
+  // 1. 看板本体（両面表示ボックス）
+  const adMat = rooftopAdMaterials[adIndex % rooftopAdMaterials.length];
+  const boardGeo = new THREE.BoxGeometry(width, height, 0.4);
+  const boardBackMat = sharedMat.steel;
+  const board = new THREE.Mesh(boardGeo, [
+    boardBackMat, // right
+    boardBackMat, // left
+    boardBackMat, // top
+    boardBackMat, // bottom
+    adMat,        // front
+    adMat         // back
+  ]);
+  board.position.y = height / 2 + 1.2;
+  g.add(board);
+
+  // 2. 背面・下部トラス鉄骨フレーム
+  const trussGroup = new THREE.Group();
+  const trussMat = sharedMat.trussSteel;
+  const colCount = 4;
+  const colSpacing = (width - 1.2) / (colCount - 1);
+  const legHeight = height + 1.2;
+  const legGeo = new THREE.BoxGeometry(0.18, legHeight, 0.18);
+
+  // 前列・後列支柱＋奥行き繋ぎ梁
+  for (let c = 0; c < colCount; c++) {
+    const cx = -width / 2 + 0.6 + c * colSpacing;
+    const colF = new THREE.Mesh(legGeo, trussMat);
+    colF.position.set(cx, legHeight / 2, 0);
+    const colB = new THREE.Mesh(new THREE.BoxGeometry(0.18, legHeight * 1.15, 0.18), trussMat);
+    colB.position.set(cx, legHeight / 2, -1.2);
+    colB.rotation.x = -0.22;
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 2.4), trussMat);
+    tie.position.set(cx, 1.0, -0.6);
+    trussGroup.add(colF, colB, tie);
+  }
+
+  // 背面Xブレース（斜め筋交い）
+  for (let c = 0; c < colCount - 1; c++) {
+    const cx1 = -width / 2 + 0.6 + c * colSpacing;
+    const cx2 = -width / 2 + 0.6 + (c + 1) * colSpacing;
+    const midX = (cx1 + cx2) / 2;
+    const braceLen = Math.sqrt(Math.pow(colSpacing, 2) + Math.pow(height * 0.7, 2));
+    const braceAngle = Math.atan2(height * 0.7, colSpacing);
+
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(braceLen, 0.12, 0.12), trussMat);
+    b1.position.set(midX, height * 0.5 + 1.2, -0.25);
+    b1.rotation.z = braceAngle;
+
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(braceLen, 0.12, 0.12), trussMat);
+    b2.position.set(midX, height * 0.5 + 1.2, -0.25);
+    b2.rotation.z = -braceAngle;
+
+    trussGroup.add(b1, b2);
+  }
+  g.add(trussGroup);
+
+  // 3. 外枠チェイスランプ列（上下辺＆左右辺のネオン電飾）
+  const lampGeo = new THREE.BoxGeometry(0.42, 0.42, 0.42);
+  const numHoriz = Math.floor(width / 1.6);
+  for (let i = 0; i < numHoriz; i++) {
+    const lx = -width / 2 + 0.5 + i * ((width - 1.0) / (numHoriz - 1));
+    const topLamp = new THREE.Mesh(lampGeo, rooftopChaseMats[i % rooftopChaseMats.length]);
+    topLamp.position.set(lx, height + 1.2 + 0.22, 0.25);
+    const botLamp = new THREE.Mesh(lampGeo, rooftopChaseMats[(i + 2) % rooftopChaseMats.length]);
+    botLamp.position.set(lx, 1.2 - 0.22, 0.25);
+    g.add(topLamp, botLamp);
+  }
+  const numVert = Math.max(2, Math.floor(height / 1.6));
+  for (let j = 0; j < numVert; j++) {
+    const ly = 1.2 + j * (height / (numVert - 1));
+    const leftLamp = new THREE.Mesh(lampGeo, rooftopChaseMats[(j + 1) % rooftopChaseMats.length]);
+    leftLamp.position.set(-width / 2 - 0.22, ly, 0.25);
+    const rightLamp = new THREE.Mesh(lampGeo, rooftopChaseMats[(j + 3) % rooftopChaseMats.length]);
+    rightLamp.position.set(width / 2 + 0.22, ly, 0.25);
+    g.add(leftLamp, rightLamp);
+  }
+
+  g.rotation.y = facingAngle;
+  return g;
+}

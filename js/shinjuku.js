@@ -11,7 +11,9 @@ import {
   shinjukuShopMats,
   officeTowerMats,
   signalMats,
-  makeHDRNeonMat
+  makeHDRNeonMat,
+  aviationBeaconMat,
+  buildRooftopBillboard
 } from './materials.js';
 import { scene } from './graphics.js';
 
@@ -156,7 +158,103 @@ for (let i = 0; i < 24; i++) {
   pedestrians.push(p);
 }
 
-// 新宿・手前商業雑居ビル＆中景オフィスビル（高さルール厳守＆ゴジラ広場を空ける）
+// 新宿商業雑居ビルの屋上機器（給水タンク・室外機・ダクト・避雷針・パラペット）
+function buildCommercialRooftop(roofW, roofD, roofY, side, seed) {
+  const g = new THREE.Group();
+  g.position.y = roofY;
+
+  // 1. 屋上床面（防水アスファルト）
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(roofW - 0.2, 0.22, roofD - 0.2), sharedMat.roofFloor);
+  floor.position.y = 0.11;
+  g.add(floor);
+
+  // 2. パラペット（縁の立ち上がり壁）
+  const parH = 0.75;
+  const parThick = 0.3;
+  const parZ1 = new THREE.Mesh(new THREE.BoxGeometry(roofW, parH, parThick), sharedMat.concrete);
+  parZ1.position.set(0, parH / 2, roofD / 2 - parThick / 2);
+  const parZ2 = new THREE.Mesh(new THREE.BoxGeometry(roofW, parH, parThick), sharedMat.concrete);
+  parZ2.position.set(0, parH / 2, -roofD / 2 + parThick / 2);
+  const parX1 = new THREE.Mesh(new THREE.BoxGeometry(parThick, parH, roofD - parThick * 2), sharedMat.concrete);
+  parX1.position.set(-roofW / 2 + parThick / 2, parH / 2, 0);
+  const parX2 = new THREE.Mesh(new THREE.BoxGeometry(parThick, parH, roofD - parThick * 2), sharedMat.concrete);
+  parX2.position.set(roofW / 2 - parThick / 2, parH / 2, 0);
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.12, 0.1, roofD + 0.12), sharedMat.parapetCap);
+  cap.position.y = parH + 0.05;
+  g.add(parZ1, parZ2, parX1, parX2, cap);
+
+  // 3. 小型給水タンク（スチール脚＋タンク）
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.6, 10), sharedMat.tankSteel);
+  tank.position.set(-side * roofW * 0.22, 1.6, -roofD * 0.2);
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 1.5), sharedMat.trussSteel);
+  stand.position.set(-side * roofW * 0.22, 0.4, -roofD * 0.2);
+  g.add(tank, stand);
+
+  // 4. エアコン室外機＆ダクト
+  for (let k = 0; k < 2; k++) {
+    const ac = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 0.8), sharedMat.hvacBox);
+    ac.position.set(side * (roofW * 0.15 + k * 1.5), 0.45, roofD * 0.15);
+    g.add(ac);
+  }
+  const duct = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.4, 1.1), sharedMat.steel);
+  duct.position.set(side * roofW * 0.18, 0.7, -roofD * 0.22);
+  g.add(duct);
+
+  // 5. 避雷針マスト
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.08, 3.2, 6), sharedMat.silverMetal);
+  rod.position.set(tank.position.x, 2.4 + 1.6, tank.position.z);
+  g.add(rod);
+
+  return g;
+}
+
+// 西新宿中景オフィスビルの屋上機器（機械室・クーリングタワー・高層通信アンテナ・赤色航空障害灯）
+function buildOfficeRooftop(roofW, roofD, roofY) {
+  const g = new THREE.Group();
+  g.position.y = roofY;
+
+  // 1. 屋上床面＆パラペット
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(roofW - 0.2, 0.25, roofD - 0.2), sharedMat.roofFloor);
+  floor.position.y = 0.12;
+  const parH = 0.9;
+  const parThick = 0.35;
+  const parZ1 = new THREE.Mesh(new THREE.BoxGeometry(roofW, parH, parThick), sharedMat.concrete);
+  parZ1.position.set(0, parH / 2, roofD / 2 - parThick / 2);
+  const parZ2 = new THREE.Mesh(new THREE.BoxGeometry(roofW, parH, parThick), sharedMat.concrete);
+  parZ2.position.set(0, parH / 2, -roofD / 2 + parThick / 2);
+  const parX1 = new THREE.Mesh(new THREE.BoxGeometry(parThick, parH, roofD - parThick * 2), sharedMat.concrete);
+  parX1.position.set(-roofW / 2 + parThick / 2, parH / 2, 0);
+  const parX2 = new THREE.Mesh(new THREE.BoxGeometry(parThick, parH, roofD - parThick * 2), sharedMat.concrete);
+  parX2.position.set(roofW / 2 - parThick / 2, parH / 2, 0);
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.15, 0.12, roofD + 0.15), sharedMat.parapetCap);
+  cap.position.y = parH + 0.06;
+  g.add(floor, parZ1, parZ2, parX1, parX2, cap);
+
+  // 2. エレベーター機械室（ペントハウス）
+  const phW = roofW * 0.42;
+  const phD = roofD * 0.42;
+  const phH = 2.8;
+  const ph = new THREE.Mesh(new THREE.BoxGeometry(phW, phH, phD), sharedMat.concrete);
+  ph.position.set(roofW * 0.12, phH / 2, 0);
+  g.add(ph);
+
+  // 3. クーリングタワー（大型冷却塔）
+  const cooling = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 2.0, 12), sharedMat.hvacBox);
+  cooling.position.set(-roofW * 0.24, 1.0, -roofD * 0.18);
+  g.add(cooling);
+
+  // 4. 高層通信アンテナ塔＆赤色航空障害灯
+  const mastH = 5.8;
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.22, mastH, 8), sharedMat.silverMetal);
+  mast.position.set(ph.position.x, phH + mastH / 2, 0);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), aviationBeaconMat);
+  beacon.position.set(ph.position.x, phH + mastH + 0.22, 0);
+  g.add(mast, beacon);
+
+  return g;
+}
+
+// 新宿・手前商業雑居ビル＆中景オフィスビル（多層セットバック・キャノピー・パラペット・屋上設備・航空障害灯）
 export const shinjukuBuildings = [];
 const shinjukuSigns = ['新宿一番街', '深夜営業', 'カラオケ', '純喫茶89', 'BAR夢幻', 'FM東京'];
 for (let i = 0; i < 16; i++) {
@@ -167,33 +265,97 @@ for (let i = 0; i < 16; i++) {
     // 右側3Dビジョン広場（i = 3）も空ける
     if (side === 1 && i === 3) return;
 
-    // 手前雑居ビル（高さ12〜21）
+    // 手前雑居ビル（多層基壇・エントランス庇・屋上ディテール）
     const fg = new THREE.Group();
     const fw = 10 + (i % 3) * 2.5;
     const fh = 12 + ((i * 5 + (side > 0 ? 3 : 0)) % 10);
     const fd = 13;
-    const fMesh = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, fd), shinjukuShopMats[(i + (side > 0 ? 1 : 0)) % shinjukuShopMats.length]);
-    fMesh.position.y = fh / 2;
-    fg.add(fMesh);
-    const neonRoof = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.3, 0.45, fd + 0.3), side === -1 ? sharedMat.neonPink : sharedMat.neonCyan);
+    const sMat = shinjukuShopMats[(i + (side > 0 ? 1 : 0)) % shinjukuShopMats.length];
+    const neonTrimCol = side === -1 ? sharedMat.neonPink : sharedMat.neonCyan;
+
+    // 1. 低層店舗ポディウム（1〜2F）
+    const podH = Math.min(5.8, fh * 0.42);
+    const podW = fw * 1.08;
+    const podD = fd * 1.06;
+    const podium = new THREE.Mesh(new THREE.BoxGeometry(podW, podH, podD), sMat);
+    podium.position.y = podH / 2;
+    // 道路側エントランス庇（キャノピー）＆温かみのあるエントランス照明
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(podW * 0.45, 0.3, 3.2), sharedMat.silverMetal);
+    canopy.position.set(-side * (podW / 2 + 1.1), podH - 1.8, 0);
+    const canopyGlow = new THREE.Mesh(new THREE.BoxGeometry(podW * 0.42, 0.1, 3.0), sharedMat.neonAmber);
+    canopyGlow.position.set(-side * (podW / 2 + 1.1), podH - 2.0, 0);
+    fg.add(podium, canopy, canopyGlow);
+
+    // 2. 3F以上テナント本体
+    const bodyH = fh - podH;
+    const bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(fw, bodyH, fd), sMat);
+    bodyMesh.position.y = podH + bodyH / 2;
+    fg.add(bodyMesh);
+
+    // 3. 屋根部ネオントリム
+    const neonRoof = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.3, 0.4, fd + 0.3), neonTrimCol);
     neonRoof.position.y = fh + 0.2;
     fg.add(neonRoof);
-    // 突き出し縦ネオン看板
+
+    // 4. 屋上ディテール（給水タンク、室外機、ダクト、避雷針）
+    const rooftop = buildCommercialRooftop(fw, fd, fh + 0.4, side, i);
+    fg.add(rooftop);
+
+    // 5. 突き出し縦ネオン看板
     const sTex = createSignTexture(shinjukuSigns[(i + (side > 0 ? 2 : 0)) % shinjukuSigns.length], '#120726', '#ffffff', side === -1 ? '#ff4fc6' : '#01cdfe', true);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 7.2), new THREE.MeshBasicMaterial({ map: sTex, side: THREE.DoubleSide, toneMapped: false }));
     sign.position.set(-side * (fw / 2 + 1.15), fh * 0.58, 0);
     fg.add(sign);
+
+    // 6. 80s巨大ルーフトップ広告看板（手前雑居ビルの屋上にトラス鉄骨付きで設置）
+    if ((i === 1 && side === 1) || (i === 5 && side === -1) || (i === 11 && side === 1) || (i === 13 && side === -1)) {
+      const adIdx = (i + (side > 0 ? 1 : 2)) % 5;
+      const billboard = buildRooftopBillboard(Math.min(fw * 0.88, 10), 4.8, adIdx, side > 0 ? -Math.PI / 2 + 0.2 : Math.PI / 2 - 0.2);
+      billboard.position.set(0, fh + 0.4, 0);
+      fg.add(billboard);
+    }
+
     fg.position.set(side * (17.2 + fw / 2), 0, z);
     shinjukuGroup.add(fg);
     shinjukuBuildings.push(fg);
 
-    // 中景オフィスビル（高さ26〜42に制限して都庁＆ゴジラを絶対に隠さない）
+    // 中景オフィスビル（多層セットバック＋屋上機械室＋高層通信アンテナ＋赤色航空障害灯）
     if (i % 2 === 0) {
       const bg = new THREE.Group();
       const bw = 15, bh = 26 + (i % 4) * 4.5, bd = 16;
-      const bMesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), officeTowerMats[i % officeTowerMats.length]);
-      bMesh.position.y = bh / 2;
-      bg.add(bMesh);
+      const oMat = officeTowerMats[i % officeTowerMats.length];
+
+      // 1. 基壇部ポディウム
+      const bPodH = 6.0;
+      const bPodW = bw * 1.14;
+      const bPodD = bd * 1.12;
+      const bPod = new THREE.Mesh(new THREE.BoxGeometry(bPodW, bPodH, bPodD), sharedMat.concrete);
+      bPod.position.y = bPodH / 2;
+      bg.add(bPod);
+
+      // 2. メインタワー
+      const bMidH = (bh - bPodH) * 0.68;
+      const bMidMesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bMidH, bd), oMat);
+      bMidMesh.position.y = bPodH + bMidH / 2;
+      const bMidTrim = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.35, 0.4, bd + 0.35), sharedMat.neonCyan);
+      bMidTrim.position.y = bPodH + bMidH;
+      bg.add(bMidMesh, bMidTrim);
+
+      // 3. 上層ステップバック
+      const bTopH = (bh - bPodH) * 0.32;
+      const bTopW = bw * 0.82;
+      const bTopD = bd * 0.82;
+      const bTopMesh = new THREE.Mesh(new THREE.BoxGeometry(bTopW, bTopH, bTopD), oMat);
+      bTopMesh.position.y = bPodH + bMidH + bTopH / 2;
+      const bTopTrim = new THREE.Mesh(new THREE.BoxGeometry(bTopW + 0.35, 0.4, bTopD + 0.35), sharedMat.neonPink);
+      bTopTrim.position.y = bPodH + bMidH + bTopH;
+      bg.add(bTopMesh, bTopTrim);
+
+      // 4. 屋上設備＆高層通信アンテナ＆赤色航空障害灯
+      const bRoofY = bPodH + bMidH + bTopH;
+      const bRooftop = buildOfficeRooftop(bTopW, bTopD, bRoofY);
+      bg.add(bRooftop);
+
       bg.position.set(side * 38, 0, z - 6);
       shinjukuGroup.add(bg);
       shinjukuBuildings.push(bg);
@@ -333,6 +495,14 @@ export const tocho = new THREE.Group();
   const rightT = new THREE.Mesh(new THREE.BoxGeometry(13, 52, 18), officeTowerMats[0]); rightT.position.set(10.5, 96, 0);
   const neonL = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.8, 18.4), sharedMat.neonCyan); neonL.position.set(-10.5, 122, 0);
   const neonR = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.8, 18.4), sharedMat.neonCyan); neonR.position.set(10.5, 122, 0);
+  // 左右タワー頂部アンテナトラス＆赤色航空障害灯
+  [-10.5, 10.5].forEach(tx => {
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.28, 8.0, 8), sharedMat.silverMetal);
+    mast.position.set(tx, 126.4, 0);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), aviationBeaconMat);
+    beacon.position.set(tx, 130.8, 0);
+    tocho.add(mast, beacon);
+  });
   tocho.add(base, leftT, rightT, neonL, neonR);
   tocho.position.set(-46, -2, -360);
   shinjukuGroup.add(tocho);
