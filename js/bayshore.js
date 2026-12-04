@@ -5,7 +5,16 @@
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { sharedMat, createSignTexture, bayshoreBuildMats, makeHDRNeonMat, aviationBeaconMat, buildRooftopBillboard } from './materials.js';
+import {
+  sharedMat,
+  createSignTexture,
+  bayshoreBuildMats,
+  makeHDRNeonMat,
+  aviationBeaconMat,
+  buildRooftopBillboard,
+  mergeGeos,
+  addBoxToGeoList
+} from './materials.js';
 import { scene } from './graphics.js';
 
 export const bayshoreGroup = new THREE.Group();
@@ -132,76 +141,55 @@ export const monorailTrain = new THREE.Group();
   bayshoreGroup.add(monorailTrain);
 })();
 
-// 屋上ディテール生成ヘルパー（給水塔・室外機・アンテナ尖塔・航空障害灯・パラペット）
-function buildRooftopDetails(roofW, roofD, roofY, options = {}) {
-  const g = new THREE.Group();
-  g.position.y = roofY;
-
-  // 1. 屋上床面（防水アスファルト）
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(roofW - 0.2, 0.25, roofD - 0.2), sharedMat.roofFloor);
-  floor.position.y = 0.12;
-  g.add(floor);
-
-  // 2. パラペット（屋上立ち上がり壁：4辺）
+// お台場ホテル屋上機器＆構造体（マージ結合リストに追加）
+function buildBayshoreRooftop(g, roofW, roofD, roofY, concGeos, steelGeos, options = {}) {
+  // 1. 屋上床面＆パラペット4辺＆笠木（コンクリートジオメトリリストに追加）
   const parH = 0.85;
   const parThick = 0.35;
-  const parZ1 = new THREE.Mesh(new THREE.BoxGeometry(roofW, parH, parThick), sharedMat.concrete);
-  parZ1.position.set(0, parH / 2, roofD / 2 - parThick / 2);
-  const parZ2 = new THREE.Mesh(new THREE.BoxGeometry(roofW, parH, parThick), sharedMat.concrete);
-  parZ2.position.set(0, parH / 2, -roofD / 2 + parThick / 2);
-  const parX1 = new THREE.Mesh(new THREE.BoxGeometry(parThick, parH, roofD - parThick * 2), sharedMat.concrete);
-  parX1.position.set(-roofW / 2 + parThick / 2, parH / 2, 0);
-  const parX2 = new THREE.Mesh(new THREE.BoxGeometry(parThick, parH, roofD - parThick * 2), sharedMat.concrete);
-  parX2.position.set(roofW / 2 - parThick / 2, parH / 2, 0);
-  const cap = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.15, 0.12, roofD + 0.15), sharedMat.parapetCap);
-  cap.position.y = parH + 0.06;
-  g.add(parZ1, parZ2, parX1, parX2, cap);
+  addBoxToGeoList(concGeos, roofW - 0.2, 0.25, roofD - 0.2, 0, roofY + 0.12, 0);
+  addBoxToGeoList(concGeos, roofW, parH, parThick, 0, roofY + parH / 2, roofD / 2 - parThick / 2);
+  addBoxToGeoList(concGeos, roofW, parH, parThick, 0, roofY + parH / 2, -roofD / 2 + parThick / 2);
+  addBoxToGeoList(concGeos, parThick, parH, roofD - parThick * 2, -roofW / 2 + parThick / 2, roofY + parH / 2, 0);
+  addBoxToGeoList(concGeos, parThick, parH, roofD - parThick * 2, roofW / 2 - parThick / 2, roofY + parH / 2, 0);
+  addBoxToGeoList(concGeos, roofW + 0.15, 0.12, roofD + 0.15, 0, roofY + parH + 0.06, 0);
 
-  // 3. エレベーター機械室（ペントハウスボックス）
+  // 2. エレベーター機械室（ペントハウスボックス）
   const phW = Math.max(3.2, roofW * 0.32);
   const phD = Math.max(3.2, roofD * 0.32);
   const phH = 2.4;
-  const ph = new THREE.Mesh(new THREE.BoxGeometry(phW, phH, phD), sharedMat.concrete);
-  ph.position.set(roofW * 0.12, phH / 2, -roofD * 0.08);
-  g.add(ph);
+  addBoxToGeoList(concGeos, phW, phH, phD, roofW * 0.12, roofY + phH / 2, -roofD * 0.08);
 
-  // 4. 給水塔（円筒タンク＋スチール脚）
+  // 3. 給水塔スタンド脚＆室外機（スチールジオメトリリストに追加）
+  const phX = roofW * 0.12;
+  const phZ = -roofD * 0.08;
+  const tankX = -roofW * 0.22;
+  const tankZ = roofD * 0.18;
   if (options.hasWaterTower !== false) {
-    const wtGroup = new THREE.Group();
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.2, 12), sharedMat.tankSteel);
-    tank.position.y = 2.3;
-    const legGeo = new THREE.BoxGeometry(0.12, 1.4, 0.12);
     [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(([lx, lz]) => {
-      const leg = new THREE.Mesh(legGeo, sharedMat.trussSteel);
-      leg.position.set(lx, 0.7, lz);
-      wtGroup.add(leg);
+      addBoxToGeoList(steelGeos, 0.14, 1.4, 0.14, tankX + lx, roofY + 0.7, tankZ + lz);
     });
-    wtGroup.add(tank);
-    wtGroup.position.set(-roofW * 0.22, 0, roofD * 0.18);
-    g.add(wtGroup);
+    // 給水塔タンク本体
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.2, 12), sharedMat.tankSteel);
+    tank.position.set(tankX, roofY + 2.3, tankZ);
+    g.add(tank);
   }
 
-  // 5. 空調室外機（HVACユニット群）
+  // 室外機
   const hvacCount = options.hvacCount || 2;
-  const hvacGeo = new THREE.BoxGeometry(1.5, 1.1, 1.1);
   for (let k = 0; k < hvacCount; k++) {
-    const hvac = new THREE.Mesh(hvacGeo, sharedMat.hvacBox);
-    hvac.position.set(-roofW * 0.2 + k * 1.8, 0.55, -roofD * 0.22);
-    g.add(hvac);
+    addBoxToGeoList(steelGeos, 1.5, 1.1, 1.1, -roofW * 0.2 + k * 1.8, roofY + 0.55, -roofD * 0.22);
   }
 
-  // 6. アンテナ尖塔＆赤色航空障害灯
+  // 4. アンテナ尖塔＆赤色航空障害灯
   const mastH = 4.8;
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.18, mastH, 8), sharedMat.silverMetal);
-  mast.position.set(ph.position.x, phH + mastH / 2, ph.position.z);
+  mast.position.set(phX, roofY + phH + mastH / 2, phZ);
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8), aviationBeaconMat);
-  beacon.position.set(ph.position.x, phH + mastH + 0.2, ph.position.z);
+  beacon.position.set(phX, roofY + phH + mastH + 0.2, phZ);
   g.add(mast, beacon);
-
-  return g;
 }
 
-// お台場・右側湾岸ホテル群（多層セットバック＆屋上ディテール＆航空障害灯）
+// お台場・右側湾岸ホテル群（物理バルコニースラブ凹凸化・セットバック・マージ最適化）
 export const bayshoreBuildings = [];
 const baySignTexts = ['お台場', '東京湾', 'FM89.4', 'BAYSIDE', '夢幻都市'];
 for (let i = 0; i < 16; i++) {
@@ -215,17 +203,22 @@ for (let i = 0; i < 16; i++) {
   const bMat = bayshoreBuildMats[i % bayshoreBuildMats.length];
   const neonAccent = i % 2 === 0 ? sharedMat.neonPink : sharedMat.neonCyan;
 
+  // ジオメトリ結合用リスト（同一マテリアルをマージしてDraw call圧縮）
+  const concGeos = [];
+  const steelGeos = [];
+
   // 1. 低層ポディウム（エントランス＆テラス基壇）
   const podH = 5.5;
   const podW = w * 1.15;
   const podD = d * 1.12;
-  const podium = new THREE.Mesh(new THREE.BoxGeometry(podW, podH, podD), sharedMat.concrete);
-  podium.position.y = podH / 2 - 2;
+  addBoxToGeoList(concGeos, podW, podH, podD, 0, podH / 2 - 2, 0);
+
+  // 道路側エントランスキャノピー（庇）＆照明
   const canopy = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.35, podD * 0.45), sharedMat.silverMetal);
   canopy.position.set(-podW / 2 - 1.2, podH - 2.8, 0);
   const canopyLight = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, podD * 0.42), sharedMat.neonWhite);
   canopyLight.position.set(-podW / 2 - 1.2, podH - 3.0, 0);
-  g.add(podium, canopy, canopyLight);
+  g.add(canopy, canopyLight);
 
   // 2. 中層メインタワー
   const midH = (totalH - podH) * 0.65;
@@ -234,6 +227,25 @@ for (let i = 0; i < 16; i++) {
   const midTrim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.35, 0.4, d + 0.35), neonAccent);
   midTrim.position.y = podH - 2 + midH;
   g.add(midMesh, midTrim);
+
+  // 物理バルコニー床板（スラブ）＆手すり壁の張り出し凹凸（中層各フロア）
+  const floorHeight = 3.2;
+  const numMidFloors = Math.floor(midH / floorHeight);
+  const slabSlabWidth = 0.55; // 道路側への張り出し量
+  const slabX = -w / 2 - slabSlabWidth / 2;
+  const railX = -w / 2 - slabSlabWidth + 0.05;
+
+  for (let fl = 1; fl < numMidFloors; fl++) {
+    const fy = podH - 2 + fl * floorHeight;
+    // 張り出しバルコニースラブ床板
+    addBoxToGeoList(concGeos, slabSlabWidth, 0.22, d + 0.2, slabX, fy, 0);
+    // バルコニー手すり壁
+    addBoxToGeoList(concGeos, 0.1, 0.55, d + 0.2, railX, fy + 0.35, 0);
+    // 部屋間の仕切りマリオン壁（3枚）
+    [-d * 0.3, 0, d * 0.3].forEach(mz => {
+      addBoxToGeoList(concGeos, slabSlabWidth, floorHeight * 0.85, 0.12, slabX, fy + floorHeight * 0.45, mz);
+    });
+  }
 
   // 3. 上層セットバック部（ペントハウス/スカイフロア）
   const topH = (totalH - podH) * 0.35;
@@ -245,12 +257,27 @@ for (let i = 0; i < 16; i++) {
   topTrim.position.y = podH - 2 + midH + topH;
   g.add(topMesh, topTrim);
 
-  // 4. 屋上ディテール群（給水塔・室外機・アンテナ・航空障害灯）
-  const roofY = podH - 2 + midH + topH;
-  const rooftop = buildRooftopDetails(topW, topD, roofY, { hasWaterTower: i % 2 === 0, hvacCount: 2 + (i % 2) });
-  g.add(rooftop);
+  // 上層セットバック階のスカイテラスバルコニー張り出し
+  const numTopFloors = Math.floor(topH / floorHeight);
+  const topSlabX = -topW / 2 - slabSlabWidth / 2;
+  const topRailX = -topW / 2 - slabSlabWidth + 0.05;
+  for (let fl = 1; fl < numTopFloors; fl++) {
+    const fy = podH - 2 + midH + fl * floorHeight;
+    addBoxToGeoList(concGeos, slabSlabWidth, 0.22, topD + 0.2, topSlabX, fy, 0);
+    addBoxToGeoList(concGeos, 0.1, 0.55, topD + 0.2, topRailX, fy + 0.35, 0);
+  }
 
-  // 5. 突き出し縦ネオン看板
+  // 4. 屋上ディテール群（パラペット・設備をジオメトリリストに追加）
+  const roofY = podH - 2 + midH + topH;
+  buildBayshoreRooftop(g, topW, topD, roofY, concGeos, steelGeos, { hasWaterTower: i % 2 === 0, hvacCount: 2 + (i % 2) });
+
+  // 5. コンクリート構造体＆スチールパーツを一括マージ結合！
+  const mergedConc = mergeGeos(concGeos);
+  if (mergedConc) g.add(new THREE.Mesh(mergedConc, sharedMat.concrete));
+  const mergedSteel = mergeGeos(steelGeos);
+  if (mergedSteel) g.add(new THREE.Mesh(mergedSteel, sharedMat.hvacBox));
+
+  // 6. 突き出し縦ネオン看板
   if (i % 2 === 0) {
     const sTex = createSignTexture(baySignTexts[i % baySignTexts.length], '#0c0824', '#ffffff', i % 4 === 0 ? '#ff4fc6' : '#01cdfe', true);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 9.5), new THREE.MeshBasicMaterial({ map: sTex, side: THREE.DoubleSide, toneMapped: false }));
@@ -259,7 +286,7 @@ for (let i = 0; i < 16; i++) {
     g.add(sign);
   }
 
-  // 6. 80s巨大ルーフトップ広告看板（一部のビル屋上にトラス鉄骨付きで設置）
+  // 7. 80s巨大ルーフトップ広告看板（マージ最適化済み）
   if (i === 1 || i === 5 || i === 11) {
     const adIdx = i === 1 ? 0 : (i === 5 ? 1 : 2);
     const billboard = buildRooftopBillboard(Math.min(topW * 0.85, 11), 5.2, adIdx, -Math.PI / 2 + 0.16);

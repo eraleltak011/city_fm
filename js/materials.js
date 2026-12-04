@@ -3,6 +3,38 @@
 // =========================================================================
 
 import * as THREE from 'three';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
+
+// ジオメトリ結合ユーティリティ（Draw call圧縮用）
+export function mergeGeos(geoList) {
+  if (!geoList || geoList.length === 0) return null;
+  if (geoList.length === 1) return geoList[0];
+  const merged = BufferGeometryUtils.mergeGeometries(geoList, false);
+  for (let i = 0; i < geoList.length; i++) {
+    geoList[i].dispose();
+  }
+  return merged;
+}
+
+export function addBoxToGeoList(list, w, h, d, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  if (rx !== 0) geo.rotateX(rx);
+  if (ry !== 0) geo.rotateY(ry);
+  if (rz !== 0) geo.rotateZ(rz);
+  geo.translate(x, y, z);
+  list.push(geo);
+  return geo;
+}
+
+export function addCylinderToGeoList(list, rt, rb, h, seg, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+  const geo = new THREE.CylinderGeometry(rt, rb, h, seg);
+  if (rx !== 0) geo.rotateX(rx);
+  if (ry !== 0) geo.rotateY(ry);
+  if (rz !== 0) geo.rotateZ(rz);
+  geo.translate(x, y, z);
+  list.push(geo);
+  return geo;
+}
 
 export function makeHDRNeonMat(hex, mult = 1.9) {
   const col = new THREE.Color(hex).multiplyScalar(mult);
@@ -471,7 +503,7 @@ export const rooftopAdMaterials = rooftopAdPresets.map(preset => {
   });
 });
 
-// 80s巨大ルーフトップ広告看板ビルダー（看板本体＋トラス鉄骨組み骨＋外枠チェイスランプ列）
+// 80s巨大ルーフトップ広告看板ビルダー（看板本体＋トラス鉄骨組み骨＋外枠チェイスランプ列・マージ最適化済み）
 export function buildRooftopBillboard(width = 14, height = 7, adIndex = 0, facingAngle = 0) {
   const g = new THREE.Group();
 
@@ -490,25 +522,20 @@ export function buildRooftopBillboard(width = 14, height = 7, adIndex = 0, facin
   board.position.y = height / 2 + 1.2;
   g.add(board);
 
-  // 2. 背面・下部トラス鉄骨フレーム
-  const trussGroup = new THREE.Group();
-  const trussMat = sharedMat.trussSteel;
+  // 2. 背面・下部トラス鉄骨フレーム（全パーツを1つのジオメトリにマージ結合）
+  const trussGeos = [];
   const colCount = 4;
   const colSpacing = (width - 1.2) / (colCount - 1);
   const legHeight = height + 1.2;
-  const legGeo = new THREE.BoxGeometry(0.18, legHeight, 0.18);
 
-  // 前列・後列支柱＋奥行き繋ぎ梁
   for (let c = 0; c < colCount; c++) {
     const cx = -width / 2 + 0.6 + c * colSpacing;
-    const colF = new THREE.Mesh(legGeo, trussMat);
-    colF.position.set(cx, legHeight / 2, 0);
-    const colB = new THREE.Mesh(new THREE.BoxGeometry(0.18, legHeight * 1.15, 0.18), trussMat);
-    colB.position.set(cx, legHeight / 2, -1.2);
-    colB.rotation.x = -0.22;
-    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 2.4), trussMat);
-    tie.position.set(cx, 1.0, -0.6);
-    trussGroup.add(colF, colB, tie);
+    // 前面支柱
+    addBoxToGeoList(trussGeos, 0.18, legHeight, 0.18, cx, legHeight / 2, 0);
+    // 背面斜め支柱（バットレス構造）
+    addBoxToGeoList(trussGeos, 0.18, legHeight * 1.15, 0.18, cx, legHeight / 2, -1.2, -0.22, 0, 0);
+    // 水平繋ぎ梁
+    addBoxToGeoList(trussGeos, 0.15, 0.15, 2.4, cx, 1.0, -0.6);
   }
 
   // 背面Xブレース（斜め筋交い）
@@ -519,37 +546,30 @@ export function buildRooftopBillboard(width = 14, height = 7, adIndex = 0, facin
     const braceLen = Math.sqrt(Math.pow(colSpacing, 2) + Math.pow(height * 0.7, 2));
     const braceAngle = Math.atan2(height * 0.7, colSpacing);
 
-    const b1 = new THREE.Mesh(new THREE.BoxGeometry(braceLen, 0.12, 0.12), trussMat);
-    b1.position.set(midX, height * 0.5 + 1.2, -0.25);
-    b1.rotation.z = braceAngle;
-
-    const b2 = new THREE.Mesh(new THREE.BoxGeometry(braceLen, 0.12, 0.12), trussMat);
-    b2.position.set(midX, height * 0.5 + 1.2, -0.25);
-    b2.rotation.z = -braceAngle;
-
-    trussGroup.add(b1, b2);
+    addBoxToGeoList(trussGeos, braceLen, 0.12, 0.12, midX, height * 0.5 + 1.2, -0.25, 0, 0, braceAngle);
+    addBoxToGeoList(trussGeos, braceLen, 0.12, 0.12, midX, height * 0.5 + 1.2, -0.25, 0, 0, -braceAngle);
   }
-  g.add(trussGroup);
+  const mergedTruss = mergeGeos(trussGeos);
+  if (mergedTruss) g.add(new THREE.Mesh(mergedTruss, sharedMat.trussSteel));
 
-  // 3. 外枠チェイスランプ列（上下辺＆左右辺のネオン電飾）
-  const lampGeo = new THREE.BoxGeometry(0.42, 0.42, 0.42);
+  // 3. 外枠チェイスランプ列（4フェーズごとにジオメトリをマージして合計4メッシュに圧縮）
+  const chaseGeoLists = [[], [], [], []];
   const numHoriz = Math.floor(width / 1.6);
   for (let i = 0; i < numHoriz; i++) {
     const lx = -width / 2 + 0.5 + i * ((width - 1.0) / (numHoriz - 1));
-    const topLamp = new THREE.Mesh(lampGeo, rooftopChaseMats[i % rooftopChaseMats.length]);
-    topLamp.position.set(lx, height + 1.2 + 0.22, 0.25);
-    const botLamp = new THREE.Mesh(lampGeo, rooftopChaseMats[(i + 2) % rooftopChaseMats.length]);
-    botLamp.position.set(lx, 1.2 - 0.22, 0.25);
-    g.add(topLamp, botLamp);
+    addBoxToGeoList(chaseGeoLists[i % 4], 0.42, 0.42, 0.42, lx, height + 1.2 + 0.22, 0.25);
+    addBoxToGeoList(chaseGeoLists[(i + 2) % 4], 0.42, 0.42, 0.42, lx, 1.2 - 0.22, 0.25);
   }
   const numVert = Math.max(2, Math.floor(height / 1.6));
   for (let j = 0; j < numVert; j++) {
     const ly = 1.2 + j * (height / (numVert - 1));
-    const leftLamp = new THREE.Mesh(lampGeo, rooftopChaseMats[(j + 1) % rooftopChaseMats.length]);
-    leftLamp.position.set(-width / 2 - 0.22, ly, 0.25);
-    const rightLamp = new THREE.Mesh(lampGeo, rooftopChaseMats[(j + 3) % rooftopChaseMats.length]);
-    rightLamp.position.set(width / 2 + 0.22, ly, 0.25);
-    g.add(leftLamp, rightLamp);
+    addBoxToGeoList(chaseGeoLists[(j + 1) % 4], 0.42, 0.42, 0.42, -width / 2 - 0.22, ly, 0.25);
+    addBoxToGeoList(chaseGeoLists[(j + 3) % 4], 0.42, 0.42, 0.42, width / 2 + 0.22, ly, 0.25);
+  }
+
+  for (let p = 0; p < 4; p++) {
+    const mergedChase = mergeGeos(chaseGeoLists[p]);
+    if (mergedChase) g.add(new THREE.Mesh(mergedChase, rooftopChaseMats[p]));
   }
 
   g.rotation.y = facingAngle;
