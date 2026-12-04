@@ -72,8 +72,8 @@
   <div id="hud-layer" class="relative z-10 w-full h-full flex flex-col justify-between p-3 sm:p-5 pointer-events-none transition-opacity duration-500">
 
     <!-- ヘッダー -->
-    <header class="flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
-      <div class="city-glass px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl flex items-center gap-2.5 sm:gap-3 max-w-full">
+    <header class="flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+      <div class="city-glass px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl flex items-center gap-2.5 sm:gap-3 max-w-full pointer-events-auto">
         <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-pink-500 via-purple-600 to-cyan-400 flex items-center justify-center shadow-lg shadow-pink-500/30 shrink-0">
           <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 3a9 9 0 0 0-8.94 8h17.88A9 9 0 0 0 12 3zm-8.65 10c.16.69.4 1.36.71 2h15.88c.31-.64.55-1.31.71-2H3.35zm1.93 4c.72.81 1.59 1.49 2.58 2h8.28c.99-.51 1.86-1.19 2.58-2H5.28z"/>
@@ -92,16 +92,11 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
-        <!-- スピード＆周回メーター -->
-        <div class="hidden sm:flex city-glass px-3 py-2 rounded-2xl items-center gap-2.5 border border-cyan-400/25">
-          <div class="flex items-baseline gap-1.5">
-            <span id="speed-readout" class="font-display text-lg font-extrabold text-cyan-300 tabular-nums">120</span>
-            <span class="text-[10px] font-bold tracking-wider text-pink-300">KM/H</span>
-          </div>
-          <span class="h-4 w-[1px] bg-white/15"></span>
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <!-- 周回メーター -->
+        <div class="hidden sm:flex city-glass px-3 py-2 rounded-2xl items-center gap-2 border border-cyan-400/25">
           <div class="flex flex-col leading-none">
-            <span id="lap-readout" class="font-display text-[11px] font-black text-amber-300 tabular-nums">LAP 1</span>
+            <span id="lap-readout" class="font-display text-xs font-black text-amber-300 tabular-nums">LAP 1</span>
             <span id="lap-pct-readout" class="font-mono text-[9px] text-cyan-200/80 tabular-nums mt-0.5">0% LOOP</span>
           </div>
         </div>
@@ -194,15 +189,6 @@
               <button type="button" data-cam="bayside" class="cam-btn py-1.5 sm:py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌊 サイド</button>
             </div>
           </div>
-        </div>
-
-        <!-- スピード制御 -->
-        <div class="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
-          <div class="flex items-center gap-2.5 flex-1 min-w-0">
-            <span class="text-[11px] font-bold text-slate-300 whitespace-nowrap">⚡ 速度</span>
-            <input id="speed-slider" type="range" min="40" max="240" value="120" class="neon-slider flex-1 cursor-pointer" />
-          </div>
-          <span id="speed-mobile-label" class="font-display text-xs font-bold text-cyan-300 min-w-20 text-right tabular-nums shrink-0">120 · L1</span>
         </div>
       </div>
 

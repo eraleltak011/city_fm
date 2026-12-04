@@ -50,10 +50,8 @@ export function commitLocation(locKey) {
 
   const lapEl = document.getElementById('lap-readout');
   const lapPctEl = document.getElementById('lap-pct-readout');
-  const mobSpdEl = document.getElementById('speed-mobile-label');
   if (lapEl) lapEl.textContent = 'LAP 1';
   if (lapPctEl) lapPctEl.textContent = '0% LOOP';
-  if (mobSpdEl) mobSpdEl.textContent = `${state.speedKmh} · L1`;
 
   document.querySelectorAll('.loc-btn').forEach(btn => {
     btn.classList.toggle('pill-active', btn.dataset.location === locKey);
@@ -164,17 +162,6 @@ export function initControls() {
     });
   }
 
-  const speedSlider = document.getElementById('speed-slider');
-  if (speedSlider) {
-    speedSlider.addEventListener('input', (e) => {
-      state.speedKmh = Number(e.target.value);
-      const r1 = document.getElementById('speed-readout');
-      const r2 = document.getElementById('speed-mobile-label');
-      if (r1) r1.textContent = String(state.speedKmh);
-      if (r2) r2.textContent = `${state.speedKmh} · L${state.lapCount}`;
-    });
-  }
-
   const controlDeck = document.getElementById('control-deck');
   const togglePanelBtn = document.getElementById('toggle-panel-btn');
   function updatePanelOpenState(isOpen) {
@@ -232,6 +219,20 @@ export function initControls() {
     else if (e.key === ']') { playStaticNoise(); if (state.isRadioOn) tuneStation(radioState.index + 1, true); }
   });
 
+  // 視点移動ドラッグ判定（HUD非表示時はどこ触っても視点移動、表示時はHUDないところ触ったら視点移動）
+  function shouldStartDrag(target) {
+    if (!target || !(target instanceof Element)) return true;
+    // Zenモード（HUD非表示）時：解除ボタン以外は全画面どこでも視点移動
+    if (state.isZen) {
+      return !target.closest('#exit-zen-btn');
+    }
+    // HUD表示時：ボタン、入力、HUDカード本体（.city-glass, #control-deck）上のタッチはUI操作とし除外
+    if (target.closest('button, input, a, select, textarea, [role="button"], #control-deck, .city-glass')) {
+      return false;
+    }
+    return true;
+  }
+
   // キャンバス操作（ドラッグ視点回転・ドラッグ中の誤タップ防止）
   function onDown(x, y) {
     state.isDragging = true;
@@ -251,10 +252,17 @@ export function initControls() {
     document.body.classList.remove('dragging-camera');
   }
 
-  canvas.addEventListener('mousedown', (e) => onDown(e.clientX, e.clientY));
+  window.addEventListener('mousedown', (e) => {
+    if (e.button === 0 && shouldStartDrag(e.target)) onDown(e.clientX, e.clientY);
+  });
   window.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
-  window.addEventListener('mouseup', (e) => onUp(e.clientX, e.clientY));
-  canvas.addEventListener('touchstart', (e) => { if (e.touches[0]) onDown(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
-  window.addEventListener('touchmove', (e) => { if (e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
-  window.addEventListener('touchend', (e) => { if (e.changedTouches[0]) onUp(e.changedTouches[0].clientX, e.changedTouches[0].clientY); });
+  window.addEventListener('mouseup', () => onUp());
+
+  window.addEventListener('touchstart', (e) => {
+    if (e.touches[0] && shouldStartDrag(e.target)) onDown(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  window.addEventListener('touchmove', (e) => {
+    if (e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  window.addEventListener('touchend', () => onUp());
 }

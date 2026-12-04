@@ -62,7 +62,6 @@ const eqBars = document.querySelectorAll('#mini-eq .eq-bar');
 const perfBadge = document.getElementById('perf-badge');
 const lapReadout = document.getElementById('lap-readout');
 const lapPctReadout = document.getElementById('lap-pct-readout');
-const speedMobileLabel = document.getElementById('speed-mobile-label');
 
 let fpsFrames = 0;
 let lastFpsTime = performance.now();
@@ -80,7 +79,6 @@ function animate() {
   if (state.lapDistance >= CONFIG.LAP_DISTANCE) {
     state.lapDistance -= CONFIG.LAP_DISTANCE;
     state.lapCount++;
-    if (speedMobileLabel) speedMobileLabel.textContent = `${state.speedKmh} · L${state.lapCount}`;
   }
   const lapProgress = state.lapDistance / CONFIG.LAP_DISTANCE;
   const targetCurve = computeCourseCurvature(lapProgress, state.location);
