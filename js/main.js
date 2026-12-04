@@ -87,8 +87,8 @@ function animate() {
   courseUniforms.uCurveX.value = state.courseCurveX;
   courseUniforms.uSlopeY.value = state.courseSlopeY;
 
-  retroSun.position.x = state.courseCurveX * 42000;
-  retroSun.position.y = 64 + state.courseSlopeY * 22000;
+  retroSun.position.x = (state.celestialBaseX || 0) + state.courseCurveX * 42000;
+  retroSun.position.y = (state.celestialBaseY || 120) + state.courseSlopeY * 22000;
 
   // FPS＆LAP表示
   fpsFrames++;

@@ -13,7 +13,8 @@ import {
   aviationBeaconMat,
   buildRooftopBillboard,
   mergeGeos,
-  addBoxToGeoList
+  addBoxToGeoList,
+  addCylinderToGeoList
 } from './materials.js';
 import { scene } from './graphics.js';
 
@@ -393,58 +394,246 @@ export const fujiBuilding = new THREE.Group();
   bayshoreGroup.add(fujiBuilding);
 })();
 
-// お台場主役②：自由の女神風ネオン像（右側専用広場）
+// お台場主役②：自由の女神風ネオン像（多段ペデスタル台座＋緑青ローブ＋7条冠スパイク＋独立宣言書銘板＋黄金トーチ炎）
 export const libertyStatue = new THREE.Group();
 export let libertyFlame = null;
 (() => {
-  const ped = new THREE.Mesh(new THREE.BoxGeometry(7, 8, 7), sharedMat.concrete);
-  ped.position.y = 2;
-  const robe = new THREE.Mesh(new THREE.ConeGeometry(2.6, 13, 8), new THREE.MeshStandardMaterial({ color: 0x35c2a8, roughness: 0.4, metalness: 0.6 }));
-  robe.position.y = 12.5;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 10), sharedMat.neonMint);
-  head.position.y = 19.6;
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 6.2, 8), sharedMat.silverMetal);
-  arm.position.set(-1.6, 20.5, 0.6);
-  arm.rotation.z = 0.28;
-  libertyFlame = new THREE.Mesh(new THREE.OctahedronGeometry(1.25, 1), sharedMat.neonAmber);
-  libertyFlame.position.set(-2.5, 24.2, 0.6);
+  // 1. 多段石造りペデスタル台座（コーニスモールディング＋展望テラスフェンス）
+  const pedGeos = [];
+  const steelGeos = [];
+  addBoxToGeoList(pedGeos, 9.2, 1.2, 9.2, 0, 0.6, 0); // 基壇ステップ1
+  addBoxToGeoList(pedGeos, 7.8, 1.0, 7.8, 0, 1.7, 0); // 基壇ステップ2
+  addBoxToGeoList(pedGeos, 6.8, 0.6, 6.8, 0, 2.5, 0); // 台座下部モール
+  addBoxToGeoList(pedGeos, 5.8, 5.2, 5.8, 0, 5.4, 0); // 台座メイン角柱
+  addBoxToGeoList(pedGeos, 6.6, 0.7, 6.6, 0, 8.35, 0); // 上部キャピタルモール
+  addBoxToGeoList(pedGeos, 7.2, 0.3, 7.2, 0, 8.85, 0); // 展望テラスフロア
+  addCylinderToGeoList(pedGeos, 2.4, 2.6, 1.2, 12, 0, 9.6, 0); // 像直下円筒台座
+
+  // 展望テラスの黒スチール手すり
+  addBoxToGeoList(steelGeos, 7.0, 0.8, 0.08, 0, 9.4, 3.5);
+  addBoxToGeoList(steelGeos, 7.0, 0.8, 0.08, 0, 9.4, -3.5);
+  addBoxToGeoList(steelGeos, 0.08, 0.8, 7.0, -3.5, 9.4, 0);
+  addBoxToGeoList(steelGeos, 0.08, 0.8, 7.0, 3.5, 9.4, 0);
+
+  const mPed = mergeGeos(pedGeos);
+  if (mPed) libertyStatue.add(new THREE.Mesh(mPed, sharedMat.concrete));
+  const mSteel = mergeGeos(steelGeos);
+  if (mSteel) libertyStatue.add(new THREE.Mesh(mSteel, sharedMat.silverMetal));
+
+  // 2. 自由の女神像本体（クラシカルな緑青ブロンズ像）
+  const statueMat = new THREE.MeshStandardMaterial({
+    color: 0x2e9b88,
+    roughness: 0.38,
+    metalness: 0.45,
+    emissive: 0x0a3328,
+    emissiveIntensity: 0.5
+  });
+  const statueGeos = [];
+
+  // ローブ裾・下部ドレープ（優美に広がる衣のひだ）
+  addCylinderToGeoList(statueGeos, 2.0, 2.8, 6.0, 10, 0, 13.2, 0);
+  // 左足の踏み出しドレープ（クラシカルなコントラポスト姿勢）
+  addBoxToGeoList(statueGeos, 0.9, 2.2, 1.4, -0.5, 11.3, 1.2, 0.14, 0, 0);
+
+  // ローブ上部・胸元・肩掛けトーガ
+  addBoxToGeoList(statueGeos, 3.2, 4.4, 2.4, 0, 17.6, 0);
+  addBoxToGeoList(statueGeos, 2.6, 3.6, 1.2, 0.2, 17.4, 0.8, 0, 0, 0.28);
+
+  // 首＆頭部
+  addCylinderToGeoList(statueGeos, 0.65, 0.8, 1.4, 8, 0, 20.2, 0);
+  addBoxToGeoList(statueGeos, 1.4, 1.6, 1.5, 0, 21.4, 0.1); // クラシカルな顔立ち
+  addBoxToGeoList(statueGeos, 1.8, 1.8, 1.0, 0, 21.2, -0.5); // 髪のウェーブ
+
+  // 象徴的な7つのスパイク冠（頭部から放射状に伸びる7本の光条スパイク！）
+  for (let k = -3; k <= 3; k++) {
+    const ang = k * (Math.PI / 8.5);
+    const spike = new THREE.ConeGeometry(0.12, 1.3, 5);
+    spike.rotateZ(-ang);
+    spike.translate(-Math.sin(ang) * 1.1, 22.2 + Math.cos(ang) * 0.35, 0.4);
+    statueGeos.push(spike);
+  }
+
+  // 左腕＆独立宣言書の銘板（タブレット・胸元に抱える）
+  addBoxToGeoList(statueGeos, 0.8, 2.4, 0.8, 1.8, 17.2, 0.4, 0, 0, -0.4);
+  addBoxToGeoList(statueGeos, 1.4, 2.0, 0.35, 1.2, 17.4, 1.0, 0.15, -0.2, 0.3);
+
+  // 右腕（高く空へ掲げられた腕＆トーチの柄）
+  addBoxToGeoList(statueGeos, 0.8, 2.6, 0.8, -1.6, 19.4, 0.3, 0, 0, 0.55);
+  addCylinderToGeoList(statueGeos, 0.36, 0.44, 3.2, 8, -2.5, 22.0, 0.4, 0, 0, 0.32);
+  addCylinderToGeoList(statueGeos, 0.24, 0.32, 2.2, 8, -3.2, 24.2, 0.5, 0, 0, 0.25);
+  // トーチの火皿（ゴールドカップ）
+  addCylinderToGeoList(statueGeos, 0.9, 0.4, 0.7, 8, -3.5, 25.4, 0.55, 0, 0, 0.25);
+
+  const mStatue = mergeGeos(statueGeos);
+  if (mStatue) libertyStatue.add(new THREE.Mesh(mStatue, statueMat));
+
+  // 3. トーチの黄金の炎（揺らめくアンバーネオン）
+  libertyFlame = new THREE.Mesh(new THREE.OctahedronGeometry(1.4, 1), sharedMat.neonAmber);
+  libertyFlame.position.set(-3.6, 26.4, 0.55);
+
+  // 4. 台座アップライト光柱（ミントグリーン）
   const beam = new THREE.Mesh(
-    new THREE.ConeGeometry(5.5, 30, 14, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0x05ffa1, transparent: true, opacity: 0.11, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+    new THREE.ConeGeometry(6.5, 36, 16, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0x05ffa1,
+      transparent: true,
+      opacity: 0.12,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    })
   );
-  beam.position.y = 16;
-  libertyStatue.add(ped, robe, head, arm, libertyFlame, beam);
+  beam.position.y = 18;
+
+  libertyStatue.add(libertyFlame, beam);
   libertyStatue.position.set(24, -1, -96);
   bayshoreGroup.add(libertyStatue);
 })();
 
-// お台場主役③：左側オープン海域・浮島の実物大ネオン・メカスタチュー（アップライト付き）
+// お台場主役③：左側オープン海域・浮島の実物大ネオン・メカスタチュー（実物大RX-0多層装甲＆全身サイコフレーム呼吸発光）
 export const mechaStatue = new THREE.Group();
 export const mechaPsychoMats = [];
 (() => {
-  const island = new THREE.Mesh(new THREE.CylinderGeometry(11, 13, 2.2, 16), sharedMat.concrete);
-  island.position.y = -2.2;
-  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xe6eefc, roughness: 0.25, metalness: 0.55 });
-  const psychoMat = makeHDRNeonMat(0xff4fc6, 2.1);
-  mechaPsychoMats.push(psychoMat);
+  // 1. 海上浮島プラットフォーム＆ステージ
+  const islandGeos = [];
+  addCylinderToGeoList(islandGeos, 13, 15, 2.8, 16, 0, -2.0, 0); // 浮島コンクリート
+  addBoxToGeoList(islandGeos, 11, 0.6, 8, 0, -0.3, 0); // 立像展示ペデスタル
+  addCylinderToGeoList(islandGeos, 13.2, 13.2, 0.8, 16, 0, 0.1, 0); // スチール手すりリング
 
-  const legL = new THREE.Mesh(new THREE.BoxGeometry(2.3, 10, 2.6), whiteMat); legL.position.set(-2.4, 4, 0);
-  const legR = new THREE.Mesh(new THREE.BoxGeometry(2.3, 10, 2.6), whiteMat); legR.position.set(2.4, 4, 0);
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(6.8, 7.5, 4.2), whiteMat); torso.position.set(0, 12.5, 0);
-  const chest = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.4, 4.5), psychoMat); chest.position.set(0, 13.5, 0);
-  const shL = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.4, 3.6), whiteMat); shL.position.set(-4.8, 14.8, 0);
-  const shR = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.4, 3.6), whiteMat); shR.position.set(4.8, 14.8, 0);
-  const head = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.4, 2.6), whiteMat); head.position.set(0, 17.8, 0);
-  const vFinL = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.35, 0.25), sharedMat.neonAmber);
-  vFinL.position.set(-1.3, 19.3, 1.3); vFinL.rotation.z = 0.45;
-  const vFinR = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.35, 0.25), sharedMat.neonAmber);
-  vFinR.position.set(1.3, 19.3, 1.3); vFinR.rotation.z = -0.45;
+  const mIsland = mergeGeos(islandGeos);
+  if (mIsland) mechaStatue.add(new THREE.Mesh(mIsland, sharedMat.concrete));
+
+  // マテリアル定義
+  const whiteMat = new THREE.MeshStandardMaterial({
+    color: 0xecf2fd,
+    roughness: 0.28,
+    metalness: 0.52,
+    envMapIntensity: 1.5
+  });
+  const psychoMat = makeHDRNeonMat(0xff4fc6, 2.1);
+  mechaPsychoMats.push(psychoMat); // アニメーションで赤〜緑へ呼吸変色
+
+  const whiteGeos = [];
+  const psychoGeos = [];
+  const frameGeos = [];
+  const accentGeos = [];
+
+  // 2. 左右脚部（堂々とした八の字立ち・多面装甲＆サイコフレーム露出）
+  [-1, 1].forEach(side => {
+    const lx = side * 2.8;
+    const yaw = -side * 0.1;
+
+    // ソール（足裏・つま先・フットカウル）
+    addBoxToGeoList(whiteGeos, 2.2, 1.0, 4.4, lx, 0.5, 0.2, 0, yaw, 0);
+    // アンクルガード（足首アーマーブロック）
+    addBoxToGeoList(whiteGeos, 2.4, 1.4, 2.6, lx, 1.6, -0.2, 0, yaw, 0);
+    // すねシンガード（前面エッジの効いた装甲）
+    addBoxToGeoList(whiteGeos, 2.2, 5.2, 2.6, lx, 4.8, 0.1, 0, yaw, 0);
+    // ふくらはぎ大型バーニアスラスターカウル
+    addBoxToGeoList(whiteGeos, 2.4, 4.2, 1.8, lx, 4.4, -1.2, -0.15, yaw, 0);
+    // 膝ニークラッシャーアーマー
+    addBoxToGeoList(whiteGeos, 1.8, 1.8, 1.4, lx, 7.6, 1.4, 0.1, yaw, 0);
+    // 太ももサイハイアーマー
+    addBoxToGeoList(whiteGeos, 2.0, 4.4, 2.2, lx, 9.8, 0.1, 0, yaw, 0);
+
+    // 脚部露出サイコフレーム（膝・すね側面）
+    addBoxToGeoList(psychoGeos, 1.4, 0.9, 0.8, lx, 7.8, 2.0, 0.1, yaw, 0);
+    addBoxToGeoList(psychoGeos, 0.4, 3.8, 1.6, side * 3.8, 4.8, 0.1, 0, yaw, 0);
+
+    // 膝関節＆足首メカフレーム
+    addBoxToGeoList(frameGeos, 1.6, 1.6, 1.6, lx, 7.4, 0.1);
+    addBoxToGeoList(frameGeos, 1.4, 1.2, 1.4, lx, 1.4, 0.1);
+  });
+
+  // 3. 腰部（スカートアーマー＆連邦ブロック）
+  addBoxToGeoList(whiteGeos, 1.8, 2.4, 0.6, -1.1, 11.8, 1.6, 0.22, 0, 0); // フロントスカート左
+  addBoxToGeoList(whiteGeos, 1.8, 2.4, 0.6, 1.1, 11.8, 1.6, 0.22, 0, 0); // フロントスカート右
+  addBoxToGeoList(whiteGeos, 0.6, 2.2, 2.2, -2.6, 11.8, 0.1, 0, 0, 0.18); // サイドスカート左
+  addBoxToGeoList(whiteGeos, 0.6, 2.2, 2.2, 2.6, 11.8, 0.1, 0, 0, -0.18); // サイドスカート右
+  addBoxToGeoList(whiteGeos, 4.2, 2.6, 0.6, 0, 11.8, -1.5, -0.22, 0, 0); // リアスカート
+  addBoxToGeoList(accentGeos, 1.4, 1.4, 1.2, 0, 12.6, 1.6); // センターVブロック（赤）
+
+  // 4. 胴体（トルソー・チェスト＆サイコフレーム呼吸スリット）
+  addBoxToGeoList(whiteGeos, 4.2, 2.2, 3.2, 0, 13.8, 0); // 腹部カウル
+  addBoxToGeoList(whiteGeos, 6.4, 2.8, 4.2, 0, 16.2, 0.1); // 胸部メインブレスト装甲
+  addBoxToGeoList(whiteGeos, 4.4, 0.8, 2.8, 0, 17.8, 0); // 襟元カラー装甲
+  addBoxToGeoList(accentGeos, 1.2, 1.8, 1.2, 0, 15.6, 1.9); // コックピットハッチ（赤）
+
+  // 胸部エアインテークダクト（ゴールドイエロー）
+  [-1, 1].forEach(side => {
+    addBoxToGeoList(accentGeos, 1.4, 0.9, 0.5, side * 1.8, 15.6, 2.1);
+    // 胸部サイコフレームスリット
+    addBoxToGeoList(psychoGeos, 1.8, 1.2, 0.8, side * 1.8, 16.4, 2.1);
+  });
+  // 腹部中央サイコフレームリブ
+  addBoxToGeoList(psychoGeos, 1.6, 1.4, 0.6, 0, 14.0, 1.5);
+
+  // 5. 肩アーマー（大型ショルダースラスター）＆腕部
+  [-1, 1].forEach(side => {
+    const sx = side * 5.2;
+    // 肩アーマー本体＆サイコフレームスリット
+    addBoxToGeoList(whiteGeos, 3.4, 3.6, 4.2, sx, 16.8, 0);
+    addBoxToGeoList(whiteGeos, 0.6, 2.4, 3.6, side * 7.0, 16.8, 0);
+    addBoxToGeoList(psychoGeos, 2.6, 0.4, 3.4, sx, 18.7, 0); // 肩上面サイコフレーム
+    addBoxToGeoList(psychoGeos, 0.4, 1.8, 2.6, side * 7.2, 16.8, 0); // 肩側面サイコフレーム
+
+    // 上腕・前腕・マニピュレーター
+    const ax = side * 4.8;
+    addBoxToGeoList(whiteGeos, 1.8, 3.2, 2.0, ax, 13.8, 0); // 上腕
+    addBoxToGeoList(frameGeos, 1.6, 1.4, 1.6, ax, 12.0, 0); // 肘関節
+    addBoxToGeoList(whiteGeos, 2.0, 3.6, 2.4, side * 5.0, 10.4, 0.3); // 前腕
+    addBoxToGeoList(frameGeos, 1.4, 1.4, 1.4, side * 5.0, 8.2, 0.4); // 握り拳マニピュレーター
+  });
+
+  // 6. 頭部（ガンダムフェイス＆シャープなV字ブレードアンテナ）
+  addBoxToGeoList(whiteGeos, 2.2, 2.2, 2.6, 0, 19.4, 0.1); // ヘルメット
+  [-1, 1].forEach(side => {
+    addBoxToGeoList(whiteGeos, 0.4, 1.4, 1.6, side * 1.0, 18.9, 0.7); // 頬当て
+    // ツインアイカメラ（ゴールドイエロー/ミント発光）
+    addBoxToGeoList(accentGeos, 0.4, 0.28, 0.4, side * 0.45, 19.3, 1.25);
+    // シャープな大型ツインブレードアンテナ
+    const fin = new THREE.ConeGeometry(0.35, 4.6, 4);
+    fin.rotateZ(side * -1.05);
+    fin.translate(side * 1.6, 21.2, 1.2);
+    whiteGeos.push(fin);
+  });
+  // アゴの赤いチンガード＆額メインカメラ
+  addBoxToGeoList(accentGeos, 0.6, 0.7, 0.6, 0, 18.2, 1.2);
+  addBoxToGeoList(accentGeos, 0.5, 0.5, 0.5, 0, 20.6, 1.1);
+
+  // 7. バックパック（ランドセル・バーニアスラスター＆サーベル）
+  addBoxToGeoList(frameGeos, 4.4, 4.6, 2.2, 0, 16.0, -1.6);
+  addBoxToGeoList(psychoGeos, 3.2, 1.6, 0.5, 0, 16.0, -2.4); // バックパックサイコフレーム
+  [-1.2, 1.2].forEach(bx => {
+    addCylinderToGeoList(frameGeos, 0.7, 0.9, 1.4, 8, bx, 13.8, -2.6, -0.4, 0, 0); // バーニア
+    addCylinderToGeoList(frameGeos, 0.22, 0.26, 3.2, 6, bx * 1.2, 19.6, -2.0, -0.25, 0, 0); // ビームサーベル
+  });
+
+  // 各ジオメトリをマージしてパーツ追加（極小Draw call化）
+  const mWhite = mergeGeos(whiteGeos);
+  if (mWhite) mechaStatue.add(new THREE.Mesh(mWhite, whiteMat));
+  const mPsycho = mergeGeos(psychoGeos);
+  if (mPsycho) mechaStatue.add(new THREE.Mesh(mPsycho, psychoMat));
+  const mFrame = mergeGeos(frameGeos);
+  if (mFrame) mechaStatue.add(new THREE.Mesh(mFrame, sharedMat.steel));
+  const mAccent = mergeGeos(accentGeos);
+  if (mAccent) mechaStatue.add(new THREE.Mesh(mAccent, sharedMat.neonAmber));
+
+  // 8. アップライト光柱（サイアンビーム）
   const beam = new THREE.Mesh(
     new THREE.ConeGeometry(8, 38, 16, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0x01cdfe, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+    new THREE.MeshBasicMaterial({
+      color: 0x01cdfe,
+      transparent: true,
+      opacity: 0.12,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    })
   );
   beam.position.y = 18;
-  mechaStatue.add(island, legL, legR, torso, chest, shL, shR, head, vFinL, vFinR, beam);
+
+  mechaStatue.add(beam);
   mechaStatue.rotation.y = 0.48;
   mechaStatue.position.set(-34, 0, -165);
   bayshoreGroup.add(mechaStatue);
@@ -515,28 +704,195 @@ export const tokyoTower = new THREE.Group();
   bayshoreGroup.add(tower);
 })();
 
+// 船専用マテリアルプール＆プロシージャル引き波テクスチャ
+const yakatabuneWoodMat = new THREE.MeshStandardMaterial({
+  color: 0x1c140d,
+  roughness: 0.78,
+  metalness: 0.12
+});
+const yakatabuneRoofMat = new THREE.MeshStandardMaterial({
+  color: 0x11161d,
+  roughness: 0.65,
+  metalness: 0.35
+});
+const cruiseHullMat = new THREE.MeshStandardMaterial({
+  color: 0xe2ecf5,
+  roughness: 0.3,
+  metalness: 0.28,
+  envMapIntensity: 1.4
+});
+const cruiseDeckMat = new THREE.MeshStandardMaterial({
+  color: 0x3e2b20,
+  roughness: 0.75,
+  metalness: 0.1
+});
+
+// 水面引き波テクスチャ（V字白波）
+const boatWakeCanvas = document.createElement('canvas');
+boatWakeCanvas.width = 128; boatWakeCanvas.height = 256;
+(() => {
+  const ctx = boatWakeCanvas.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, 'rgba(255, 255, 255, 0.75)');
+  g.addColorStop(0.35, 'rgba(180, 230, 255, 0.45)');
+  g.addColorStop(0.75, 'rgba(100, 180, 255, 0.18)');
+  g.addColorStop(1, 'rgba(60, 140, 240, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(64, 8);
+  ctx.lineTo(124, 250);
+  ctx.lineTo(4, 250);
+  ctx.closePath();
+  ctx.fill();
+})();
+const boatWakeTex = new THREE.CanvasTexture(boatWakeCanvas);
+boatWakeTex.colorSpace = THREE.SRGBColorSpace;
+
 // 東京湾ナイトクルーズ船＆屋形船（左側オープン海域を航行）
 export const bayBoats = [];
 for (let i = 0; i < 4; i++) {
   const isYakatabune = i % 2 === 0;
+  const isForward = i % 2 === 0;
   const boat = new THREE.Group();
-  const hull = new THREE.Mesh(
-    new THREE.BoxGeometry(isYakatabune ? 4.2 : 6.5, 1.6, isYakatabune ? 12 : 24),
-    sharedMat.concrete
-  );
-  const cabin = new THREE.Mesh(
-    new THREE.BoxGeometry(isYakatabune ? 3.5 : 5.2, isYakatabune ? 2.1 : 3.8, isYakatabune ? 8.5 : 16),
-    isYakatabune ? sharedMat.neonAmber : sharedMat.neonCyan
-  );
-  cabin.position.y = isYakatabune ? 1.7 : 2.5;
-  const trim = new THREE.Mesh(
-    new THREE.BoxGeometry(isYakatabune ? 4.4 : 6.7, 0.3, isYakatabune ? 11.5 : 22),
-    isYakatabune ? sharedMat.neonRed : sharedMat.neonPink
-  );
-  trim.position.y = 0.6;
-  boat.add(hull, cabin, trim);
+
+  if (isYakatabune) {
+    // -----------------------------------------------------------------
+    // 江戸前伝統の屋形船（反り上がった舳先＋瓦屋根＋障子窓＋両舷赤提灯列！）
+    // -----------------------------------------------------------------
+    const hullGeos = [];
+    const roofGeos = [];
+    const lightGeos = [];
+    const lanternGeos = [];
+    const steelGeos = [];
+
+    // 1. 木造船体（フラットボトム＋スラントした舳先＋先端みよし）
+    addBoxToGeoList(hullGeos, 4.2, 1.2, 11.0, 0, 0.6, 0.5);
+    addBoxToGeoList(hullGeos, 3.8, 1.1, 3.4, 0, 0.95, -5.8, 0.22, 0, 0); // 反り上がる舳先
+    addBoxToGeoList(hullGeos, 0.5, 1.6, 1.2, 0, 1.3, -7.6); // 舳先（みよし）先端突起
+    addBoxToGeoList(hullGeos, 4.0, 0.3, 2.2, 0, 1.1, 5.8); // 船尾デッキ
+
+    // 2. 切妻造りの黒瓦屋根
+    addBoxToGeoList(roofGeos, 4.6, 0.22, 9.6, 0, 2.5, 0.2);
+    addBoxToGeoList(roofGeos, 0.3, 0.3, 9.8, 0, 2.65, 0.2); // 屋根棟木
+
+    // 3. 障子格子窓（内側から温かい琥珀色の明かり）＆船首ライト
+    addBoxToGeoList(lightGeos, 3.6, 1.1, 8.8, 0, 1.7, 0.2);
+    addBoxToGeoList(lightGeos, 0.4, 0.4, 0.5, 0, 1.7, -6.8);
+
+    // 4. 朱色喫水線トリム ＆ 両舷にずらりと並ぶ赤提灯列（左右各7個、計14個）
+    addBoxToGeoList(lanternGeos, 4.3, 0.18, 11.2, 0, 0.5, 0.5);
+    for (let l = 0; l < 7; l++) {
+      const lz = -3.8 + l * 1.25;
+      [-2.25, 2.25].forEach(lx => {
+        addCylinderToGeoList(lanternGeos, 0.26, 0.26, 0.35, 8, lx, 2.2, lz);
+      });
+    }
+
+    // 5. 舳先の旗竿 ＆ 船尾スチール手すり
+    addCylinderToGeoList(steelGeos, 0.04, 0.06, 2.0, 6, 0, 2.1, -7.2);
+    addBoxToGeoList(steelGeos, 3.8, 0.6, 0.08, 0, 1.5, 6.7);
+
+    // マージしてパーツ追加
+    const mHull = mergeGeos(hullGeos);
+    if (mHull) boat.add(new THREE.Mesh(mHull, yakatabuneWoodMat));
+    const mRoof = mergeGeos(roofGeos);
+    if (mRoof) boat.add(new THREE.Mesh(mRoof, yakatabuneRoofMat));
+    const mLight = mergeGeos(lightGeos);
+    if (mLight) boat.add(new THREE.Mesh(mLight, sharedMat.neonAmber));
+    const mLantern = mergeGeos(lanternGeos);
+    if (mLantern) boat.add(new THREE.Mesh(mLantern, sharedMat.neonRed));
+    const mSteel = mergeGeos(steelGeos);
+    if (mSteel) boat.add(new THREE.Mesh(mSteel, sharedMat.silverMetal));
+
+    // 6. 水面の扇形引き波（Wake）
+    const wakeMat = new THREE.MeshBasicMaterial({
+      map: boatWakeTex,
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const wake = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 18), wakeMat);
+    wake.rotation.x = -Math.PI / 2;
+    wake.position.set(0, 0.02, 6.5);
+    boat.add(wake);
+    boat.userData.wake = wake;
+
+  } else {
+    // -----------------------------------------------------------------
+    // モダンナイトクルーズ客船（クリッパーバウ＋多層デッキ＋客室パノラマ窓＋煙突＋航海灯）
+    // -----------------------------------------------------------------
+    const hullGeos = [];
+    const deckGeos = [];
+    const winGeos = [];
+    const trimGeos = [];
+    const steelGeos = [];
+
+    // 1. 流線型ホワイト船体（クリッパーバウ・前傾船首＆トランサム船尾）
+    addBoxToGeoList(hullGeos, 6.4, 1.8, 18.0, 0, 0.9, 1.0);
+    addBoxToGeoList(hullGeos, 5.4, 1.8, 7.2, 0, 1.1, -9.5, 0.18, 0, 0); // スラント前傾船首
+    addBoxToGeoList(hullGeos, 0.6, 2.2, 2.5, 0, 1.4, -13.1); // 最先端クリッパーステム
+    addBoxToGeoList(hullGeos, 6.0, 0.4, 2.2, 0, 0.5, 10.8); // 船尾スイムステップ
+    addBoxToGeoList(hullGeos, 4.2, 1.4, 4.8, 0, 4.3, -2.5); // フライングブリッジ操舵室
+
+    // 2. ウッド調オープンデッキ
+    addBoxToGeoList(deckGeos, 5.2, 0.25, 14.0, 0, 3.5, 1.5);
+
+    // 3. 客室パノラマ窓（ネオンシアン）＆操舵室フロントウインドウ
+    addBoxToGeoList(winGeos, 5.6, 1.2, 16.0, 0, 2.3, 1.0);
+    addBoxToGeoList(winGeos, 3.8, 0.8, 0.6, 0, 4.4, -4.8, -0.22, 0, 0);
+
+    // 4. マリンピンク／レッドの喫水線アクセント＆スポーティ煙突
+    addBoxToGeoList(trimGeos, 6.55, 0.22, 18.2, 0, 0.65, 1.0);
+    addCylinderToGeoList(trimGeos, 0.8, 1.0, 2.2, 8, 0, 5.2, 2.2, 0.25, 0, 0);
+
+    // 5. ステンレス手すり ＆ レーダーマスト
+    addBoxToGeoList(steelGeos, 5.3, 0.6, 0.08, 0, 3.9, 8.4);
+    addBoxToGeoList(steelGeos, 0.08, 0.6, 13.8, -2.6, 3.9, 1.5);
+    addBoxToGeoList(steelGeos, 0.08, 0.6, 13.8, 2.6, 3.9, 1.5);
+    addCylinderToGeoList(steelGeos, 0.08, 0.14, 3.2, 6, 0, 6.2, -1.0);
+    addBoxToGeoList(steelGeos, 1.8, 0.08, 0.08, 0, 7.2, -1.0);
+
+    // マージしてパーツ追加
+    const mHull = mergeGeos(hullGeos);
+    if (mHull) boat.add(new THREE.Mesh(mHull, cruiseHullMat));
+    const mDeck = mergeGeos(deckGeos);
+    if (mDeck) boat.add(new THREE.Mesh(mDeck, cruiseDeckMat));
+    const mWin = mergeGeos(winGeos);
+    if (mWin) boat.add(new THREE.Mesh(mWin, sharedMat.neonCyan));
+    const mTrim = mergeGeos(trimGeos);
+    if (mTrim) boat.add(new THREE.Mesh(mTrim, sharedMat.neonPink));
+    const mSteel = mergeGeos(steelGeos);
+    if (mSteel) boat.add(new THREE.Mesh(mSteel, sharedMat.silverMetal));
+
+    // 6. 公式航海灯（右舷グリーン、左舷レッド、マストホワイト）
+    const stLight = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 6), sharedMat.neonMint);
+    stLight.position.set(3.2, 3.8, -1.0);
+    const portLight = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 6), sharedMat.neonRed);
+    portLight.position.set(-3.2, 3.8, -1.0);
+    const mastLight = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), sharedMat.neonWhite);
+    mastLight.position.set(0, 7.8, -1.0);
+    boat.add(stLight, portLight, mastLight);
+
+    // 7. クルーズ船V字白波（Wake）
+    const wakeMat = new THREE.MeshBasicMaterial({
+      map: boatWakeTex,
+      transparent: true,
+      opacity: 0.38,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const wake = new THREE.Mesh(new THREE.PlaneGeometry(12, 28), wakeMat);
+    wake.rotation.x = -Math.PI / 2;
+    wake.position.set(0, 0.02, 11);
+    boat.add(wake);
+    boat.userData.wake = wake;
+  }
+
+  // 進行方向に合わせて船首を向ける
+  boat.rotation.y = isForward ? Math.PI : 0;
   boat.position.set(-28 - i * 16, -2.5, -60 - i * 95);
-  boat.userData = { speed: (isYakatabune ? 3.5 : 6.5) * (i % 2 === 0 ? 1 : -1) };
+  boat.userData.speed = (isYakatabune ? 3.8 : 7.2) * (isForward ? 1 : -1);
   bayshoreGroup.add(boat);
   bayBoats.push(boat);
 }
@@ -566,7 +922,15 @@ export function updateBayshore(dt, elapsed, dz) {
   for (let i = 0; i < bayBoats.length; i++) {
     const b = bayBoats[i];
     b.position.z += (dz * 0.6 + b.userData.speed * dt);
-    b.position.y = -2.5 + Math.sin(elapsed * 2 + i) * 0.22;
+    b.position.y = -2.5 + Math.sin(elapsed * 2.2 + i * 1.3) * 0.18;
+    // 波による微小なピッチングとローリング
+    b.rotation.z = Math.sin(elapsed * 1.6 + i * 1.5) * 0.022;
+    b.rotation.x = Math.cos(elapsed * 1.1 + i * 1.2) * 0.014;
+
+    if (b.userData.wake) {
+      b.userData.wake.material.opacity = 0.28 + Math.sin(elapsed * 3.5 + i) * 0.08;
+    }
+
     if (b.position.z > 65) b.position.z = -410;
     if (b.position.z < -430) b.position.z = 55;
   }
