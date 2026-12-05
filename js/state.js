@@ -10,7 +10,7 @@ export const state = {
   mood: 'midnight',
   screenFilter: 'tokyo_static',
   cameraMode: 'aerial',
-  speedKmh: 120,
+  speedKmh: 60,
   laneIndex: 0,
   carX: CONFIG.LANE_X[0],
   carRoll: 0,
