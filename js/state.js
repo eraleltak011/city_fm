@@ -8,7 +8,7 @@ export const state = {
   isStarted: false,
   location: 'bayshore',
   mood: 'midnight',
-  screenFilter: 'cyber',
+  screenFilter: 'tokyo_static',
   cameraMode: 'aerial',
   speedKmh: 120,
   laneIndex: 0,

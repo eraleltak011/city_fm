@@ -58,7 +58,7 @@ updateShinjukuVision(0, 0);
 const clock = new THREE.Clock();
 const _camTargetPos = new THREE.Vector3();
 const _camLookAt = new THREE.Vector3();
-const eqBars = document.querySelectorAll('#mini-eq .eq-bar');
+const eqBars = document.querySelectorAll('.eq-bar');
 const perfBadge = document.getElementById('perf-badge');
 const lapReadout = document.getElementById('lap-readout');
 const lapPctReadout = document.getElementById('lap-pct-readout');
