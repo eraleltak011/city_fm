@@ -48,45 +48,69 @@ export function playStaticNoise() {
 }
 
 export function updateRadioHUD(station, statusText) {
-  const freqEl = document.getElementById('vfd-freq');
-  const nameEl = document.getElementById('vfd-station-name');
-  const subEl = document.getElementById('vfd-station-sub');
   const labelEl = document.getElementById('station-label');
   const metaEl = document.getElementById('radio-meta-display');
   const dotEl = document.getElementById('radio-live-dot');
   const pwrBtn = document.getElementById('radio-power-btn');
   const pwrLabel = document.getElementById('radio-power-label');
+  const pwrSub = document.getElementById('radio-power-sub');
 
   const band = BAND_CONFIG[state.radioBand];
   const fakeFreq = (band.freqBase + (radioState.index % 15) * 0.2).toFixed(1);
-  if (freqEl) freqEl.innerHTML = `${fakeFreq}<span class="text-[9px] text-cyan-300 ml-0.5">MHz</span>`;
+  document.querySelectorAll('.vfd-freq').forEach(el => {
+    el.innerHTML = `${fakeFreq}<span class="text-[9px] text-cyan-300 ml-0.5 font-mono">MHz</span>`;
+  });
+
+  // アナログ周波数メーターの針の位置を更新（76.0MHz〜90.0MHz）
+  const freqVal = parseFloat(fakeFreq);
+  const needlePct = Math.max(4, Math.min(96, ((freqVal - 76.0) / 14.0) * 100));
+  document.querySelectorAll('.vfd-needle').forEach(needle => {
+    needle.style.left = `${needlePct.toFixed(1)}%`;
+  });
+
+  // バンドボタン／カードの選択状態を同期
+  document.querySelectorAll('.band-btn').forEach(b => {
+    b.classList.toggle('pill-active', b.dataset.band === state.radioBand);
+  });
 
   if (!state.isRadioOn) {
-    if (nameEl) nameEl.textContent = 'FM ONを押して世界中のネットラジオを受信';
-    if (subEl) subEl.textContent = 'STANDBY · 4 BANDS READY (HTTPS LIVE STREAM)';
+    document.querySelectorAll('.vfd-station-name').forEach(el => {
+      el.textContent = 'FM ONを押して世界中のネットラジオを受信';
+    });
+    document.querySelectorAll('.vfd-station-sub').forEach(el => {
+      el.textContent = 'STANDBY · 4 BANDS READY';
+    });
     if (labelEl) labelEl.textContent = `FM STANDBY · ${state.location === 'bayshore' ? 'BAYSIDE' : 'SHINJUKU'}`;
     if (metaEl) metaEl.textContent = 'RADIO BROWSER API';
     if (dotEl) { dotEl.className = 'inline-block w-1.5 h-1.5 rounded-full bg-slate-500 shrink-0'; }
     if (pwrBtn) pwrBtn.classList.remove('pill-active');
     if (pwrLabel) pwrLabel.textContent = 'FM ON';
+    if (pwrSub) pwrSub.textContent = 'FM TUNER';
+    document.querySelectorAll('.radio-power-toggle-label').forEach(el => el.textContent = 'FM ON');
+    document.querySelectorAll('.radio-power-toggle-btn').forEach(btn => btn.classList.remove('pill-active'));
     return;
   }
 
   if (pwrBtn) pwrBtn.classList.add('pill-active');
   if (pwrLabel) pwrLabel.textContent = 'FM LIVE';
+  if (pwrSub) pwrSub.textContent = 'LIVE STEREO';
+  document.querySelectorAll('.radio-power-toggle-label').forEach(el => el.textContent = 'FM LIVE');
+  document.querySelectorAll('.radio-power-toggle-btn').forEach(btn => btn.classList.add('pill-active'));
   if (dotEl) {
     dotEl.className = state.isRadioPlaying
       ? 'inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0'
       : 'inline-block w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping shrink-0';
   }
   const stName = station ? station.name : `${band.label} TUNING...`;
-  if (nameEl) nameEl.textContent = stName;
-  if (subEl) {
-    const meta = station
-      ? `${statusText} · ${station.countrycode || 'INTL'} · ${station.bitrate || 128}kbps ${station.codec || 'MP3'} (CH ${radioState.index + 1}/${Math.max(1, radioState.stations.length)})`
-      : statusText;
-    subEl.textContent = meta;
-  }
+  document.querySelectorAll('.vfd-station-name').forEach(el => {
+    el.textContent = stName;
+  });
+  const meta = station
+    ? `${statusText} · ${station.countrycode || 'INTL'} · ${station.bitrate || 128}kbps (CH ${radioState.index + 1}/${Math.max(1, radioState.stations.length)})`
+    : statusText;
+  document.querySelectorAll('.vfd-station-sub').forEach(el => {
+    el.textContent = meta;
+  });
   if (labelEl) labelEl.textContent = `${fakeFreq} FM · ${stName}`;
   if (metaEl) metaEl.textContent = station ? `${station.bitrate || 128}kbps ${station.codec || 'MP3'}` : 'TUNING...';
 }

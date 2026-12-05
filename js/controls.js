@@ -48,23 +48,53 @@ export const FILTER_CONFIG = {
     className: '',
     chromaOffset: [0.0005, 0.00025]
   },
-  vhs: {
-    name: '80s VHS',
-    toast: '📼 フィルター: 80s VHSビデオ・走査線',
-    className: 'filter-vhs',
-    chromaOffset: [0.0028, 0.0014]
-  },
   cyber: {
     name: 'Cyber Neon',
     toast: '⚡ フィルター: Cyber Neon・シンセウェイブ',
     className: 'filter-cyber',
     chromaOffset: [0.0016, 0.0008]
   },
+  vhs: {
+    name: '80s VHS',
+    toast: '📼 フィルター: 80s VHSビデオ・走査線',
+    className: 'filter-vhs',
+    chromaOffset: [0.0028, 0.0014]
+  },
   nostalgia: {
     name: 'Tokyo 1989',
     toast: '🎞️ フィルター: Tokyo 1989・シティポップフィルム',
     className: 'filter-nostalgia',
     chromaOffset: [0.0008, 0.0004]
+  },
+  static: {
+    name: 'Static TV',
+    toast: '📺 フィルター: Static TV・アナログ砂嵐ノイズ',
+    className: 'filter-static',
+    chromaOffset: [0.0036, 0.0018]
+  },
+  glitch: {
+    name: 'Cyber Glitch',
+    toast: '⚡ フィルター: Cyber Glitch・走査線グリッチ乱れ',
+    className: 'filter-glitch',
+    chromaOffset: [0.0042, 0.0021]
+  },
+  arcade: {
+    name: 'CRT Arcade',
+    toast: '📺 フィルター: CRT Arcade・ゲーセンブラウン管',
+    className: 'filter-arcade',
+    chromaOffset: [0.0034, 0.0017]
+  },
+  tokyo_static: {
+    name: "Tokyo '89 Static",
+    toast: '🎞️📺 フィルター: Tokyo 1989 + Static TV・哀愁フィルム砂嵐',
+    className: 'filter-tokyo-static',
+    chromaOffset: [0.0022, 0.0011]
+  },
+  glitch_arcade: {
+    name: 'Arcade Glitch',
+    toast: '🕹️⚡ フィルター: Glitch + CRT Arcade・ゲーセン電脳グリッチ',
+    className: 'filter-glitch-arcade',
+    chromaOffset: [0.0048, 0.0024]
   }
 };
 
@@ -75,10 +105,9 @@ export function applyFilter(filterKey) {
   if (layer) {
     layer.className = cfg.className;
   }
-  const readout = document.getElementById('filter-name-readout');
-  if (readout) {
-    readout.textContent = cfg.name;
-  }
+  document.querySelectorAll('.filter-name-readout').forEach(el => {
+    el.textContent = cfg.name;
+  });
   if (chromaEffect && chromaEffect.offset) {
     chromaEffect.offset.set(cfg.chromaOffset[0], cfg.chromaOffset[1]);
   }
@@ -99,6 +128,25 @@ export function commitLocation(locKey) {
   const lapPctEl = document.getElementById('lap-pct-readout');
   if (lapEl) lapEl.textContent = 'LAP 1';
   if (lapPctEl) lapPctEl.textContent = '0% LOOP';
+
+  // 上部クイックエリア切替ボタンの表示同期
+  const qLocIcon = document.getElementById('quick-loc-icon');
+  const qLocName = document.getElementById('quick-loc-name');
+  const qLocBtn = document.getElementById('quick-location-btn');
+  if (qLocIcon) qLocIcon.textContent = locKey === 'bayshore' ? '🌉' : '🏢';
+  if (qLocName) qLocName.textContent = locKey === 'bayshore' ? 'お台場' : '新宿';
+  if (qLocBtn) {
+    qLocBtn.classList.toggle('border-cyan-400/50', locKey === 'bayshore');
+    qLocBtn.classList.toggle('border-pink-400/60', locKey === 'shinjuku');
+    qLocBtn.classList.toggle('shadow-cyan-500/20', locKey === 'bayshore');
+    qLocBtn.classList.toggle('shadow-pink-500/20', locKey === 'shinjuku');
+  }
+
+  // 上部メニューバーのエリアタブ表示同期
+  const tabLocIcon = document.getElementById('mobile-loc-tab-icon');
+  const tabLocLabel = document.getElementById('mobile-loc-tab-label');
+  if (tabLocIcon) tabLocIcon.textContent = locKey === 'bayshore' ? '🌉' : '🏢';
+  if (tabLocLabel) tabLocLabel.textContent = locKey === 'bayshore' ? 'お台場' : '新宿';
 
   document.querySelectorAll('.loc-btn').forEach(btn => {
     btn.classList.toggle('pill-active', btn.dataset.location === locKey);
@@ -192,29 +240,120 @@ export function initControls() {
     });
   }
 
-  const radioPrevBtn = document.getElementById('radio-prev-btn');
-  if (radioPrevBtn) {
-    radioPrevBtn.addEventListener('click', () => {
+  // ラジオパネル内の電源トグルボタン
+  document.querySelectorAll('.radio-power-toggle-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.isRadioOn) turnRadioOff();
+      else turnRadioOn(state.radioBand);
+    });
+  });
+
+  // ラジオ選局ボタン（PC・スマホ両対応）
+  document.querySelectorAll('.radio-prev-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
       playStaticNoise();
       if (!state.isRadioOn) turnRadioOn(state.radioBand);
       else tuneStation(radioState.index - 1, true);
     });
-  }
+  });
 
-  const radioNextBtn = document.getElementById('radio-next-btn');
-  if (radioNextBtn) {
-    radioNextBtn.addEventListener('click', () => {
+  document.querySelectorAll('.radio-next-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
       playStaticNoise();
       if (!state.isRadioOn) turnRadioOn(state.radioBand);
       else tuneStation(radioState.index + 1, true);
     });
+  });
+
+  // 音量スライダー（PC・スマホ両対応・同期）
+  document.querySelectorAll('.radio-vol-slider').forEach(slider => {
+    slider.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      state.radioVolume = val / 100;
+      if (radioState.audioEl) radioState.audioEl.volume = state.radioVolume;
+      document.querySelectorAll('.radio-vol-slider').forEach(s => {
+        if (s !== e.target) s.value = val;
+      });
+    });
+  });
+
+  // スマホ専用上部メニュー＆ドロップダウン制御
+  const mobileTabs = document.querySelectorAll('.mobile-menu-tab');
+  const mobileDropdownContainer = document.getElementById('mobile-dropdown-container');
+  const mobilePanels = document.querySelectorAll('.mobile-panel');
+  let activeMobileMenu = null;
+
+  function closeMobileMenu() {
+    if (!activeMobileMenu) return;
+    activeMobileMenu = null;
+    if (mobileDropdownContainer) mobileDropdownContainer.classList.add('hidden');
+    mobileTabs.forEach(t => t.classList.remove('mobile-tab-active'));
+    mobilePanels.forEach(p => p.classList.add('hidden'));
   }
 
-  const radioVolSlider = document.getElementById('radio-vol-slider');
-  if (radioVolSlider) {
-    radioVolSlider.addEventListener('input', (e) => {
-      state.radioVolume = Number(e.target.value) / 100;
-      if (radioState.audioEl) radioState.audioEl.volume = state.radioVolume;
+  function toggleMobileMenu(menuKey) {
+    if (activeMobileMenu === menuKey) {
+      closeMobileMenu();
+      return;
+    }
+    activeMobileMenu = menuKey;
+    if (mobileDropdownContainer) mobileDropdownContainer.classList.remove('hidden');
+    mobilePanels.forEach(p => {
+      const isTarget = p.id === `mobile-panel-${menuKey}`;
+      p.classList.toggle('hidden', !isTarget);
+    });
+    mobileTabs.forEach(t => {
+      t.classList.toggle('mobile-tab-active', t.dataset.mobileMenu === menuKey);
+    });
+  }
+
+  mobileTabs.forEach(tab => {
+    tab.addEventListener('click', (e) => {
+      e.stopPropagation();
+      // エリアタブは直接押下でワンタップ切り替え
+      if (tab.dataset.mobileMenu === 'location') {
+        closeMobileMenu();
+        const nextLoc = state.location === 'bayshore' ? 'shinjuku' : 'bayshore';
+        applyLocation(nextLoc, true);
+        return;
+      }
+      toggleMobileMenu(tab.dataset.mobileMenu);
+    });
+  });
+
+  // 上部クイックエリア切替ボタン（ヘッダー配置）
+  const quickLocBtn = document.getElementById('quick-location-btn');
+  if (quickLocBtn) {
+    quickLocBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const nextLoc = state.location === 'bayshore' ? 'shinjuku' : 'bayshore';
+      applyLocation(nextLoc, true);
+    });
+  }
+
+  document.querySelectorAll('.close-mobile-panel-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeMobileMenu();
+    });
+  });
+
+  // メニュー外タップで閉じる
+  window.addEventListener('click', (e) => {
+    if (activeMobileMenu && !e.target.closest('#mobile-top-ui, .top-nav-container')) {
+      closeMobileMenu();
+    }
+  });
+
+  // 左上ヘッダーロゴのクリック演出
+  const headerLogo = document.getElementById('header-logo-badge');
+  if (headerLogo) {
+    headerLogo.addEventListener('click', (e) => {
+      e.stopPropagation();
+      showToast('🌴 TOKYO // MIDNIGHT CITYPOP 1989');
     });
   }
 
@@ -234,9 +373,20 @@ export function initControls() {
     }
   }
 
-  if (togglePanelBtn && controlDeck) {
-    togglePanelBtn.addEventListener('click', () => {
-      updatePanelOpenState(!state.isPanelOpen);
+  if (togglePanelBtn) {
+    togglePanelBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      // 上部メニューのラジオパネルを展開・トグル
+      toggleMobileMenu('radio');
+    });
+  }
+
+  // ラジオ詳細開閉ボタン（VFDチューナー・選局パネル開閉）
+  const radioDetailBtn = document.getElementById('radio-detail-btn');
+  if (radioDetailBtn) {
+    radioDetailBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleMobileMenu('radio');
     });
   }
 
@@ -282,10 +432,54 @@ export function initControls() {
     showToast('🌴 TOKYO 1989 // BAYSIDE MIDNIGHT CRUISE');
   }
 
-  if (startBtn) {
-    startBtn.addEventListener('click', (e) => {
+  const handleStartCruise = (e) => {
+    if (e) {
       e.stopPropagation();
-      startCruise();
+    }
+    startCruise();
+  };
+
+  if (startBtn) {
+    startBtn.addEventListener('click', handleStartCruise);
+    startBtn.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      handleStartCruise(e);
+    });
+    startBtn.addEventListener('pointerup', handleStartCruise);
+  }
+
+  if (titleScreen) {
+    let titleTouchPos = { x: 0, y: 0, time: 0 };
+    titleScreen.addEventListener('touchstart', (e) => {
+      if (e.touches && e.touches[0]) {
+        titleTouchPos = {
+          x: e.touches[0].clientX,
+          y: e.touches[0].clientY,
+          time: performance.now()
+        };
+      }
+    }, { passive: true });
+
+    titleScreen.addEventListener('touchend', (e) => {
+      if (state.isStarted) return;
+      const t = e.changedTouches && e.changedTouches[0];
+      if (t) {
+        const dx = Math.abs(t.clientX - titleTouchPos.x);
+        const dy = Math.abs(t.clientY - titleTouchPos.y);
+        const dt = performance.now() - titleTouchPos.time;
+        // 大きなドラッグスワイプでなければタイトル画面タップで確実にスタート
+        if (dx < 40 && dy < 40 && dt < 800) {
+          handleStartCruise(e);
+        }
+      } else {
+        handleStartCruise(e);
+      }
+    });
+
+    titleScreen.addEventListener('click', (e) => {
+      if (!state.isStarted) {
+        handleStartCruise(e);
+      }
     });
   }
 
@@ -303,6 +497,7 @@ export function initControls() {
 
   if (zenBtn && hudLayer && exitZenBtn) {
     zenBtn.addEventListener('click', () => {
+      closeMobileMenu();
       state.isZen = true;
       hudLayer.classList.add('opacity-0', 'pointer-events-none');
       hudLayer.querySelectorAll('button, input').forEach(el => {
@@ -337,7 +532,7 @@ export function initControls() {
     if (e.key.toLowerCase() === 'l') applyLocation(state.location === 'bayshore' ? 'shinjuku' : 'bayshore', true);
     else if (e.key.toLowerCase() === 'm') { state.isRadioOn ? turnRadioOff() : turnRadioOn(state.radioBand); }
     else if (e.key.toLowerCase() === 'f') {
-      const keys = ['cyber', 'vhs', 'nostalgia', 'none'];
+      const keys = ['cyber', 'vhs', 'static', 'glitch', 'nostalgia', 'arcade', 'tokyo_static', 'glitch_arcade', 'none'];
       const nextIdx = (keys.indexOf(state.screenFilter) + 1) % keys.length;
       const nextKey = keys[nextIdx];
       applyFilter(nextKey);
@@ -350,17 +545,17 @@ export function initControls() {
   // 視点移動ドラッグ判定（HUD非表示時はどこ触っても視点移動、表示時はHUDないところ触ったら視点移動）
   function shouldStartDrag(target) {
     if (!target || !(target instanceof Element)) return true;
-    // スタート画面中：スタートボタンクリックはドラッグではなくクリック動作を優先
+    // スタート画面中：タイトル画面上の操作はタップによるスタートを優先するためドラッグ除外
     if (!state.isStarted) {
-      if (target.closest('#start-btn')) return false;
+      if (target.closest('#start-btn, #title-screen')) return false;
       return true;
     }
     // Zenモード（HUD非表示）時：解除ボタン以外は全画面どこでも視点移動
     if (state.isZen) {
       return !target.closest('#exit-zen-btn');
     }
-    // HUD表示時：ボタン、入力、HUDカード本体（.city-glass, #control-deck）上のタッチはUI操作とし除外
-    if (target.closest('button, input, a, select, textarea, [role="button"], #control-deck, .city-glass')) {
+    // HUD表示時：ボタン、入力、HUDカード本体（.city-glass, #control-deck, #mobile-top-ui）上のタッチはUI操作とし除外
+    if (target.closest('button, input, a, select, textarea, [role="button"], #control-deck, .city-glass, #mobile-top-ui')) {
       return false;
     }
     return true;
@@ -368,6 +563,7 @@ export function initControls() {
 
   // キャンバス操作（ドラッグ視点回転・ドラッグ中の誤タップ防止）
   function onDown(x, y) {
+    if (activeMobileMenu) closeMobileMenu();
     state.isDragging = true;
     state.pointerDownTime = performance.now();
     state.pointerStart = { x, y };
@@ -387,7 +583,7 @@ export function initControls() {
         const dt = performance.now() - state.pointerDownTime;
         const dx = Math.abs(state.lastPointer.x - state.pointerStart.x);
         const dy = Math.abs(state.lastPointer.y - state.pointerStart.y);
-        if (dt < 350 && dx < 10 && dy < 10) {
+        if (dt < 600 && dx < 30 && dy < 30) {
           startCruise();
         }
       }
@@ -409,7 +605,10 @@ export function initControls() {
     if (e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY);
   }, { passive: true });
   window.addEventListener('touchend', () => onUp());
+  window.addEventListener('touchcancel', () => onUp());
+  window.addEventListener('pointercancel', () => onUp());
 
   updatePanelOpenState(state.isPanelOpen);
-  applyFilter(state.screenFilter || 'cyber');
+  applyFilter(state.screenFilter || 'tokyo_static');
+  commitLocation(state.location);
 }
