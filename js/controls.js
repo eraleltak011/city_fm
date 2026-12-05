@@ -117,6 +117,7 @@ export function applyFilter(filterKey) {
 }
 
 export function commitLocation(locKey) {
+  if (locKey !== 'bayshore' && locKey !== 'shinjuku') return;
   state.location = locKey;
   bayshoreGroup.visible = locKey === 'bayshore';
   shinjukuGroup.visible = locKey === 'shinjuku';
@@ -156,6 +157,7 @@ export function commitLocation(locKey) {
 }
 
 export function applyLocation(locKey, withTransition = false) {
+  if (locKey !== 'bayshore' && locKey !== 'shinjuku') return;
   if (!withTransition) {
     commitLocation(locKey);
     return;
@@ -194,7 +196,8 @@ export function applyLocation(locKey, withTransition = false) {
 export function initControls() {
   document.querySelectorAll('.loc-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      if (btn.dataset.location !== state.location) applyLocation(btn.dataset.location, true);
+      const targetLoc = btn.dataset.location;
+      if (targetLoc && targetLoc !== state.location) applyLocation(targetLoc, true);
     });
   });
 
