@@ -382,7 +382,7 @@ export function createTrafficCar(index) {
       // ドアミラー
       const dMirrorL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.16), blackTrimMat);
       dMirrorL.position.set(-bW / 2 - 0.08, 0.8, cabinZ + dirSign * (cabinL / 2 - 0.15));
-      dMirrorR = dMirrorL.clone(); dMirrorR.position.x = bW / 2 + 0.08;
+      const dMirrorR = dMirrorL.clone(); dMirrorR.position.x = bW / 2 + 0.08;
       g.add(dMirrorL, dMirrorR);
     }
 
