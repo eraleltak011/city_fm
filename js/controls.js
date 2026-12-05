@@ -280,6 +280,27 @@ export function initControls() {
     });
   });
 
+  // スピード制御（巡航速度スライダー同期）
+  function setCruiseSpeed(speed, notify = false) {
+    const val = Math.max(30, Math.min(240, Math.round(speed)));
+    state.speedKmh = val;
+    document.querySelectorAll('.speed-slider').forEach(s => {
+      s.value = val;
+    });
+    document.querySelectorAll('.speed-readout-label').forEach(el => {
+      el.textContent = `${val} KM/H`;
+    });
+    const spdEl = document.getElementById('speed-readout');
+    if (spdEl) spdEl.textContent = String(val);
+    if (notify) showToast(`⚡ 巡航速度: ${val} km/h`);
+  }
+
+  document.querySelectorAll('.speed-slider').forEach(slider => {
+    slider.addEventListener('input', (e) => {
+      setCruiseSpeed(Number(e.target.value));
+    });
+  });
+
   // スマホ専用上部メニュー＆ドロップダウン制御
   const mobileTabs = document.querySelectorAll('.mobile-menu-tab');
   const mobileDropdownContainer = document.getElementById('mobile-dropdown-container');
@@ -540,6 +561,14 @@ export function initControls() {
     }
     else if (e.key === '[') { playStaticNoise(); if (state.isRadioOn) tuneStation(radioState.index - 1, true); }
     else if (e.key === ']') { playStaticNoise(); if (state.isRadioOn) tuneStation(radioState.index + 1, true); }
+    else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setCruiseSpeed(state.speedKmh + 5, true);
+    }
+    else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setCruiseSpeed(state.speedKmh - 5, true);
+    }
   });
 
   // 視点移動ドラッグ判定（HUD非表示時はどこ触っても視点移動、表示時はHUDないところ触ったら視点移動）
@@ -611,4 +640,5 @@ export function initControls() {
   updatePanelOpenState(state.isPanelOpen);
   applyFilter(state.screenFilter || 'tokyo_static');
   commitLocation(state.location);
+  setCruiseSpeed(state.speedKmh);
 }

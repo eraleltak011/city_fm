@@ -155,11 +155,16 @@
           <span class="text-[9px] sm:text-[10px] text-cyan-300/70 font-mono group-hover:translate-x-0.5 transition-transform">⇄</span>
         </button>
 
-        <!-- 2. 周回メーター（大画面用） -->
+        <!-- 2. スピード＆周回メーター（大画面用） -->
         <div class="hidden md:flex city-glass px-2.5 py-1.5 rounded-2xl items-center gap-2 border border-cyan-400/25">
+          <div class="flex items-baseline gap-1">
+            <span id="speed-readout" class="font-display text-sm font-extrabold text-cyan-300 tabular-nums">60</span>
+            <span class="text-[7.5px] font-bold tracking-wider text-pink-300">KM/H</span>
+          </div>
+          <span class="h-3 w-[1px] bg-white/20"></span>
           <div class="flex flex-col leading-none">
-            <span id="lap-readout" class="font-display text-xs font-black text-amber-300 tabular-nums">LAP 1</span>
-            <span id="lap-pct-readout" class="font-mono text-[9px] text-cyan-200/80 tabular-nums mt-0.5">0% LOOP</span>
+            <span id="lap-readout" class="font-display text-[10px] font-black text-amber-300 tabular-nums">LAP 1</span>
+            <span id="lap-pct-readout" class="font-mono text-[8px] text-cyan-200/80 tabular-nums mt-0.5">0% LOOP</span>
           </div>
         </div>
 
@@ -278,15 +283,23 @@
         </div>
 
         <!-- カメラ視点パネル -->
-        <div id="mobile-panel-camera" class="mobile-panel hidden city-glass rounded-2xl p-2.5 shadow-2xl border border-cyan-400/40">
-          <div class="flex items-center justify-between mb-1.5 px-1">
-            <span class="text-[10px] font-bold tracking-widest uppercase text-cyan-300">Camera View / ドライブカメラ</span>
+        <div id="mobile-panel-camera" class="mobile-panel hidden city-glass rounded-2xl p-2.5 shadow-2xl border border-cyan-400/40 flex flex-col gap-2">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-[10px] font-bold tracking-widest uppercase text-cyan-300">Camera & Speed / ドライブ設定</span>
             <button type="button" class="close-mobile-panel-btn text-[11px] text-slate-400 hover:text-white px-2 py-0.5 rounded-lg hover:bg-white/10 active:scale-95 cursor-pointer">✕ 閉じる</button>
           </div>
           <div class="grid grid-cols-3 gap-1 bg-black/40 p-1 rounded-xl border border-white/10">
             <button type="button" data-cam="highway" class="cam-btn pill-active py-2 px-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🚗 ドライブ</button>
             <button type="button" data-cam="aerial" class="cam-btn py-2 px-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🚁 俯瞰</button>
             <button type="button" data-cam="bayside" class="cam-btn py-2 px-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌊 サイド</button>
+          </div>
+          <!-- スピード制御スライダー -->
+          <div class="flex items-center justify-between gap-2.5 bg-black/40 px-2.5 py-1.5 rounded-xl border border-white/10">
+            <div class="flex items-center gap-2 flex-1 min-w-0">
+              <span class="text-[10px] font-bold text-pink-300 whitespace-nowrap">⚡ 速度</span>
+              <input type="range" min="30" max="240" step="5" value="60" class="speed-slider neon-slider flex-1 cursor-pointer" title="巡航速度調整" />
+            </div>
+            <span class="speed-readout-label font-display text-xs font-bold text-cyan-300 min-w-16 text-right tabular-nums shrink-0">60 KM/H</span>
           </div>
         </div>
 
@@ -503,11 +516,18 @@
           </div>
 
           <div class="flex flex-col gap-1">
-            <span class="text-[10px] font-bold tracking-widest uppercase text-cyan-300/85 px-1">Camera View</span>
+            <div class="flex items-center justify-between px-1">
+              <span class="text-[10px] font-bold tracking-widest uppercase text-cyan-300/85">Camera & Cruise</span>
+              <span class="speed-readout-label font-mono text-[9px] font-bold text-cyan-300 tabular-nums">60 KM/H</span>
+            </div>
             <div class="grid grid-cols-3 gap-1 bg-black/35 p-1 rounded-2xl border border-white/10">
               <button type="button" data-cam="highway" class="cam-btn pill-active py-1.5 sm:py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🚗 ドライブ</button>
               <button type="button" data-cam="aerial" class="cam-btn py-1.5 sm:py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🚁 俯瞰</button>
               <button type="button" data-cam="bayside" class="cam-btn py-1.5 sm:py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌊 サイド</button>
+            </div>
+            <div class="flex items-center gap-2 bg-black/35 px-2 py-1 rounded-xl border border-white/10 mt-0.5">
+              <span class="text-[9px] font-bold text-pink-300 whitespace-nowrap">⚡ 速度</span>
+              <input type="range" min="30" max="240" step="5" value="60" class="speed-slider neon-slider flex-1 cursor-pointer" title="巡航速度調整" />
             </div>
           </div>
         </div>
