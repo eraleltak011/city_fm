@@ -5,10 +5,11 @@
 import { CONFIG } from './config.js';
 
 export const state = {
+  isStarted: false,
   location: 'bayshore',
   mood: 'midnight',
-  screenFilter: 'vhs',
-  cameraMode: 'highway',
+  screenFilter: 'cyber',
+  cameraMode: 'aerial',
   speedKmh: 120,
   laneIndex: 0,
   carX: CONFIG.LANE_X[0],
@@ -26,7 +27,7 @@ export const state = {
   radioVolume: 0.75,
   beatEnergy: 0,
   orbitYaw: 0,
-  orbitPitch: -0.06,
+  orbitPitch: 0.08,
   isDragging: false,
   pointerDownTime: 0,
   pointerStart: { x: 0, y: 0 },

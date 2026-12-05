@@ -243,6 +243,64 @@ export function initControls() {
   const hudLayer = document.getElementById('hud-layer');
   const exitZenBtn = document.getElementById('exit-zen-btn');
   const zenBtn = document.getElementById('zen-btn');
+  const titleScreen = document.getElementById('title-screen');
+  const startBtn = document.getElementById('start-btn');
+
+  // スタート画面からメインクルーズへ移行
+  function startCruise() {
+    if (state.isStarted) return;
+    state.isStarted = true;
+
+    // 1. タイトル画面をスムーズにフェードアウト・拡大演出
+    if (titleScreen) {
+      titleScreen.classList.add('title-screen-hidden');
+      setTimeout(() => {
+        titleScreen.style.display = 'none';
+      }, 750);
+    }
+
+    // 2. カメラをハイウェイ（通常ドライブ視点）へ切り替え
+    // main.js の lerp により、俯瞰の上空から自車後方へスーッと吸い込まれるようにダイブイン！
+    state.cameraMode = 'highway';
+    state.orbitYaw = 0;
+    state.orbitPitch = -0.06;
+    document.querySelectorAll('.cam-btn').forEach(b => {
+      b.classList.toggle('pill-active', b.dataset.cam === 'highway');
+    });
+
+    // 3. メインHUDを表示＆アクティブ化
+    if (hudLayer) {
+      hudLayer.classList.remove('opacity-0', 'pointer-events-none');
+      hudLayer.querySelectorAll('button, input').forEach(el => {
+        if (el.closest('#control-deck') && !state.isPanelOpen) return;
+        el.disabled = false;
+        el.removeAttribute('tabindex');
+      });
+    }
+
+    // 4. トースト通知
+    showToast('🌴 TOKYO 1989 // BAYSIDE MIDNIGHT CRUISE');
+  }
+
+  if (startBtn) {
+    startBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      startCruise();
+    });
+  }
+
+  // 初期状態ではHUD内のボタンを無効化（スタート前）
+  if (!state.isStarted && hudLayer) {
+    hudLayer.querySelectorAll('button, input').forEach(el => {
+      el.disabled = true;
+      el.setAttribute('tabindex', '-1');
+    });
+    // スタート前のカメラボタンは俯瞰（aerial）を表示
+    document.querySelectorAll('.cam-btn').forEach(b => {
+      b.classList.toggle('pill-active', b.dataset.cam === 'aerial');
+    });
+  }
+
   if (zenBtn && hudLayer && exitZenBtn) {
     zenBtn.addEventListener('click', () => {
       state.isZen = true;
@@ -269,10 +327,17 @@ export function initControls() {
 
   // キーボードショートカット
   window.addEventListener('keydown', (e) => {
+    if (!state.isStarted) {
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        startCruise();
+      }
+      return;
+    }
     if (e.key.toLowerCase() === 'l') applyLocation(state.location === 'bayshore' ? 'shinjuku' : 'bayshore', true);
     else if (e.key.toLowerCase() === 'm') { state.isRadioOn ? turnRadioOff() : turnRadioOn(state.radioBand); }
     else if (e.key.toLowerCase() === 'f') {
-      const keys = ['vhs', 'nostalgia', 'cyber', 'none'];
+      const keys = ['cyber', 'vhs', 'nostalgia', 'none'];
       const nextIdx = (keys.indexOf(state.screenFilter) + 1) % keys.length;
       const nextKey = keys[nextIdx];
       applyFilter(nextKey);
@@ -285,6 +350,11 @@ export function initControls() {
   // 視点移動ドラッグ判定（HUD非表示時はどこ触っても視点移動、表示時はHUDないところ触ったら視点移動）
   function shouldStartDrag(target) {
     if (!target || !(target instanceof Element)) return true;
+    // スタート画面中：スタートボタンクリックはドラッグではなくクリック動作を優先
+    if (!state.isStarted) {
+      if (target.closest('#start-btn')) return false;
+      return true;
+    }
     // Zenモード（HUD非表示）時：解除ボタン以外は全画面どこでも視点移動
     if (state.isZen) {
       return !target.closest('#exit-zen-btn');
@@ -310,7 +380,18 @@ export function initControls() {
     state.orbitPitch = Math.max(-0.18, Math.min(0.62, state.orbitPitch + (y - state.lastPointer.y) * 0.004));
     state.lastPointer = { x, y };
   }
-  function onUp() {
+  function onUp(e) {
+    if (state.isDragging) {
+      // スタート前で、タップ判定（移動が小さく短時間）の場合は画面どこでもスタート
+      if (!state.isStarted) {
+        const dt = performance.now() - state.pointerDownTime;
+        const dx = Math.abs(state.lastPointer.x - state.pointerStart.x);
+        const dy = Math.abs(state.lastPointer.y - state.pointerStart.y);
+        if (dt < 350 && dx < 10 && dy < 10) {
+          startCruise();
+        }
+      }
+    }
     state.isDragging = false;
     document.body.classList.remove('dragging-camera');
   }
@@ -330,5 +411,5 @@ export function initControls() {
   window.addEventListener('touchend', () => onUp());
 
   updatePanelOpenState(state.isPanelOpen);
-  applyFilter(state.screenFilter || 'vhs');
+  applyFilter(state.screenFilter || 'cyber');
 }

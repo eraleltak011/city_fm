@@ -239,6 +239,10 @@ function animate() {
   updateEvents(dt, elapsed, dz);
 
   // 7. カメラ追従（カーブ先読み＆バンク角連動＆スマホ画角最適化）
+  if (!state.isStarted && !state.isDragging) {
+    state.orbitYaw += dt * 0.045;
+  }
+
   const aheadCurveShift = state.courseCurveX * 2200;
   const aheadSlopeShift = state.courseSlopeY * 1400;
   const aspect = window.innerWidth / window.innerHeight;

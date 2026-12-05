@@ -123,3 +123,69 @@ input[type="range"].neon-slider::-webkit-slider-thumb {
   backdrop-filter: contrast(110%) brightness(102%) saturate(130%) sepia(18%) hue-rotate(335deg);
   -webkit-backdrop-filter: contrast(110%) brightness(102%) saturate(130%) sepia(18%) hue-rotate(335deg);
 }
+
+/* =========================================================================
+   80s レトロタイトル・スタート画面 (Title & Start Screen)
+   ========================================================================= */
+#title-screen {
+  background: radial-gradient(circle at 50% 45%, rgba(15, 8, 35, 0.35) 0%, rgba(7, 4, 20, 0.72) 100%);
+  padding-top: max(2rem, env(safe-area-inset-top));
+  padding-bottom: max(2rem, env(safe-area-inset-bottom));
+  transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#title-screen.title-screen-hidden {
+  opacity: 0;
+  pointer-events: none !important;
+  transform: scale(1.06);
+}
+
+.title-logo-badge {
+  background: linear-gradient(180deg, rgba(24, 12, 45, 0.82) 0%, rgba(10, 5, 24, 0.9) 100%);
+  border: 1px solid rgba(255, 113, 206, 0.38);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.65), 0 0 30px rgba(255, 113, 206, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.title-logo-chrome {
+  background: linear-gradient(180deg, #ffffff 0%, #ffd166 28%, #ff71ce 62%, #01cdfe 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 18px rgba(255, 113, 206, 0.6)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.8));
+  font-family: 'Orbitron', 'Inter', sans-serif;
+}
+
+.title-sub-glow {
+  color: #01cdfe;
+  text-shadow: 0 0 12px rgba(1, 205, 254, 0.7), 0 0 24px rgba(1, 205, 254, 0.4);
+}
+
+/* 80s アーケード PLEASE START 点滅アニメーション */
+.arcade-start-btn {
+  background: linear-gradient(180deg, rgba(30, 15, 55, 0.88) 0%, rgba(14, 7, 30, 0.94) 100%);
+  border: 1.5px solid rgba(1, 205, 254, 0.6);
+  box-shadow: 0 0 25px rgba(1, 205, 254, 0.35), 0 8px 30px rgba(0, 0, 0, 0.6), inset 0 0 15px rgba(255, 113, 206, 0.25);
+  transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.arcade-start-btn:hover {
+  transform: translateY(-2px) scale(1.02);
+  border-color: #ff71ce;
+  box-shadow: 0 0 35px rgba(255, 113, 206, 0.6), 0 12px 36px rgba(0, 0, 0, 0.7), inset 0 0 20px rgba(1, 205, 254, 0.4);
+}
+.arcade-start-btn:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.arcade-blink-text {
+  animation: arcadeBlink 1.15s steps(2, start) infinite;
+}
+
+@keyframes arcadeBlink {
+  0%, 100% {
+    opacity: 1;
+    text-shadow: 0 0 14px #ffd166, 0 0 28px #ff71ce, 0 0 42px #01cdfe;
+  }
+  50% {
+    opacity: 0.12;
+    text-shadow: none;
+  }
+}
+
