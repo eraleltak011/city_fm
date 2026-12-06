@@ -24,6 +24,10 @@ export function buildTerrainContext(ctx) {
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 0.95, metalness: 0.02, emissive: 0x0b0806, emissiveIntensity: 0.6 });
   const tetraMat = new THREE.MeshStandardMaterial({ color: 0x8b8a86, roughness: 0.9, metalness: 0.02, emissive: 0x15141a, emissiveIntensity: 0.5 });
   const surfFoamMat = new THREE.MeshBasicMaterial({ color: 0xbfd0ff, transparent: true, opacity: 0.35, toneMapped: false, depthWrite: false });
+  seawallMat.userData.daylight = { color: 0xe2ece8 };
+  embankMat.userData.daylight = { color: 0xc3d5d0 };
+  rockMat.userData.daylight = { color: 0x9cafa4 };
+  tetraMat.userData.daylight = { color: 0xd8dfd1 };
 
   const promenadeMats = [];
   // 雨ムードでは路面・舗装を濡れた質感に

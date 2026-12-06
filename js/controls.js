@@ -10,7 +10,7 @@ import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chrom
 import { updateSkyTexture, updateCelestial, waterPlane, roadMat, retroSun } from './environment.js';
 import { bayshoreGroup } from './bayshore.js';
 import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
-import { atamiGroup, setAtamiWet, atamiMoonRoad } from './atami.js';
+import { atamiGroup, setAtamiWet, setAtamiDaylight, atamiMoonRoad } from './atami.js';
 import { sapporoGroup } from './sapporo.js';
 import { radioState, updateRadioHUD, turnRadioOn, turnRadioOff, tuneStation, playStaticNoise } from './radio.js';
 import { rainSystem, snowSystem } from './events.js';
@@ -31,12 +31,22 @@ const LOCATION_ATMOSPHERE = {
     rim: 0x8fd0ff, rimMix: 0.55     // 海から差す月明かりの青
   }
 };
+const LOCATION_DAY_ATMOSPHERE = {
+  atami: {
+    fog: 0xa0daec, fogMix: 0.3, fogDensityMul: 0.7,
+    water: 0x00a4b7, waterMix: 0.8,
+    key: 0xfffbed, keyMix: 0.2, rim: 0xc4f0ff, rimMix: 0.3
+  }
+};
 export function applyLocationAtmosphere() {
   const m = MOODS[state.mood];
-  const a = LOCATION_ATMOSPHERE[state.location];
+  const a = (m.daylight ? LOCATION_DAY_ATMOSPHERE : LOCATION_ATMOSPHERE)[state.location];
   scene.fog.color.setHex(m.fogColor);
   scene.fog.density = m.fogDensity;
   waterPlane.material.color.setHex(m.waterColor);
+  waterPlane.material.roughness = m.daylight ? 0.24 : 0.14;
+  waterPlane.material.metalness = m.daylight ? 0.22 : 0.82;
+  waterPlane.material.envMapIntensity = m.daylight ? 1.2 : 1.8;
   keyLight.color.setHex(m.keyColor);
   rimLight.color.setHex(m.rimColor);
   if (a) {
@@ -51,22 +61,27 @@ export function applyLocationAtmosphere() {
   const atami = state.location === 'atami';
   if (atami) {
     state.celestialBaseX = state.mood === 'sunset' ? -105 : -118;
-    state.celestialBaseY = state.mood === 'sunset' ? 40 : 66;
-    retroSun.scale.multiplyScalar(state.mood === 'sunset' ? 0.8 : 1.7);
-    atamiMoonRoad.material.color.setHex(state.mood === 'sunset' ? 0xff8a5a : (state.mood === 'snow' ? 0xcfe2ff : 0xffd98a)).multiplyScalar(1.5);
+    state.celestialBaseY = m.daylight ? 185 : (state.mood === 'sunset' ? 40 : 66);
+    retroSun.scale.multiplyScalar(m.daylight ? 1 : (state.mood === 'sunset' ? 0.8 : 1.7));
+    atamiMoonRoad.material.color.setHex(m.daylight ? 0xe6fff5 :
+      (state.mood === 'sunset' ? 0xff8a5a : (state.mood === 'snow' ? 0xcfe2ff : 0xffd98a))).multiplyScalar(m.daylight ? 1 : 1.5);
   }
+  setAtamiDaylight(!!m.daylight);
   atamiMoonRoad.visible = atami;
 }
 
 export function applyMood(moodKey) {
+  if (!MOODS[moodKey]) return;
   state.mood = moodKey;
   const m = MOODS[moodKey];
   updateSkyTexture(moodKey);
   rebuildEnvironment(moodKey);
   hemiLight.color.setHex(m.hemiSky);
   hemiLight.groundColor.setHex(m.hemiGround);
+  hemiLight.intensity = m.hemiIntensity ?? 1;
   keyLight.color.setHex(m.keyColor);
   keyLight.intensity = m.keyIntensity;
+  keyLight.position.set(m.daylight ? -70 : -40, m.daylight ? 150 : 65, m.daylight ? -120 : -80);
   rimLight.color.setHex(m.rimColor);
   rimLight.intensity = m.rimIntensity;
   roadMat.roughness = m.roadRoughness;
@@ -76,6 +91,7 @@ export function applyMood(moodKey) {
   applyLocationAtmosphere();
   rainSystem.visible = m.showRain;
   snowSystem.visible = !!m.showSnow;
+  document.body.classList.toggle('daylight', !!m.daylight);
 
   // 新宿の歩行者に雨・雪の傘を自動開閉！
   for (let i = 0; i < pedestrians.length; i++) {
@@ -84,6 +100,7 @@ export function applyMood(moodKey) {
 
   document.querySelectorAll('.mood-btn').forEach(btn => {
     btn.classList.toggle('pill-active', btn.dataset.mood === moodKey);
+    btn.setAttribute('aria-pressed', String(btn.dataset.mood === moodKey));
   });
 }
 
@@ -145,6 +162,7 @@ export function nextLocation(current) {
 export function commitLocation(locKey) {
   const meta = LOCATION_META[locKey];
   if (!meta) return;
+  const enteringSapporo = locKey === 'sapporo' && state.location !== 'sapporo';
   state.location = locKey;
   bayshoreGroup.visible = locKey === 'bayshore';
   shinjukuGroup.visible = locKey === 'shinjuku';
@@ -153,7 +171,8 @@ export function commitLocation(locKey) {
   waterPlane.visible = locKey === 'bayshore' || locKey === 'atami';
   state.lapDistance = 0;
   state.lapCount = 1;
-  applyLocationAtmosphere();
+  if (enteringSapporo) applyMood('snow');
+  else applyLocationAtmosphere();
 
   const lapEl = document.getElementById('lap-readout');
   const lapPctEl = document.getElementById('lap-pct-readout');

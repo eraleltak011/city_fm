@@ -16,6 +16,7 @@ import { buildYachts } from './sea/yachts.js';
 import { buildHatsushima } from './sea/hatsushima.js';
 import { buildIsaribi } from './sea/isaribi.js';
 import { buildMoonRoad } from './sea/moonRoad.js';
+import { buildAtamiDaylight } from './daylight.js';
 
 export function buildAtami(ctx) {
   const {
@@ -60,6 +61,7 @@ export function buildAtami(ctx) {
   const { atamiIsaribi } = buildIsaribi(ctx);
   const { atamiMoonRoad, moonRoadTex, MOON_ROAD_LEN } = buildMoonRoad(ctx);
   const { lighthouseRedMat, lighthouseGreenMat, islandBeaconMat } = ctx;
+  const setAtamiDaylight = buildAtamiDaylight({ atamiGroup, surfFoamMat });
 
   let currentSectionIndex = -1;
   function getAtamiSectionLabel() {
@@ -179,10 +181,12 @@ export function buildAtami(ctx) {
     road.rotation.y = -Math.atan2(dx, dzSun);
     road.scale.z = (Math.hypot(dx, dzSun) * (1 - t0)) / MOON_ROAD_LEN;
     moonRoadTex.offset.y = (elapsed * 0.02) % 1;
-    road.material.opacity = 0.75 + 0.15 * Math.sin(elapsed * 2.3) + 0.08 * Math.sin(elapsed * 5.1);
+    road.material.opacity = (state.mood === 'daylight' ? 0.22 : 1) *
+      (0.75 + 0.15 * Math.sin(elapsed * 2.3) + 0.08 * Math.sin(elapsed * 5.1));
 
     // 波打ち際の白波の明滅
-    surfFoamMat.opacity = 0.22 + 0.16 * (0.5 + 0.5 * Math.sin(elapsed * 1.4));
+    surfFoamMat.opacity = (state.mood === 'daylight' ? 0.45 : 0.22) +
+      0.16 * (0.5 + 0.5 * Math.sin(elapsed * 1.4));
 
     // 防波堤灯台（赤：4秒1閃、緑：3秒1閃）＆初島灯台
     const redOn = (elapsed % 4.0) < 0.6 ? 3.2 : 0.12;
@@ -212,5 +216,6 @@ export function buildAtami(ctx) {
     atamiMoonRoad,
     getAtamiSectionLabel,
     updateAtami,
+    setAtamiDaylight,
   };
 }

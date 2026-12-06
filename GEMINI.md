@@ -1,5 +1,15 @@
 # TOKYO // MIDNIGHT CITYPOP 1989 - Project Architecture & Conventions
 
+## 昼のムード・札幌の初期天候（2026-12）
+
+- `feat/daylight-and-sapporo-snow`（基準 `main @ 4777438`）。札幌への入場・再入場時は `Snow` を初期選択し、その後の手動ムード変更は許可する。
+- モバイル・デスクトップに `Daylight / 昼` を追加。青空・太陽・明るい環境光、昼用の水面と環境反射を使用し、星を非表示にする。トンネル演出も昼の環境光へ復帰する。
+- 熱海は昼用の青緑の海・薄い霧・緑の山肌・明るい砂浜と建物へ切り替える。専用材質の `userData.daylight` と `locations/atami/daylight.js` で夜の値を保存/復元。月の反射は昼に弱め、白波を明るくする。既定のTokyo Staticフィルターは昼の紫かぶりを抑える。
+- 昼の色調は永井博の作品をイメージした夏のシティポップ配色。コバルトの空・ターコイズの海・白〜クリーム色の建築・濃い緑のヤシを基調に、青い陰影と白い日差しの対比をつける。霧・周辺減光を減らし、既定フィルターは青/シアンを鮮やかに保つ。白波の昼夜の色も保存/復元する。
+- `claude/repository-review-improvements-irw165` と統合。自車・S字車線変更・路面反射・屋上設備・窓の点灯変化を維持し、昼は路面の加算グローと車両の路面光束を消し、窓の点け消しを停止する。夜へ戻すと復帰する。
+- 統合検証：147 JSの構文、代替DOM/Canvasで実mainループの4街×5ムード×3視点、20/30/60FPSで各120秒（計13,501フレーム）の有限性・自車表示・昼夜の復元、先行車に対するウインカー先行→追越→左復帰（車体の重なりなし）を確認。HTTP配信確認。GPU描画と画像比較は未実施。
+- 検証：全JS構文、両メニューの5ムード、実Three.js＋代替DOM/Canvasで入場/再入場/手動天候・UI同期、昼夜の49材質の復元・太陽倍率の非累積・水面・屋外照明を確認。HTTP配信を確認。Android環境のため実ブラウザのGPU描画・見た目は未確認。
+
 80年代バブル期の東京（湾岸お台場・新宿）と熱海・札幌を舞台にした、Three.js (r170 ESM) 製のレトロフューチャー・ドライビングWebアプリケーション。
 
 ## 1. コア設計ポリシー
@@ -25,8 +35,9 @@
 - `js/course.js`: セクション制コースの汎用ヘルパー（`makeCourse`：周回距離の正規化・区間判定・区間テーブル駆動の曲率・周回位置固定配置・同種区間の連結）。熱海・札幌が使う。
 - `js/tunnelBuilder.js`: 汎用トンネル生成（`createTunnel`：タイル／吹付けコンクリート、坑口、照明、ペースメーカーライト、岩山の坑門）。
 - `js/tunnelFx.js`: トンネル走行演出（画面オーバーレイ、ライティング、反響音、振動）。街側が `registerTunnel` で区間を登録する。
-- `js/traffic.js`: 他車トラフィック（日本規格左側通行、6車種：セダン、クーペ、タクシー、1BOX、80s高速バス、80s大型トラック＋ウインカー合図＋自然な巡航＆自律追越AI）。
+- `js/traffic.js`: 他車トラフィック（日本規格左側通行、6車種：セダン、クーペ、タクシー、1BOX、80s高速バス、80s大型トラック＋ウインカー合図＋自然な巡航＆自律追越AI）と自車モデル `playerCar`（パールホワイトの80sクーペ。ロービーム、ブレーキ灯・ウインカー、加減速のピッチと横加速度のロールをサスペンションのばねで表現。運転席視点では非表示）。車線変更は自車・他車とも「ウインカー先行→平滑化したハンドル目標に臨界減衰ばねで追従」のS字（約2秒）。
 - `js/driving.js`: 描画に依存しない追従・車線変更判断（速度はワールド座標のm/s）。
+- `js/roadGlow.js`: 路面の光。街灯の光だまりと、濡れた路面に縦へ伸びる映り込み（街灯・信号・新宿の袖看板・他車のテール／ヘッドライト）。部品側が `addRoadLight(obj, x, y, z, color, opts)` で登録し、全光源を InstancedMesh 2つ（描画コール2回）にまとめる。強さ・長さはムードの `roadGlow`（`config.js`）。
 - `js/events.js`: ランダムパトロールヘリ（サーチライト）、上空旅客機（点滅灯）、雨・雪パーティクル（花火システムは廃止）。
 - `js/radio.js`: リアルFMラジオストリーミング受信、Web Audio API Analyser 連動、イコライザー同期。
 - `js/filters.js`: 画面フィルターのプリセット一覧（ボタン・ショートカット・描画で共通）。
@@ -37,10 +48,10 @@
 - `js/materials.js`: 共有の材質・テクスチャの**互換窓口**。中身は `js/materials/`（`README.md` あり）。
   - `pools.js`: 共有インスタンス（`sharedMat`, `aviationBeaconMat`, 沿道ビルの窓材質, `signalMats`, `rooftopChaseMats`, 屋上広告材質）を元の順に1回だけ生成。窓材質は `Math.random` を消費するので並びを変えない。
   - `geometry.js`: ジオメトリ結合ユーティリティ（`mergeGeos`, `addBoxToGeoList`, `addCylinderToGeoList`）。
-  - `surfaces.js`・`neon.js`・`signs.js`・`facade.js`: 表面テクスチャ、HDRネオン材質、ネオン看板・標識テクスチャ、ビル窓の共通補助。
+  - `surfaces.js`・`neon.js`・`signs.js`・`facade.js`: 表面テクスチャ、HDRネオン材質、ネオン看板・標識テクスチャ、ビル窓の共通補助（窓の明かりの点け消し `enableWindowLife` / `updateWindowLife` を含む）。
   - `facades/`: お台場のホテル・熱海の温泉ホテル・新宿の雑居ビル・西新宿のオフィスの窓材質。
   - `rooftopAds.js`: 80s大型ルーフトップ広告看板（テクスチャ・文言と配色・`buildRooftopBillboard`）。
-- `js/modelDetails.js`: 景観・人物・他車用の共有形状と材質（`roundedBox`, `modelMats`, `addFacadeRelief` 等）。初期化時に生成し、走行中には生成しない。
+- `js/modelDetails.js`: 景観・人物・他車用の共有形状と材質（`roundedBox`, `modelMats`, `addFacadeRelief`、屋上の輪郭を崩す室外機・アンテナ `addRooftopSilhouette` 等）。初期化時に生成し、走行中には生成しない。
 - `js/pedestrianModels.js`・`js/vegetationGeometry.js`・`js/vehicleGeometry.js`: 歩行者・樹木・他車の形状。
 
 ### 2.3 街（`js/locations/<街>/`）

@@ -10,6 +10,7 @@ import {
   addBoxToGeoList
 } from '../../../materials.js';
 import { shinjukuSignCatalog, signColorPalettes } from './signCatalog.js';
+import { addRoadLight } from '../../../roadGlow.js';
 
 // 新宿商業雑居ビルの屋上機器＆構造体（マージ結合用リストに登録）
 function buildCommercialRooftop(g, roofW, roofD, roofY, side, concGeos, steelGeos) {
@@ -149,6 +150,7 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
   signMesh1.position.set(signPosX, signY1, signZ1);
   fg.add(signMesh1);
 
+  let secondSign = null;
   // 一部のビル（約40%）には、2連の段違い袖看板を配置！（新宿のリアルな雑居ビル感）
   if (bSeed % 5 < 2 && fh >= 15) {
     const signIdx2 = (signIdx1 + 6) % shinjukuSignCatalog.length;
@@ -174,6 +176,7 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
     );
     signMesh2.position.set(signPosX, signY2, signZ2);
     fg.add(signMesh2);
+    secondSign = { y: signY2, z: signZ2, color: pal2.border };
   }
 
   // 5. コンクリート構造体＆スチールパーツを一括マージしてメッシュ化！
@@ -191,6 +194,10 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
   }
 
   mergeStaticGroup(fg);
+  // 袖看板と店先の灯りを濡れた路面に映す（路肩から映り込みを伸ばす）
+  addRoadLight(fg, signPosX, signY1, signZ1, pal1.border, { edge: true, strength: 0.75 });
+  if (secondSign) addRoadLight(fg, signPosX, secondSign.y, secondSign.z, secondSign.color, { edge: true, strength: 0.6 });
+  addRoadLight(fg, roadEdgeX, podH, 0, 0xffb830, { edge: true, strength: 0.4 });
   fg.position.set(side * (17.2 + fw / 2), 0, z);
   ctx.group.add(fg);
   fg.userData.commercial = true;

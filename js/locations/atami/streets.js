@@ -1,5 +1,6 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { addRoadLight } from '../../roadGlow.js';
 
 export function buildStreets(ctx) {
   const {
@@ -40,6 +41,7 @@ export function buildStreets(ctx) {
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.18, 0.42), sodiumLampMat);
       lamp.position.set(px - s * 2.1, 8.18, 0);
       g.add(lamp);
+      addRoadLight(g, px - s * 2.1, 8.18, 0, 0xffb35a, { pool: true });
     });
     if (i % 4 === 1) {
       addBoxToGeoList(steelGeos, 0.42, 9.0, 0.42, -10.4, 4.5, 0.6);
