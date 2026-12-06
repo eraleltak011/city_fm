@@ -14,7 +14,7 @@ import { addRoadLight } from '../../../roadGlow.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // 頭が走行中の視界（追従カメラ）に収まる高さに抑える
-const CINEMA = { w: 24, h: 18, d: 24 };
+const CINEMA = { w: 24, h: 15, d: 24 };
 
 // 鱗の凹凸（bumpMap）。暗い地に大小の鱗を散らす。
 function createScaleTexture() {
@@ -94,16 +94,16 @@ export function buildGodzilla(ctx) {
   const cinema = new THREE.Mesh(new THREE.BoxGeometry(CINEMA.w, CINEMA.h, CINEMA.d), shinjukuShopMats[0]);
   cinema.position.set(0, CINEMA.h / 2, 0);
   const marqueeTex = createSignTexture('CINEMA 89 // SHINJUKU', '#1c0726', '#ffd166', '#ff3596', false);
-  const marquee = new THREE.Mesh(new THREE.PlaneGeometry(20, 3.6), new THREE.MeshBasicMaterial({ map: marqueeTex, toneMapped: false }));
-  marquee.position.set(CINEMA.w / 2 + 0.2, 7.2, 0);
+  const marquee = new THREE.Mesh(new THREE.PlaneGeometry(20, 2.6), new THREE.MeshBasicMaterial({ map: marqueeTex, toneMapped: false }));
+  marquee.position.set(CINEMA.w / 2 + 0.2, 6.2, 0);
   marquee.rotation.y = Math.PI / 2;
   // 道路側の縦型映画ポスター3枚（上映中の作品）
   const posters = [['怪獣大決戦', '#120818', '#ffe9a8', '#00e5ff'], ['TOKYO 1989', '#1a0420', '#ffffff', '#ff2a8d'],
     ['真夜中の恋人', '#1c1002', '#fff6cc', '#ffb300']];
   posters.forEach(([text, bg, fg, border], k) => {
-    const poster = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 8.4), new THREE.MeshBasicMaterial({
+    const poster = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 6.4), new THREE.MeshBasicMaterial({
       map: createSignTexture(text, bg, fg, border, true, { subText: 'NOW SHOWING' }), toneMapped: false }));
-    poster.position.set(CINEMA.w / 2 + 0.25, 12.4, -7 + k * 7);
+    poster.position.set(CINEMA.w / 2 + 0.25, 11.0, -7 + k * 7);
     poster.rotation.y = Math.PI / 2;
     godzillaPlaza.add(poster);
   });
@@ -277,7 +277,9 @@ export function buildGodzilla(ctx) {
     godzillaPlaza.add(pillar);
   }
 
-  godzillaPlaza.position.set(-30, 0, -210);
+  // 運転席から近づくと、斜めに振り向いた顔と映画館の正面が見える向き（+x＝道路、+z＝手前の車）
+  godzillaPlaza.rotation.y = -0.55;
+  godzillaPlaza.position.set(-46, 0, -210); // ルームミラーに隠れない角度まで道路から離す
   ctx.group.add(godzillaPlaza);
   const parts = { godzillaPlaza, godzillaSpines, godzillaBeam, godzillaMouthGlow, head, jaw, firing: 0 };
   // 熱線の青白い光を濡れた路面に映す（放射中だけ）

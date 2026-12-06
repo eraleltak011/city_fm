@@ -13,10 +13,13 @@
 | `buildings/index.js` | 沿道ビルのスロット配置と表示の出し分け（区間・駅・高架・ランドマークの退避） |
 | `buildings/commercial.js` | 手前の雑居ビル。5つの形（標準・セットバック・袖看板タワー・低層＋屋上看板・ペンシル）をスロット番号で回し、屋上ネオンも7色から選ぶ |
 | `buildings/office.js` | 中景のオフィスビル。4種の頂部（屋上設備・尖塔・段差・光る枠）と寸法・帯色を変える |
+| `sideStreets.js` | 交差点の横道の谷間（奥へ続く雑居ビル・本線を向く袖看板・頭上の電球の列・突き当たりの大看板）。交差点と同じ streetZ でループし、区間・ランドマークで片側ずつ出し分ける |
+| `footbridges.js` | 本線をまたぐ歩道橋（行き先の青看板・階段・桁下の照明）。周回距離の固定配置 |
 | `buildings/signCatalog.js` | 袖看板の文言と配色（データのみ） |
 | `landmarks/index.js` | 周回距離に固定配置する区間景観の組み立てと配置更新（旧 `shinjukuLandmarks.js`） |
-| `landmarks/westOffices.js` `park.js` `station.js` `railway.js` `isetan.js` `hanazono.js` `omoide.js` | 区間景観（西新宿オフィス群・中央公園・南口駅舎・大ガードと電車・伊勢丹・花園神社・思い出横丁）。横丁は電飾ゲート・2階建ての店・提灯・奥の路地・焼き鳥の煙（`updateOmoide`） |
-| `landmarks/kabukicho.js` `godzilla.js` `vision.js` `towers.js` | 歌舞伎町アーチ（電球チェイス）・映画館とゴジラ（10秒周期で顎を開いて熱線、リムライト付きの肌）・角を回り込む3D猫ビジョン（描画も）・都庁とコクーン |
+| `landmarks/westOffices.js` `park.js` `station.js` `railway.js` `isetan.js` `hanazono.js` `omoide.js` | 区間景観（西新宿オフィス群・中央公園・南口駅舎・大ガードと電車・伊勢丹・花園神社・思い出横丁）。横丁は3本の路地（電飾ゲートの大路地＋小路2本）・2階建ての店・奥の雑居ビル・道路をまたぐ提灯・焼き鳥の煙（`updateOmoide`） |
+| `landmarks/signAtlas.js` | 看板の文字アトラス（横丁・横道で共有する仕組み。材質1つで何十枚も描く） |
+| `landmarks/kabukicho.js` `godzilla.js` `vision.js` `towers.js` | 歌舞伎町アーチ（電球チェイス）・映画館とゴジラ（運転席へ斜めに振り向く向き、10秒周期で顎を開いて熱線、リムライト付きの肌）・角を回り込む3D猫ビジョン（描画も）・都庁とコクーン |
 
 `js/shinjuku.js` と `js/shinjukuLandmarks.js` は互換窓口。既存の export 名を維持しているので、`main.js`・`controls.js` は変更不要。
 
