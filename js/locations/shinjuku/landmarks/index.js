@@ -1,0 +1,44 @@
+// =========================================================================
+// 新宿の区間専用景観（旧 shinjukuLandmarks.js）
+//   周回距離に固定配置する景観をまとめて組み立てる。生成順はこの関数の呼び出し順。
+//   新しい景観は buildOmoide の後ろに足す（README.md 参照）。
+// =========================================================================
+import * as THREE from 'three';
+import { modelMats } from '../../../modelDetails.js';
+import { placeInShinjuku } from '../../../shinjukuSections.js';
+import { buildLandmarkLightMaterials, buildStreetLandmarkMaterials } from '../materials.js';
+import { buildWestOffices } from './westOffices.js';
+import { buildPark } from './park.js';
+import { buildStation } from './station.js';
+import { buildRailway, updateRailway } from './railway.js';
+import { buildIsetan } from './isetan.js';
+import { buildHanazono } from './hanazono.js';
+import { buildOmoide } from './omoide.js';
+
+export function buildStreetLandmarks() {
+  const group = new THREE.Group();
+  const fixtures = [];
+  const mats = buildLandmarkLightMaterials();
+  mats.foliage = modelMats.foliage;
+  const ctx = { group, fixtures, mats };
+
+  buildWestOffices(ctx);
+  buildPark(ctx);
+  const station = buildStation(ctx);
+  const railway = buildRailway(ctx);
+  Object.assign(mats, buildStreetLandmarkMaterials());
+  const isetan = buildIsetan(ctx);
+  const hanazono = buildHanazono(ctx);
+  const omoide = buildOmoide(ctx);
+
+  return { group, fixtures, station, railway, isetan, hanazono, omoide };
+}
+
+export function updateStreetLandmarks(landmarks, distance, elapsed) {
+  const fixtures = landmarks.fixtures;
+  for (let i = 0; i < fixtures.length; i++) {
+    const item = fixtures[i];
+    placeInShinjuku(item.group, item.distance, distance, item.behind);
+  }
+  updateRailway(landmarks.railway, elapsed);
+}
