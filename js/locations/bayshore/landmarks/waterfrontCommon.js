@@ -18,9 +18,9 @@ export function buildWaterfrontPalette() {
   };
 }
 
-export function addWaterfrontSign(group, text, y, width, x, z = 0) {
+export function addWaterfrontSign(group, text, y, width, x, z = 0, facing = -1) {
   const sign = signPlane(createSignTexture(text, '#123649', '#fff1cd', '#52ced4', false), width, 2.8);
   sign.position.set(x, y, z);
-  sign.rotation.y = -Math.PI / 2;
+  sign.rotation.y = facing * Math.PI / 2;
   group.add(sign);
 }

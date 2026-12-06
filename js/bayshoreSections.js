@@ -81,6 +81,7 @@ export const LANDMARK_COURSE_POS = {
   decks: 1765,
   fuji: 1920,
   maritime: 410,
+  lighthouse: 735,
   ferris: 2380,
   venus: 2465,
   mecha: 2580,

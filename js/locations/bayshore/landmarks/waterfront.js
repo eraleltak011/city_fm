@@ -7,12 +7,14 @@ import { buildDecks } from './decks.js';
 import { buildMaritimeMuseum } from './maritime.js';
 import { buildVenusQuarter } from './venus.js';
 import { buildTelecomGate } from './telecom.js';
+import { buildLighthouse } from './lighthouse.js';
 
 export function buildWaterfront(ctx) {
   const palette = buildWaterfrontPalette();
   const landmarks = [
     { object: buildDecks(ctx, palette), coursePos: LANDMARK_COURSE_POS.decks, behind: 90 },
     { object: buildMaritimeMuseum(ctx, palette), coursePos: LANDMARK_COURSE_POS.maritime, behind: 90 },
+    { object: buildLighthouse(ctx, palette), coursePos: LANDMARK_COURSE_POS.lighthouse, behind: 35 },
     { object: buildVenusQuarter(ctx, palette), coursePos: LANDMARK_COURSE_POS.venus, behind: 90 },
     { object: buildTelecomGate(ctx, palette), coursePos: LANDMARK_COURSE_POS.telecom, behind: 80 }
   ];
