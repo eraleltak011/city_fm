@@ -19,7 +19,7 @@ import {
 } from '../../materials.js';
 import { courseUniforms } from '../../curvature.js';
 import { BAYSHORE_SECTIONS } from '../../bayshoreSections.js';
-import { batchSkyline } from './skylineBatches.js';
+import { batchSkyline, updateSkylineBounds } from './skylineBatches.js';
 
 const BEAM_LEN = 260;
 const CLUSTER_COUNT = 6;
@@ -138,8 +138,9 @@ export function buildSkyline() {
     skylineClusters.push(g);
   }
 
-  const skylineOffsets = batchSkyline(group, skylineClusters, skylineNoCurveMeshes);
-  return { group, skylineNoCurveMeshes, skylineClusters, beaconMat, skylineOffsets };
+  const skylineBatchState = batchSkyline(group, skylineClusters, skylineNoCurveMeshes);
+  const skylineOffsets = skylineBatchState.offsets;
+  return { group, skylineNoCurveMeshes, skylineClusters, beaconMat, skylineOffsets, skylineBatchState };
 }
 
 // -------------------------------------------------------------------------
@@ -171,6 +172,7 @@ export function updateSkyline(parts, dt, elapsed, dz, lapD) {
       beam.rotation.x = Math.cos(elapsed * 0.27 + ph * 1.7) * 0.35;
     }
   }
+  updateSkylineBounds(parts.skylineBatchState);
   // 航空障害灯は近景の共有マテリアルと同調
   beaconMat.color.copy(aviationBeaconMat.color);
 }
