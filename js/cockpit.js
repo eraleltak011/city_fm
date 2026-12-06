@@ -210,16 +210,17 @@ function layoutFor(a) {
     };
   }
   // 縦長スマホ：窓を上半分、ダッシュ・メーター・ハンドルを下半分に縦積み
+  // 縦長は横幅が貴重なので左右ピラーは描かず、ダッシュを下げて窓の割合を広げる
   return {
-    dashTop: -0.16, dashBulge: 0.03,
-    roofBottom: 0.9,
-    pillarR: [[0.9, -0.16], [1.02, -0.16], [1.02, 1.02], [0.74, 1.02], [0.78, 0.9]],
-    pillarL: [[-1.02, -0.16], [-0.95, -0.16], [-0.84, 0.9], [-0.86, 1.02], [-1.02, 1.02]],
-    cluster: { x: 0.14, y: -0.33, w: 1.22 },
-    hoodLift: 0.09,
-    wheel: { x: 0.3, y: -1.04, r: 0.34, rw: 0.64 },
-    audio: { x: -0.46, y: -0.6, w: 0.9 },
-    mirror: { x: -0.18, y: 0.6, w: 0.8 }
+    dashTop: -0.42, dashBulge: 0.02,
+    roofBottom: 0.95,
+    pillarR: null,
+    pillarL: null,
+    cluster: { x: 0.16, y: -0.56, w: 1.0 },
+    hoodLift: 0.06,
+    wheel: { x: 0.32, y: -1.06, r: 0.3, rw: 0.6 },
+    audio: { x: -0.55, y: -0.77, w: 0.7 },
+    mirror: { x: -0.18, y: 0.66, w: 0.72 }
   };
 }
 
@@ -247,8 +248,8 @@ function buildRig() {
   cockpitRig.add(roof, visor);
 
   // 3. Aピラー（運転席側の右ピラーは近く太く、助手席側は細く遠く）
-  cockpitRig.add(ndcShape(L.pillarR, 0.66, 0x1d1a28, 0x0d0c14));
-  cockpitRig.add(ndcShape(L.pillarL, 0.72, 0x1d1a28, 0x0d0c14));
+  if (L.pillarR) cockpitRig.add(ndcShape(L.pillarR, 0.66, 0x1d1a28, 0x0d0c14));
+  if (L.pillarL) cockpitRig.add(ndcShape(L.pillarL, 0.72, 0x1d1a28, 0x0d0c14));
 
   // 4. ダッシュボード上面（ガラスに接する奥側の明るい面）とダッシュ前面
   const dashTopEdge = arcEdge(-1.05, 1.05, L.dashTop, L.dashBulge);
