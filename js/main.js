@@ -32,7 +32,7 @@ import { updateBayshore, getBayshoreSectionLabel } from './bayshore.js';
 import { updateShinjuku, updateShinjukuVision } from './shinjuku.js';
 import { updateAtami, getAtamiSectionLabel } from './atami.js';
 import { updateTraffic, trafficCars } from './traffic.js';
-import { rainSystem, updateEvents } from './events.js';
+import { rainSystem, snowSystem, updateEvents } from './events.js';
 import { setRadioMuffle } from './radio.js';
 import { updateTunnelFx, getTunnelProgress } from './tunnelFx.js';
 import { radioState } from './radio.js';
@@ -53,7 +53,7 @@ import {
 // 空間曲率シェーダーの注入
 applyWorldCurvature(
   scene,
-  [skyDome, starField, retroSun, waterPlane, rainSystem],
+  [skyDome, starField, retroSun, waterPlane, rainSystem, snowSystem],
   Object.values(signalMats)
 );
 
@@ -270,6 +270,7 @@ function animate() {
   // 6. ランダムヘリ＆航空機＆雨＆花火
   const inTunnel = tunnelP >= 0;
   rainSystem.visible = MOODS[state.mood].showRain && !inTunnel;
+  snowSystem.visible = !!MOODS[state.mood].showSnow && !inTunnel;
   setRadioMuffle(inTunnel ? Math.min(1, tunnelP * 12, (1 - tunnelP) * 12) * 0.85 : 0);
   updateEvents(dt, elapsed, dz);
 
