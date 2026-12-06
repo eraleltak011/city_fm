@@ -2,26 +2,67 @@
 // ムード・ロケーション・ブルーム・カメラ切替＆イベント制御
 // =========================================================================
 
+import * as THREE from 'three';
 import { FILTER_CONFIG, FILTER_ORDER } from './filters.js';
 import { CONFIG, MOODS, BAND_CONFIG } from './config.js';
 import { state, showToast } from './state.js';
 import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect } from './graphics.js';
-import { updateSkyTexture, updateCelestial, waterPlane, roadMat } from './environment.js';
+import { updateSkyTexture, updateCelestial, waterPlane, roadMat, retroSun } from './environment.js';
 import { bayshoreGroup } from './bayshore.js';
 import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
-import { atamiGroup, setAtamiWet } from './atami.js';
+import { atamiGroup, setAtamiWet, atamiMoonRoad } from './atami.js';
 import { sapporoGroup } from './sapporo.js';
 import { radioState, updateRadioHUD, turnRadioOn, turnRadioOff, tuneStation, playStaticNoise } from './radio.js';
 import { rainSystem, snowSystem } from './events.js';
+
+// エリアごとの空気感（ムードの色に上書きで重ねる）
+//   熱海：外洋の相模湾らしい深い藍緑の海と、潮の香りがする青みの霧／月（夕焼けは太陽）を海の上へ
+//   お台場：街明かりで赤紫に霞む空気と、ネオンを映すマゼンタ寄りの海
+const _tint = new THREE.Color();
+const LOCATION_ATMOSPHERE = {
+  // お台場：街明かりを映すマゼンタ寄りの海と、光害で赤紫に霞む空気・シアンのネオンの縁取り
+  bayshore: {
+    fog: 0x2c0c4a, fogMix: 0.3, fogDensityMul: 1.0, water: 0x18063a, waterMix: 0.4,
+    rim: 0x00e5ff, rimMix: 0.35
+  },
+  atami: {
+    fog: 0x05202c, fogMix: 0.5, fogDensityMul: 0.82, water: 0x021a24, waterMix: 0.75,
+    key: 0xffa860, keyMix: 0.6,     // 国道135号のナトリウム灯の橙
+    rim: 0x8fd0ff, rimMix: 0.55     // 海から差す月明かりの青
+  }
+};
+export function applyLocationAtmosphere() {
+  const m = MOODS[state.mood];
+  const a = LOCATION_ATMOSPHERE[state.location];
+  scene.fog.color.setHex(m.fogColor);
+  scene.fog.density = m.fogDensity;
+  waterPlane.material.color.setHex(m.waterColor);
+  keyLight.color.setHex(m.keyColor);
+  rimLight.color.setHex(m.rimColor);
+  if (a) {
+    if (a.key !== undefined) keyLight.color.lerp(_tint.setHex(a.key), a.keyMix);
+    if (a.rim !== undefined) rimLight.color.lerp(_tint.setHex(a.rim), a.rimMix);
+    scene.fog.color.lerp(_tint.setHex(a.fog), a.fogMix);
+    scene.fog.density = m.fogDensity * a.fogDensityMul;
+    waterPlane.material.color.lerp(_tint.setHex(a.water), a.waterMix);
+  }
+  // 月・太陽の位置（熱海は左手の海の上に大きく浮かべる）
+  updateCelestial(state.mood);
+  const atami = state.location === 'atami';
+  if (atami) {
+    state.celestialBaseX = state.mood === 'sunset' ? -105 : -118;
+    state.celestialBaseY = state.mood === 'sunset' ? 40 : 66;
+    retroSun.scale.multiplyScalar(state.mood === 'sunset' ? 0.8 : 1.7);
+    atamiMoonRoad.material.color.setHex(state.mood === 'sunset' ? 0xff8a5a : (state.mood === 'snow' ? 0xcfe2ff : 0xffd98a)).multiplyScalar(1.5);
+  }
+  atamiMoonRoad.visible = atami;
+}
 
 export function applyMood(moodKey) {
   state.mood = moodKey;
   const m = MOODS[moodKey];
   updateSkyTexture(moodKey);
-  updateCelestial(moodKey);
   rebuildEnvironment(moodKey);
-  scene.fog.color.setHex(m.fogColor);
-  scene.fog.density = m.fogDensity;
   hemiLight.color.setHex(m.hemiSky);
   hemiLight.groundColor.setHex(m.hemiGround);
   keyLight.color.setHex(m.keyColor);
@@ -32,7 +73,7 @@ export function applyMood(moodKey) {
   roadMat.metalness = m.roadMetalness;
   sidewalkMat.roughness = m.showRain ? 0.14 : 0.55;
   setAtamiWet(m.showRain);
-  waterPlane.material.color.setHex(m.waterColor);
+  applyLocationAtmosphere();
   rainSystem.visible = m.showRain;
   snowSystem.visible = !!m.showSnow;
 
@@ -112,6 +153,7 @@ export function commitLocation(locKey) {
   waterPlane.visible = locKey === 'bayshore' || locKey === 'atami';
   state.lapDistance = 0;
   state.lapCount = 1;
+  applyLocationAtmosphere();
 
   const lapEl = document.getElementById('lap-readout');
   const lapPctEl = document.getElementById('lap-pct-readout');

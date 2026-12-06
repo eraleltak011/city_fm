@@ -24,7 +24,7 @@ function addRun(group, start, len) {
 // -------------------------------------------------------------------------
 const seawallMat = new THREE.MeshStandardMaterial({ color: 0x1d1c2a, roughness: 0.8, metalness: 0.12 });
 const railMat = new THREE.MeshStandardMaterial({ color: 0xc9d4e6, roughness: 0.35, metalness: 0.7 });
-const seawallNeonMat = makeHDRNeonMat(0x6a5cff, 1.9);
+const seawallNeonMat = makeHDRNeonMat(0xffa850, 1.6);
 const embankMat = new THREE.MeshStandardMaterial({ color: 0x15141f, roughness: 0.88, metalness: 0.1 });
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 0.95, metalness: 0.02, emissive: 0x0b0806, emissiveIntensity: 0.6 });
 const tetraMat = new THREE.MeshStandardMaterial({ color: 0x8b8a86, roughness: 0.9, metalness: 0.02, emissive: 0x15141a, emissiveIntensity: 0.5 });
@@ -40,12 +40,12 @@ function makePromenadeTexture(len) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#2b2636';
+  ctx.fillStyle = '#2c2723';
   ctx.fillRect(0, 0, 256, 256);
   for (let y = 0; y < 256; y += 32) {
     for (let x = 0; x < 256; x += 64) {
       const off = (y / 32) % 2 === 0 ? 0 : 32;
-      ctx.fillStyle = Math.random() > 0.5 ? '#332d40' : '#2e2939';
+      ctx.fillStyle = Math.random() > 0.5 ? '#36302a' : '#302a25';
       ctx.fillRect(x + off + 2, y + 2, 60, 28);
     }
   }

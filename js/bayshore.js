@@ -34,9 +34,11 @@ import {
   TUNNEL_END
 } from './bayshoreLandmarks.js';
 import { bayshoreRoadGroup, updateBayshoreRoad } from './bayshoreRoad.js';
+import { bayshoreSkylineGroup, updateBayshoreSkyline } from './bayshoreSkyline.js';
 
 export const bayshoreGroup = new THREE.Group();
 scene.add(bayshoreGroup);
+bayshoreGroup.add(bayshoreSkylineGroup);
 bayshoreGroup.add(bayshoreLandmarkGroup);
 bayshoreGroup.add(bayshoreRoadGroup);
 
@@ -1119,6 +1121,7 @@ export function updateBayshore(dt, elapsed, dz) {
   placeTokyoTower(lapD);
   updateBayshoreLandmarks(dt, elapsed, lapD);
   updateBayshoreRoad(dt, elapsed, lapD);
+  updateBayshoreSkyline(dt, elapsed, dz);
   if (bridges[0].visible) updateRainbowLights(elapsed);
   if (ferrisWheel.visible) updateFerrisLights(elapsed);
 
