@@ -179,6 +179,7 @@ export function teardownRadioAudio() {
   radioState.audioEl = null;
   radioState.analyser = null;
   radioState.freqData = null;
+  radioState.muffleFilter = null;
   radioState.corsConnected = false;
   state.isRadioPlaying = false;
 }
@@ -236,8 +237,14 @@ export function tuneStation(index, tryCors = true) {
           const analyser = radioState.audioCtx.createAnalyser();
           analyser.fftSize = 128;
           analyser.smoothingTimeConstant = 0.8;
+          // トンネル内のこもり音用ローパス（通常時は素通し）
+          const muffle = radioState.audioCtx.createBiquadFilter();
+          muffle.type = 'lowpass';
+          muffle.frequency.value = 20000;
+          muffle.Q.value = 0.7;
           src.connect(analyser);
-          analyser.connect(radioState.audioCtx.destination);
+          analyser.connect(muffle).connect(radioState.audioCtx.destination);
+          radioState.muffleFilter = muffle;
           radioState.analyser = analyser;
           radioState.freqData = new Uint8Array(analyser.frequencyBinCount);
           radioState.corsConnected = true;
@@ -277,4 +284,16 @@ export function turnRadioOff() {
   teardownRadioAudio();
   updateRadioHUD(null, 'STANDBY');
   showToast('🔇 カーラジオをOFFにしました');
+}
+
+// トンネル等でラジオをこもらせる（amount: 0=素通し 〜 1=強くこもる）
+let lastMuffle = -1;
+export function setRadioMuffle(amount) {
+  const f = radioState.muffleFilter;
+  if (!f || !radioState.audioCtx) return;
+  const a = Math.round(amount * 20) / 20;
+  if (a === lastMuffle) return;
+  lastMuffle = a;
+  const hz = 20000 * Math.pow(900 / 20000, a);
+  f.frequency.setTargetAtTime(hz, radioState.audioCtx.currentTime, 0.25);
 }
