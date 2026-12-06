@@ -50,9 +50,8 @@ export function updateRoadsideBuildings(buildings, dz, wrapLimit) {
     const building = buildings[i];
     wrapStreetZ(building, dz, CONFIG.LOOP_DEPTH, wrapLimit);
     const district = shinjukuSectionAt(state.lapDistance - building.position.z);
-    // 公園は左側を開き、西新宿では商業ビルを抑えてオフィス街を見せる。
-    building.visible = !(district.key === 'park' && building.position.x < 0)
-      && !(district.key === 'west' && building.userData.commercial);
+    // 西新宿では商業ビルを抑えてオフィス街を見せる。
+    building.visible = !(district.key === 'west' && building.userData.commercial);
     // 駅・シネマ・高架の設置街区では沿道建物を退ける。
     const d = state.lapDistance - building.position.z;
     const courseD = wrapShinjuku(d);

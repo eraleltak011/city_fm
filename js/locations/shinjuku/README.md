@@ -1,6 +1,6 @@
 # 新宿（Shinjuku）
 
-1周4,800m。西新宿 → 中央公園 → 南口 → 東口 → 歌舞伎町 → 大ガード（区間は `js/shinjukuSections.js`）。
+1周4,800m。西新宿 → 新宿駅西口 → 南口 → 東口 → 歌舞伎町 → 大ガード（区間は `js/shinjukuSections.js`）。
 
 ## ファイル
 
@@ -21,13 +21,13 @@
 | `landmarks/index.js` | 周回距離に固定配置する区間景観の組み立てと配置更新（旧 `shinjukuLandmarks.js`） |
 | `landmarks/stationExits.js` | 新宿駅東口の駅舎と、東口・西口の地下入口（地面を切り抜かない階段風の景観） |
 | `landmarks/goldenGai.js` | ゴールデン街風の低層バー・3本の路地・袖看板 |
-| `landmarks/westOffices.js` `park.js` `station.js` `railway.js` `isetan.js` `hanazono.js` `omoide.js` | 区間景観（西新宿オフィス群・中央公園・南口駅舎・大ガードと電車・伊勢丹・花園神社・思い出横丁）。横丁は3本の路地（電飾ゲートの大路地＋小路2本）・2階建ての店・奥の雑居ビル・道路をまたぐ提灯・焼き鳥の煙（`updateOmoide`） |
+| `landmarks/westOffices.js` `westStation.js` `station.js` `railway.js` `isetan.js` `hanazono.js` `omoide.js` | 区間景観（西新宿オフィス群・西口駅舎とバス乗り場・南口駅舎・大ガードと電車・伊勢丹・花園神社・思い出横丁）。横丁は3本の路地・2階建ての店・提灯・焼き鳥の煙 |
 | `landmarks/signAtlas.js` | 看板の文字アトラス（横丁・横道で共有する仕組み。材質1つで何十枚も描く） |
 | `landmarks/kabukicho.js` `godzilla.js` `vision.js` `towers.js` | 歌舞伎町アーチ（電球チェイス）・映画館とゴジラ（運転席へ斜めに振り向く向き、10秒周期で顎を開いて熱線、リムライト付きの肌）・角を回り込む3D猫ビジョン（描画も）・都庁とコクーン |
 
 `js/shinjuku.js` と `js/shinjukuLandmarks.js` は互換窓口。既存の export 名を維持しているので、`main.js`・`controls.js` は変更不要。
 
-新宿中央公園は既存の別エリア。大久保公園のモデルはもともと存在しないため中央公園は残している。
+中央公園は新宿駅西口の駅舎とバス乗り場（1480m・左）に置き換えた。
 駅東口（2460m・右）、西口地下入口（2310m・左）、東口地下入口（2350m・右）、
 ゴールデン街（3690m・左）は運転中の見え方を優先した配置。地下入口は地上からの見た目を
 表す景観で、実際に車や人が地下へ入る通路ではない。ランドマーク周辺は沿道ビル・横道を退避する。
