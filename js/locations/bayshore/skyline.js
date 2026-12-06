@@ -19,6 +19,7 @@ import {
 } from '../../materials.js';
 import { courseUniforms } from '../../curvature.js';
 import { BAYSHORE_SECTIONS } from '../../bayshoreSections.js';
+import { batchSkyline } from './skylineBatches.js';
 
 const BEAM_LEN = 260;
 const CLUSTER_COUNT = 6;
@@ -137,7 +138,8 @@ export function buildSkyline() {
     skylineClusters.push(g);
   }
 
-  return { group, skylineNoCurveMeshes, skylineClusters, beaconMat };
+  const skylineOffsets = batchSkyline(group, skylineClusters, skylineNoCurveMeshes);
+  return { group, skylineNoCurveMeshes, skylineClusters, beaconMat, skylineOffsets };
 }
 
 // -------------------------------------------------------------------------
@@ -159,6 +161,7 @@ export function updateSkyline(parts, dt, elapsed, dz, lapD) {
     // 曲率シェーダーと同じ式で、クラスター中心の位置だけ横にずらす
     const distAhead = Math.max(0, 12 - (g.position.z - CLUSTER_SPAN / 2));
     g.position.x = curveX * distAhead * distAhead;
+    parts.skylineOffsets[c].copy(g.position);
 
     const beams = g.userData.beams;
     for (let b = 0; b < beams.length; b++) {

@@ -152,9 +152,7 @@ const HOTEL_CLEARANCE = [
   [LANDMARK_COURSE_POS.liberty, 32],
   [LANDMARK_COURSE_POS.fuji, 42],
   [LANDMARK_COURSE_POS.decks, 88],
-  [LANDMARK_COURSE_POS.maritime, 76],
   [LANDMARK_COURSE_POS.venus, 80],
-  [LANDMARK_COURSE_POS.telecom, 65],
   [LANDMARK_COURSE_POS.warehouse - 5, 48],
   [LANDMARK_COURSE_POS.convention, 52]
 ];
