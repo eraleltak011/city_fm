@@ -7,8 +7,12 @@ export const SHINJUKU_STREET_LANDMARKS = {
   isetan: { distance: 2610, side: 1, halfDepth: 38 },
   // 3Dビジョン・ゴジラ広場は index.js の PLACE と同じ周回位置。沿道ビルを退かせて見通しを確保する。
   vision: { distance: 3000, side: 1, halfDepth: 12 },
+  stationEast: { distance: 2460, side: 1, halfDepth: 42 },
+  undergroundWest: { distance: 2310, side: -1, halfDepth: 12 },
+  undergroundEast: { distance: 2350, side: 1, halfDepth: 12 },
   hanazono: { distance: 3210, side: -1, halfDepth: 38 },
   godzilla: { distance: 3960, side: -1, halfDepth: 24 },
+  goldenGai: { distance: 3690, side: -1, halfDepth: 52 },
   omoide: { distance: 4650, side: -1, halfDepth: 52 }
 };
 
