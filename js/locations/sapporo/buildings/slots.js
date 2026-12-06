@@ -1,5 +1,6 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { mergeStaticGroup } from '../../../modelDetails.js';
 
 export function buildSlots(ctx) {
   const { CONFIG, sapporoGroup, createOffice, createNeonBuilding, createHouses } = ctx;
@@ -20,7 +21,7 @@ export function buildSlots(ctx) {
         house: createHouses(i, side)
       };
       if (side < 0) variants.park = createParkFar(i);
-      Object.values(variants).forEach(v => { v.visible = false; slot.add(v); });
+      Object.values(variants).forEach(v => { mergeStaticGroup(v); v.visible = false; slot.add(v); });
       slot.userData = { side, variants, current: null };
       slot.position.z = -i * (CONFIG.LOOP_DEPTH / SLOT_COUNT) - 8 - (side > 0 ? 12 : 0);
       sapporoGroup.add(slot);

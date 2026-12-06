@@ -1,6 +1,6 @@
 // 生成は build…() の呼び出し時だけ（読み込み時には何も作らない）。元の bayshore.js から行範囲ごとに移した。
 import * as THREE from 'three';
-import { roundedBox, addFacadeRelief } from '../../../modelDetails.js';
+import { roundedBox, addFacadeRelief, mergeStaticGroup } from '../../../modelDetails.js';
 import {
   sharedMat,
   createSignTexture,
@@ -138,6 +138,7 @@ export function buildHotels({ group }) {
       g.add(billboard);
     }
 
+    mergeStaticGroup(g);
     g.position.set(27 + (i % 3) * 6, 0, z);
     group.add(g);
     bayshoreBuildings.push(g);
