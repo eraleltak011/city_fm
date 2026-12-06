@@ -13,7 +13,7 @@ import { buildStation } from './station.js';
 import { buildRailway, updateRailway } from './railway.js';
 import { buildIsetan } from './isetan.js';
 import { buildHanazono } from './hanazono.js';
-import { buildOmoide } from './omoide.js';
+import { buildOmoide, updateOmoide } from './omoide.js';
 
 export function buildStreetLandmarks() {
   const group = new THREE.Group();
@@ -41,4 +41,5 @@ export function updateStreetLandmarks(landmarks, distance, elapsed) {
     placeInShinjuku(item.group, item.distance, distance, item.behind);
   }
   updateRailway(landmarks.railway, elapsed);
+  updateOmoide(landmarks.omoide, elapsed);
 }
