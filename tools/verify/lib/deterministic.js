@@ -16,6 +16,16 @@
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 
+  // three.js の UUID 生成専用の乱数列（browser.mjs が generateUUID をこれに差し替える）
+  let u = (seed ^ 0x9e3779b9) >>> 0;
+  window.__uuidRandom = function uuidRandom() {
+    u = (u + 0x6d2b79f5) >>> 0;
+    let t = u;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
   let now = 0;
   const realNow = performance.now.bind(performance);
   window.__realNow = realNow; // 計測（性能指標）用の実時間

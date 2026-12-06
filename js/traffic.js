@@ -4,7 +4,7 @@
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { sharedMat, makeHDRNeonMat } from './materials.js';
+import { sharedMat, makeHDRNeonMat, mergeGeos } from './materials.js';
 import { scene } from './graphics.js';
 import { state } from './state.js';
 import { wheelArchBody, slopedCabin, cabinFrame } from './vehicleGeometry.js';
@@ -154,6 +154,8 @@ const exhaustMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 
 const grilleMat = new THREE.MeshStandardMaterial({ map: createGrilleTexture(), roughness: 0.45, metalness: 0.5 });
 const numberPlateMat = new THREE.MeshBasicMaterial({ map: createNumberPlateTexture() });
 const tailRibMat = new THREE.MeshBasicMaterial({ map: createTailRibTexture() });
+// ナンバー（発光扱い）とメッキ（反射で光る）は遠くでも白い点として見えるので残す。
+const DETAIL_MATS = new Set([wheelRimMat, wheelDiscMat, exhaustMat, grilleMat, tailRibMat]);
 const speedMarkerMat = makeHDRNeonMat(0x05ffa1, 2.5); // 80年代特有の3連グリーン速度表示灯
 const busRollsignMat = makeHDRNeonMat(0xffd166, 1.85); // バス方向幕（アンバー発光）
 const containerMat = modelMats.cargo;
@@ -161,36 +163,90 @@ const busUpperMat = modelMats.coachPaint;
 const busLowerMat = new THREE.MeshStandardMaterial({ color: 0x164670, roughness: 0.28, metalness: 0.52 });
 const taxiLanternMat = makeHDRNeonMat(0x01cdfe, 2.2); // 東京タクシーの青色行灯
 
-// ホイール追加ヘルパー（アルミリム＋スポークディスク＋センターキャップ）
+// ホイール：タイヤ・リム・ディスク・ハブは回転対称なので車体と一緒に結合し（回しても見た目が同じ）、
+// 回転が見えるスポークだけを全車共通の InstancedMesh（半径ごとに1つ）で描く。
+// テール（赤）と左右ウインカー（橙）。部位ごとの頂点範囲の色を、明るさが変わったときだけ書き換える。
+const TAIL_COLOR = new THREE.Color(0xff2244);
+const BLINK_COLOR = new THREE.Color(0xffa500);
+function buildRearLamps(tailParts, blinkL, blinkR) {
+  const parts = [...tailParts.map(m => [m, 0]), [blinkL, 1], [blinkR, 2]];
+  const geos = [];
+  const ranges = [[], [], []];
+  let offset = 0;
+  for (const [m, role] of parts) {
+    m.updateMatrix();
+    const geo = m.geometry.toNonIndexed().applyMatrix4(m.matrix);
+    m.geometry.dispose();
+    ranges[role].push(offset, geo.attributes.position.count);
+    offset += geo.attributes.position.count;
+    geos.push(geo);
+  }
+  const geometry = mergeGeos(geos);
+  geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(offset * 3), 3));
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+  mesh.userData.modelArticulated = true; // 色を書き換えるので車体とは結合しない
+  const lamps = { mesh, ranges, levels: [-1, -1, -1] };
+  setRearLamps(lamps, 1.85, 0.08, 0.08);
+  return lamps;
+}
+function setRearLamps(lamps, tail, left, right) {
+  const levels = [tail, left, right];
+  const color = lamps.mesh.geometry.attributes.color;
+  let changed = false;
+  for (let role = 0; role < 3; role++) {
+    if (lamps.levels[role] === levels[role]) continue;
+    lamps.levels[role] = levels[role];
+    changed = true;
+    const base = role === 0 ? TAIL_COLOR : BLINK_COLOR;
+    const r = base.r * levels[role], g = base.g * levels[role], b = base.b * levels[role];
+    const range = lamps.ranges[role];
+    for (let k = 0; k < range.length; k += 2) {
+      for (let v = range[k]; v < range[k] + range[k + 1]; v++) color.setXYZ(v, r, g, b);
+    }
+  }
+  if (changed) color.needsUpdate = true;
+}
+
+const spokeWheels = new Map(); // radius -> [{ car, pivot }]
+// 遠い車では小さな部品（リム・ディスク・マフラー・グリル・スポーク）を描かない。
+// 120m先の車は画面上で数十ピクセルなので、これらは1ピクセル未満になる。
+const DETAIL_DISTANCE = 120;
 function addWheel(group, x, y, z, r = 0.35, w = 0.24) {
-  const wg = new THREE.Group();
   const side = Math.sign(x);
   const tireGeometry = new THREE.TorusGeometry(r * 0.78, r * 0.22, 8, 20);
   tireGeometry.scale(1, 1, w / (r * 0.44));
   tireGeometry.rotateY(Math.PI / 2);
-  wg.add(new THREE.Mesh(tireGeometry, wheelTireMat));
+  const tire = new THREE.Mesh(tireGeometry, wheelTireMat);
+  tire.position.set(x, y, z);
   const rimGeometry = new THREE.TorusGeometry(r * 0.59, r * 0.055, 6, 20);
   rimGeometry.rotateY(Math.PI / 2);
   const rim = new THREE.Mesh(rimGeometry, wheelRimMat);
-  rim.position.x = side * w * 0.52;
+  rim.position.set(x + side * w * 0.52, y, z);
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.5, r * 0.5, 0.025, 16), wheelDiscMat);
-  disc.rotation.z = Math.PI / 2; disc.position.x = side * w * 0.25;
+  disc.rotation.z = Math.PI / 2; disc.position.set(x + side * w * 0.25, y, z);
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.14, r * 0.14, 0.06, 10), chromeTrimMat);
-  hub.rotation.z = Math.PI / 2; hub.position.x = side * w * 0.55;
-  wg.add(rim, disc, hub);
+  hub.rotation.z = Math.PI / 2; hub.position.set(x + side * w * 0.55, y, z);
+  group.add(tire, rim, disc, hub);
+
+  // スポークの回転軸（シーンには入れず、行列だけ InstancedMesh へ書き込む）
+  const pivot = new THREE.Object3D();
+  pivot.position.set(x + side * w * 0.52, y, z);
+  pivot.userData.radius = r;
+  (group.userData.wheels || (group.userData.wheels = [])).push(pivot);
+  if (!spokeWheels.has(r)) spokeWheels.set(r, []);
+  spokeWheels.get(r).push({ car: group, pivot });
+}
+
+function createSpokeGeometry(r) {
+  const parts = [];
   for (let i = 0; i < 6; i++) {
     const angle = i * Math.PI / 3;
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.035, r * 0.47, r * 0.09), wheelRimMat);
-    spoke.rotation.x = angle;
-    spoke.position.set(side * w * 0.52, Math.cos(angle) * r * 0.33, Math.sin(angle) * r * 0.33);
-    wg.add(spoke);
+    const spoke = new THREE.BoxGeometry(0.035, r * 0.47, r * 0.09);
+    spoke.rotateX(angle);
+    spoke.translate(0, Math.cos(angle) * r * 0.33, Math.sin(angle) * r * 0.33);
+    parts.push(spoke.toNonIndexed());
   }
-  batchStaticModelParts(wg);
-  wg.position.set(x, y, z);
-  wg.userData.modelArticulated = true;
-  wg.userData.radius = r;
-  (group.userData.wheels || (group.userData.wheels = [])).push(wg);
-  group.add(wg);
+  return mergeGeos(parts);
 }
 
 export function createTrafficCar(index) {
@@ -502,22 +558,23 @@ export function createTrafficCar(index) {
   // -------------------------------------------------------------
   // テールライト＆ウインカー＆路面グロー
   // -------------------------------------------------------------
-  const tailMat = makeHDRNeonMat(0xff2244, 1.85);
+  const tailParts = [];
   const tailW = (type === 4 || type === 5) ? (bW * 0.72) : (bW * 0.86);
   const tailH = (type === 4 || type === 5) ? 0.26 : 0.22;
   const tailY = (type === 4 || type === 5) ? 0.62 : 0.62;
 
-  const tailBar = new THREE.Mesh(new THREE.BoxGeometry(tailW, tailH, 0.08), tailMat);
+  const tailBar = new THREE.Mesh(new THREE.BoxGeometry(tailW, tailH, 0.08));
   tailBar.position.set(0, tailY, rearZ);
+  tailParts.push(tailBar);
 
   // クーペ専用：スカイライン/Z風の丸目4灯赤色リングテール
   if (type === 1) {
     for (let side = -1; side <= 1; side += 2) {
       for (let rIdx = 0; rIdx < 2; rIdx++) {
-        const roundTail = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.06, 12), tailMat);
+        const roundTail = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.06, 12));
         roundTail.rotation.x = Math.PI / 2;
         roundTail.position.set(side * (0.34 + rIdx * 0.25), tailY, rearZ - dirSign * 0.03);
-        g.add(roundTail);
+        tailParts.push(roundTail);
       }
     }
   }
@@ -535,17 +592,17 @@ export function createTrafficCar(index) {
   tailGlow.position.set(0, 0.04, rearZ + (isOncoming ? -2.8 : 2.8));
 
   // 左右ウインカー
-  const blinkLMat = makeHDRNeonMat(0xffa500, 0.08);
-  const blinkRMat = makeHDRNeonMat(0xffa500, 0.08);
   const blinkW = 0.24;
   const blinkSpread = bW / 2 - 0.16;
 
-  const blinkL = new THREE.Mesh(new THREE.BoxGeometry(blinkW, 0.18, 0.1), blinkLMat);
+  const blinkL = new THREE.Mesh(new THREE.BoxGeometry(blinkW, 0.18, 0.1));
   blinkL.position.set(-blinkSpread, tailY, rearZ);
-  const blinkR = new THREE.Mesh(new THREE.BoxGeometry(blinkW, 0.18, 0.1), blinkRMat);
+  const blinkR = new THREE.Mesh(new THREE.BoxGeometry(blinkW, 0.18, 0.1));
   blinkR.position.set(blinkSpread, tailY, rearZ);
 
-  g.add(tailBar, plate, tailGlow, blinkL, blinkR);
+  // テール・左右ウインカーは頂点カラーで光らせる1メッシュ（描画1回）にまとめる
+  const lamps = buildRearLamps(tailParts, blinkL, blinkR);
+  g.add(plate, tailGlow, lamps.mesh);
 
   // 速度設定（車種に応じた速度レンジ：大型車は落ち着いた重低速、クーペは俊足）
   let baseSpeed = 22;
@@ -565,6 +622,7 @@ export function createTrafficCar(index) {
 
   addVehicleCoachwork(g, bW, bL, type, dirSign, chromeTrimMat, blackTrimMat);
   batchStaticModelParts(g);
+  const detailMeshes = g.children.filter(m => m.isMesh && DETAIL_MATS.has(m.material));
   g.position.set(CONFIG.LANE_X[laneIdx], 0.02, -index * 35 - 45);
   g.userData = {
     index,
@@ -583,14 +641,14 @@ export function createTrafficCar(index) {
     passTarget: null,
     passTargetSpawnId: 0,
     passElapsed: 0,
-    tailMat,
-    blinkLMat,
-    blinkRMat,
+    lamps,
     signalTimer: 0,
     signalDirection: 0,
     signalLead: 0,
     laneChangeTimer: 6 + Math.random() * 14,
-    isBraking: false
+    isBraking: false,
+    detailMeshes,
+    detailVisible: true
   };
 
   scene.add(g);
@@ -601,6 +659,31 @@ export function createTrafficCar(index) {
 for (let i = 0; i < CONFIG.TRAFFIC_COUNT; i++) {
   trafficCars.push(createTrafficCar(i));
 }
+
+const spokeBatches = [];
+for (const [r, wheels] of spokeWheels) {
+  const mesh = new THREE.InstancedMesh(createSpokeGeometry(r), wheelRimMat, wheels.length);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false; // インスタンスが走行中に動くので、起動時の境界球では判定できない
+  scene.add(mesh);
+  spokeBatches.push({ mesh, wheels });
+}
+const _spokeMatrix = new THREE.Matrix4();
+function updateSpokes() {
+  for (let b = 0; b < spokeBatches.length; b++) {
+    const { mesh, wheels } = spokeBatches[b];
+    for (let i = 0; i < wheels.length; i++) {
+      const { car, pivot } = wheels[i];
+      pivot.updateMatrix();
+      if (car.userData.detailVisible === false) _spokeMatrix.makeScale(0, 0, 0);
+      else _spokeMatrix.multiplyMatrices(car.matrix, pivot.matrix);
+      mesh.setMatrixAt(i, _spokeMatrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+for (let i = 0; i < trafficCars.length; i++) trafficCars[i].updateMatrix();
+updateSpokes();
 
 // 自車も他車と同じ安全基準で判断する。毎フレームの一時オブジェクト生成を避ける。
 const playerVehicle = {
@@ -781,8 +864,14 @@ export function updateTraffic(dt, elapsed, speedMps, playerZ = PLAYER_Z) {
     const signalling = data.signalTimer > 0 || data.laneIdx !== data.targetLaneIdx;
     // 横移動完了直前でも、保存した方向を使って点滅方向を維持する。
     const right = data.isOncoming ? data.signalDirection < 0 : data.signalDirection > 0;
-    data.blinkRMat.color.setHex(0xffa500).multiplyScalar(signalling && right && blinkOn ? 2.8 : 0.08);
-    data.blinkLMat.color.setHex(0xffa500).multiplyScalar(signalling && !right && blinkOn ? 2.8 : 0.08);
-    data.tailMat.color.setHex(0xff2244).multiplyScalar(data.isBraking ? 2.5 : 1.75);
+    setRearLamps(data.lamps, data.isBraking ? 2.5 : 1.75,
+      signalling && !right && blinkOn ? 2.8 : 0.08, signalling && right && blinkOn ? 2.8 : 0.08);
+    const near = Math.abs(car.position.z - playerZ) < DETAIL_DISTANCE;
+    if (near !== data.detailVisible) {
+      data.detailVisible = near;
+      for (let d = 0; d < data.detailMeshes.length; d++) data.detailMeshes[d].visible = near;
+    }
+    car.updateMatrix();
   }
+  updateSpokes();
 }

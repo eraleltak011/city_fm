@@ -1,6 +1,6 @@
 // 新宿・歩道の歩行者たち（80sスタイリッシュモデリング＆Rain傘連動）
 import { CONFIG } from '../../config.js';
-import { createPedestrian, animatePedestrian } from '../../pedestrianModels.js';
+import { createPedestrian, animatePedestrian, batchPedestrians, syncPedestrianVisibility } from '../../pedestrianModels.js';
 import { state } from '../../state.js';
 import { shinjukuSectionAt } from '../../shinjukuSections.js';
 
@@ -14,6 +14,7 @@ export function buildPedestrians(ctx) {
     ctx.group.add(p);
     pedestrians.push(p);
   }
+  batchPedestrians(pedestrians, ctx.group);
   return pedestrians;
 }
 
@@ -27,6 +28,7 @@ export function updatePedestrians(pedestrians, elapsed) {
     const district = shinjukuSectionAt(state.lapDistance - p.position.z);
     p.visible = district.key !== 'park' || p.position.x > 0;
     animatePedestrian(p, elapsed);
+    syncPedestrianVisibility(p);
 
     if (p.position.z > 60) p.position.z -= CONFIG.LOOP_DEPTH;
     if (p.position.z < -420) p.position.z += CONFIG.LOOP_DEPTH;
