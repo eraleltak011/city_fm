@@ -88,6 +88,7 @@ export function updateRadioHUD(station, statusText) {
     if (pwrSub) pwrSub.textContent = 'FM TUNER';
     document.querySelectorAll('.radio-power-toggle-label').forEach(el => el.textContent = 'FM ON');
     document.querySelectorAll('.radio-power-toggle-btn').forEach(btn => btn.classList.remove('pill-active'));
+    renderStationList();
     return;
   }
 
@@ -112,59 +113,144 @@ export function updateRadioHUD(station, statusText) {
     el.textContent = meta;
   });
   if (labelEl) labelEl.textContent = `${fakeFreq} FM · ${stName}`;
+  renderStationList();
   if (metaEl) metaEl.textContent = station ? `${station.bitrate || 128}kbps ${station.codec || 'MP3'}` : 'TUNING...';
 }
 
-export async function fetchBandStations(bandKey) {
-  if (radioCache[bandKey] && radioCache[bandKey].length > 0) return radioCache[bandKey];
-  const band = BAND_CONFIG[bandKey];
-  const collected = [];
-  const seen = new Set();
+const pendingFetch = {};
 
+function normalizeStation(st) {
+  const url = (st.url_resolved || st.url || '').trim();
+  const codec = (st.codec || '').toUpperCase();
+  if (!url.startsWith('https://') || url.endsWith('.m3u8') || url.endsWith('.pls')) return null;
+  if (!(codec === 'MP3' || codec === 'AAC' || codec === 'AAC+' || codec === 'OGG' || codec === '')) return null;
+  return {
+    name: (st.name || 'Midnight FM').trim().slice(0, 46),
+    countrycode: st.countrycode || 'INTL',
+    codec: codec || 'MP3',
+    bitrate: st.bitrate || 128,
+    url_resolved: url,
+    stationuuid: st.stationuuid || ''
+  };
+}
+
+async function fetchQuery(query) {
   for (const mirror of RADIO_MIRRORS) {
     try {
       const ctrl = new AbortController();
       const tId = setTimeout(() => ctrl.abort(), 3800);
-      const res = await fetch(mirror + band.queries[0], { signal: ctrl.signal });
+      const res = await fetch(mirror + query, { signal: ctrl.signal });
       clearTimeout(tId);
       if (!res.ok) continue;
       const json = await res.json();
-      if (Array.isArray(json)) {
-        for (const st of json) {
-          const url = (st.url_resolved || st.url || '').trim();
-          const codec = (st.codec || '').toUpperCase();
-          if (
-            url.startsWith('https://') &&
-            !url.endsWith('.m3u8') &&
-            !url.endsWith('.pls') &&
-            (codec === 'MP3' || codec === 'AAC' || codec === 'AAC+' || codec === 'OGG' || codec === '') &&
-            !seen.has(url)
-          ) {
-            seen.add(url);
-            collected.push({
-              name: (st.name || 'Midnight FM').trim().slice(0, 46),
-              countrycode: st.countrycode || 'INTL',
-              codec: codec || 'MP3',
-              bitrate: st.bitrate || 128,
-              url_resolved: url,
-              stationuuid: st.stationuuid || ''
-            });
-          }
-        }
-      }
-      if (collected.length >= 4) break;
+      if (Array.isArray(json)) return json;
     } catch (_) {}
   }
+  return [];
+}
 
-  // 安定フォールバック局を末尾に追加して必ず鳴るよう保証
-  for (const fb of band.fallback) {
-    if (!seen.has(fb.url_resolved)) {
-      seen.add(fb.url_resolved);
-      collected.push(fb);
+export function fetchBandStations(bandKey) {
+  if (radioCache[bandKey] && radioCache[bandKey].length > 0) return Promise.resolve(radioCache[bandKey]);
+  if (pendingFetch[bandKey]) return pendingFetch[bandKey];
+  pendingFetch[bandKey] = (async () => {
+    const band = BAND_CONFIG[bandKey];
+    const collected = [];
+    const seen = new Set();
+    const MAX = 24;
+
+    // クエリを優先順に並列取得し、その順で結合（先頭ほど優先）
+    const results = await Promise.all(band.queries.map(fetchQuery));
+    for (const list of results) {
+      for (const raw of list) {
+        const st = normalizeStation(raw);
+        if (!st || seen.has(st.url_resolved)) continue;
+        seen.add(st.url_resolved);
+        collected.push(st);
+      }
     }
+    // 指定国（シティポップは日本）の局を先頭へ（安定ソート）
+    if (band.preferCountry) {
+      collected.sort((x, y) => (y.countrycode === band.preferCountry) - (x.countrycode === band.preferCountry));
+    }
+    collected.length = Math.min(collected.length, MAX);
+
+    // 安定フォールバック局を末尾に追加して必ず鳴るよう保証
+    for (const fb of band.fallback) {
+      if (!seen.has(fb.url_resolved)) {
+        seen.add(fb.url_resolved);
+        collected.push(fb);
+      }
+    }
+    radioCache[bandKey] = collected;
+    delete pendingFetch[bandKey];
+    return collected;
+  })();
+  return pendingFetch[bandKey];
+}
+
+// ===== 局リスト（一覧から選局） =====
+// 表示中のリストのバンド（電源OFF時はプレビュー用に取得したもの）
+let listBand = null;
+let listStations = [];
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+export function renderStationList() {
+  const containers = document.querySelectorAll('.station-list');
+  if (!containers.length) return;
+  const band = BAND_CONFIG[state.radioBand];
+  const stations = state.isRadioOn && radioState.stations.length ? radioState.stations : (listBand === state.radioBand ? listStations : []);
+  const activeIdx = state.isRadioOn && listBand === state.radioBand ? radioState.index : -1;
+  let html;
+  if (!stations.length) {
+    html = `<div class="station-list-empty">${band.label} の局リストを取得中...</div>`;
+  } else {
+    html = stations.map((st, i) => `
+      <button type="button" class="station-item${i === activeIdx ? ' station-item-active' : ''}" data-index="${i}" title="${escapeHtml(st.name)}">
+        <span class="station-item-ch">${String(i + 1).padStart(2, '0')}</span>
+        <span class="station-item-name">${escapeHtml(st.name)}</span>
+        <span class="station-item-meta">${escapeHtml(st.countrycode || 'INTL')} · ${st.bitrate || 128}k</span>
+      </button>`).join('');
   }
-  radioCache[bandKey] = collected;
-  return collected;
+  containers.forEach(el => {
+    el.innerHTML = html;
+    const active = el.querySelector('.station-item-active');
+    // ページ全体はスクロールさせず、リスト内だけで選局中の局を見える位置へ
+    if (active) {
+      const top = active.offsetTop; // .station-list は position: relative
+      if (top < el.scrollTop || top + active.offsetHeight > el.scrollTop + el.clientHeight) {
+        el.scrollTop = Math.max(0, top - el.clientHeight / 2 + active.offsetHeight / 2);
+      }
+    }
+  });
+  document.querySelectorAll('.station-list-count').forEach(el => {
+    el.textContent = stations.length ? `${stations.length} STATIONS` : 'LOADING';
+  });
+}
+
+// 電源OFFのままでも、選択中バンドの局一覧を読み込んで表示
+export async function loadStationList(bandKey = state.radioBand) {
+  if (listBand === bandKey && listStations.length) { renderStationList(); return; }
+  listBand = bandKey;
+  listStations = [];
+  renderStationList();
+  const stations = await fetchBandStations(bandKey);
+  if (listBand !== bandKey) return;
+  listStations = stations;
+  renderStationList();
+}
+
+// 一覧の局をクリック：電源OFFならONにしてその局から再生
+export function selectStationFromList(index) {
+  playStaticNoise();
+  if (state.isRadioOn && listBand === state.radioBand && radioState.stations.length) {
+    radioState.retries = 0;
+    tuneStation(index, true);
+  } else {
+    turnRadioOn(state.radioBand, index);
+  }
 }
 
 export function teardownRadioAudio() {
@@ -267,16 +353,20 @@ export function tuneStation(index, tryCors = true) {
   }
 }
 
-export async function turnRadioOn(bandKey = state.radioBand) {
+export async function turnRadioOn(bandKey = state.radioBand, startIndex = 0) {
   state.isRadioOn = true;
   state.radioBand = bandKey;
   radioState.retries = 0;
+  teardownRadioAudio();
+  radioState.stations = [];
   playStaticNoise();
+  listBand = bandKey;
   updateRadioHUD(null, 'FETCHING STATIONS...');
   const stations = await fetchBandStations(bandKey);
-  if (!state.isRadioOn) return;
+  if (!state.isRadioOn || state.radioBand !== bandKey) return;
   radioState.stations = stations;
-  tuneStation(0, true);
+  listStations = stations;
+  tuneStation(startIndex, true);
 }
 
 export function turnRadioOff() {

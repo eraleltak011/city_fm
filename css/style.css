@@ -384,6 +384,75 @@ input[type="range"].neon-slider::-webkit-slider-thumb {
   display: flex !important;
 }
 
+/* 局リスト（一覧から選局） */
+.station-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 168px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(1, 205, 254, 0.2);
+  border-radius: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(1, 205, 254, 0.4) transparent;
+}
+.station-list-desktop { max-height: 112px; }
+.station-list-empty {
+  padding: 10px 8px;
+  font-size: 10px;
+  font-family: ui-monospace, monospace;
+  color: rgba(110, 231, 183, 0.75);
+  text-align: center;
+}
+.station-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #e2e8f0;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.station-item:hover { background: rgba(1, 205, 254, 0.12); border-color: rgba(1, 205, 254, 0.3); }
+.station-item:active { transform: scale(0.99); }
+.station-item-ch {
+  flex-shrink: 0;
+  font-family: ui-monospace, monospace;
+  font-size: 9px;
+  color: rgba(103, 232, 249, 0.7);
+}
+.station-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+}
+.station-item-meta {
+  flex-shrink: 0;
+  font-family: ui-monospace, monospace;
+  font-size: 9px;
+  color: rgba(110, 231, 183, 0.7);
+}
+.station-item-active {
+  background: linear-gradient(90deg, rgba(255, 113, 206, 0.28), rgba(1, 205, 254, 0.12));
+  border-color: rgba(255, 113, 206, 0.6);
+  box-shadow: 0 0 10px rgba(255, 113, 206, 0.3);
+}
+.station-item-active .station-item-name { color: #fff; }
+.station-item-active .station-item-ch { color: #ff71ce; }
+
 /* 4大ジャンル専用のリッチなネオングラデーション */
 .band-card-citypop {
   background: linear-gradient(135deg, rgba(255, 113, 206, 0.16) 0%, rgba(32, 12, 48, 0.9) 55%, rgba(255, 209, 102, 0.1) 100%);

@@ -406,11 +406,11 @@
                 <div class="flex items-center justify-between w-full">
                   <span class="text-xs font-black tracking-wide text-white flex items-center gap-1.5">
                     <span class="text-sm group-hover:scale-110 transition-transform">🌴</span>
-                    <span class="text-glow-pink">CITYPOP</span>
+                    <span class="text-glow-pink">JP CITYPOP</span>
                   </span>
                   <span class="font-mono text-[8px] sm:text-[9px] font-bold text-amber-300 bg-amber-950/80 px-1.5 py-0.5 rounded-full border border-amber-400/40">89.4 MHz</span>
                 </div>
-                <div class="text-[8.5px] text-pink-100/80 leading-tight truncate w-full">都会の夜風・AOR・80年代名曲</div>
+                <div class="text-[8.5px] text-pink-100/80 leading-tight truncate w-full">和モノ・都会の夜風・80年代シティポップ</div>
                 <div class="band-active-badge hidden mt-0.5 items-center gap-1 text-[7.5px] font-mono text-emerald-300 leading-none bg-emerald-950/70 px-1.5 py-0.5 rounded border border-emerald-500/40">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                   <span>TUNED // ON AIR</span>
@@ -467,6 +467,15 @@
             </div>
           </div>
 
+          <!-- 局リスト（一覧から選局） -->
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between px-1">
+              <span class="text-[9px] font-bold tracking-widest uppercase text-cyan-300/90 font-display">STATION LIST // 一覧から選局</span>
+              <span class="station-list-count text-[8px] font-mono text-cyan-300/70">LOADING</span>
+            </div>
+            <div class="station-list station-list-mobile" role="listbox" aria-label="放送局一覧"></div>
+          </div>
+
           <!-- 音量スライダー＆電源トグル -->
           <div class="flex items-center justify-between gap-3 bg-black/40 px-3 py-2 rounded-xl border border-white/10">
             <div class="flex items-center gap-2 flex-1">
@@ -507,10 +516,18 @@
           </div>
 
           <div class="grid grid-cols-4 gap-1 bg-black/35 p-1 rounded-xl border border-white/10">
-            <button type="button" data-band="citypop" class="band-btn pill-active py-1.5 px-1 rounded-lg text-[10px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌴 Citypop</button>
+            <button type="button" data-band="citypop" class="band-btn pill-active py-1.5 px-1 rounded-lg text-[10px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌴 JP Citypop</button>
             <button type="button" data-band="synthwave" class="band-btn py-1.5 px-1 rounded-lg text-[10px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌆 Synth</button>
             <button type="button" data-band="lofi" class="band-btn py-1.5 px-1 rounded-lg text-[10px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">☕ Lo-Fi</button>
             <button type="button" data-band="japan" class="band-btn py-1.5 px-1 rounded-lg text-[10px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🇯🇵 Japan</button>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <div class="flex items-center justify-between px-1">
+              <span class="text-[9px] font-bold tracking-widest uppercase text-cyan-300/90">STATION LIST // 一覧から選局</span>
+              <span class="station-list-count text-[9px] font-mono text-cyan-300/70">LOADING</span>
+            </div>
+            <div class="station-list station-list-desktop" role="listbox" aria-label="放送局一覧"></div>
           </div>
         </div>
 
