@@ -11,6 +11,7 @@ import {
 } from '../../../materials.js';
 import { shinjukuSignCatalog, signColorPalettes } from './signCatalog.js';
 import { addRoadLight } from '../../../roadGlow.js';
+import { markDetail } from '../mobileLod.js';
 
 // 新宿商業雑居ビルの屋上機器＆構造体（マージ結合用リストに登録）
 function buildCommercialRooftop(g, roofW, roofD, roofY, side, concGeos, steelGeos) {
@@ -42,13 +43,32 @@ function buildCommercialRooftop(g, roofW, roofD, roofY, side, concGeos, steelGeo
 }
 
 // スロット (b, s, side) の雑居ビルを1棟作る。i = b * 4 + s、z はスロットの位置。
+// 形の種類。同じ箱が並ばないよう、スロットごとに輪郭を変える。
+const FORM = { STANDARD: 0, SETBACK: 1, SIGN_TOWER: 2, LOW_RISE: 3, PENCIL: 4 };
+// 低層ビル（パチンコ・ゲームセンター等）の屋上大看板
+const LOW_RISE_SIGNS = [
+  ['パチンコ 新宿会館', '#1a0420', '#fff3a8', '#ff2a8d'],
+  ['GAME CENTER 89', '#03142a', '#e6ffff', '#00e5ff'],
+  ['カラオケ BOX', '#1c1002', '#fff6cc', '#ffb300'],
+  ['24H 牛めし', '#200206', '#fff0f0', '#ff1744'],
+  ['レコード 新星', '#02180c', '#f0fff4', '#00e676']
+];
+
 export function buildCommercialBuilding(ctx, { i, s, side, z }) {
   const fg = new THREE.Group();
-  const fw = 10 + (i % 3) * 2.5;
-  const fh = 12 + ((i * 5 + (side > 0 ? 3 : 0)) % 10);
+  const form = (i * 3 + (side > 0 ? 2 : 0) + Math.floor(i / 4)) % 5;
+  const fw = form === FORM.PENCIL ? 7.5 : 10 + (i % 3) * 2.5;
+  const baseH = 12 + ((i * 5 + (side > 0 ? 3 : 0)) % 10);
+  const fh = form === FORM.LOW_RISE ? 7.2 + (i % 2) * 1.6
+    : form === FORM.PENCIL ? 22 + (i % 3) * 3
+      : form === FORM.SIGN_TOWER ? baseH + 2 : baseH;
   const fd = 13;
+  const hasWallSign = form !== FORM.LOW_RISE;
   const sMat = shinjukuShopMats[(i + (side > 0 ? 1 : 0)) % shinjukuShopMats.length];
-  const neonTrimCol = side === -1 ? sharedMat.neonPink : sharedMat.neonCyan;
+  // 屋上ネオンの色もビルごとに変える（左右で色が固定だと単調に見える）
+  const trimMats = [sharedMat.neonPink, sharedMat.neonCyan, sharedMat.neonAmber, sharedMat.neonMint,
+    sharedMat.neonRed, sharedMat.neonWhite, sharedMat.neonBlue];
+  const neonTrimCol = trimMats[(i * 5 + (side > 0 ? 3 : 0)) % trimMats.length];
 
   // ジオメトリ結合用リスト（コンクリート構造体とスチールパーツをマージしてDraw call圧縮）
   const concGeos = [];
@@ -82,17 +102,69 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
 
   // 2. 2F〜上階テナント本体（道路沿いまで出てくるどっしりした構え）
   const bodyH = fh - podH;
-  const bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(fw, bodyH, fd), sMat);
-  bodyMesh.position.set(0, podH + bodyH / 2, 0);
-  fg.add(bodyMesh);
+  let roofW = fw, roofD = fd;
+  if (form === FORM.SETBACK) {
+    // 上層3割を絞ったセットバック。中間にもネオンを回して段を強調する。
+    const lowH = bodyH * 0.66, upH = bodyH - lowH;
+    roofW = fw * 0.76; roofD = fd * 0.7;
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(fw, lowH, fd), sMat);
+    lower.position.set(0, podH + lowH / 2, 0);
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(roofW, upH, roofD), sMat);
+    upper.position.set(0, podH + lowH + upH / 2, 0);
+    const midTrim = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.3, 0.32, fd + 0.3), neonTrimCol);
+    midTrim.position.set(0, podH + lowH + 0.16, 0);
+    addBoxToGeoList(concGeos, fw, 0.5, fd, 0, podH + lowH + 0.25, 0);
+    fg.add(lower, upper, midTrim);
+  } else {
+    const bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(fw, bodyH, fd), sMat);
+    bodyMesh.position.set(0, podH + bodyH / 2, 0);
+    fg.add(bodyMesh);
+  }
 
   // 3. 屋根部ネオントリム
-  const neonRoof = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.3, 0.4, fd + 0.3), neonTrimCol);
+  const neonRoof = new THREE.Mesh(new THREE.BoxGeometry(roofW + 0.3, 0.4, roofD + 0.3), neonTrimCol);
   neonRoof.position.set(0, fh + 0.2, 0);
   fg.add(neonRoof);
 
   // 4. 屋上ディテール（パラペット・設備をジオメトリリストに追加）
-  buildCommercialRooftop(fg, fw, fd, fh + 0.4, side, concGeos, steelGeos);
+  buildCommercialRooftop(fg, roofW, roofD, fh + 0.4, side, concGeos, steelGeos);
+  // 道路から見える面だけ傾けた屋上看板（低層の大看板・サインタワー）
+  const roofSignYaw = side > 0 ? -Math.PI / 2 + 0.22 : Math.PI / 2 - 0.22;
+  let roofSignLight = null;
+  if (form === FORM.LOW_RISE) {
+    const [text, bg, fgc, border] = LOW_RISE_SIGNS[(i + (side > 0 ? 2 : 0)) % LOW_RISE_SIGNS.length];
+    const signW = fd * 0.86, signH = signW * 0.25;
+    const bx = -side * (fw / 2 - 1.2), by = fh + 0.6 + signH / 2 + 0.4;
+    for (const pz of [-signW * 0.36, 0, signW * 0.36]) {
+      addBoxToGeoList(steelGeos, 0.16, signH + 0.8, 0.16, bx + side * 0.6, fh + 0.4 + (signH + 0.8) / 2, pz);
+      addBoxToGeoList(steelGeos, 1.2, 0.12, 0.12, bx + side * 0.3, fh + 1.0, pz, 0, 0, side * 0.6);
+    }
+    const board = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), new THREE.MeshBasicMaterial({
+      map: createSignTexture(text, bg, fgc, border, false), side: THREE.DoubleSide, toneMapped: false }));
+    board.position.set(bx, by, 0);
+    board.rotation.y = roofSignYaw;
+    fg.add(board);
+    roofSignLight = { x: bx, y: by, color: border };
+  } else if (form === FORM.SIGN_TOWER) {
+    // 鉄骨トラスの塔に縦長のネオン看板（屋上から街路へ突き出す80sの定番）
+    const item = shinjukuSignCatalog[(i * 5 + (side > 0 ? 7 : 1)) % shinjukuSignCatalog.length];
+    const pal = signColorPalettes[(i * 2 + (side > 0 ? 1 : 4)) % signColorPalettes.length];
+    const tx = -side * (roofW / 2 - 1.6), tz = fd * 0.18, th = 8.5;
+    for (const [dx, dz] of [[-0.8, -1], [0.8, -1], [-0.8, 1], [0.8, 1]]) {
+      addBoxToGeoList(steelGeos, 0.14, th, 0.14, tx + dx, fh + 0.4 + th / 2, tz + dz);
+    }
+    for (let y = 1.2; y < th; y += 1.6) {
+      addBoxToGeoList(steelGeos, 1.75, 0.08, 0.08, tx, fh + 0.4 + y, tz - 1);
+      addBoxToGeoList(steelGeos, 1.75, 0.08, 0.08, tx, fh + 0.4 + y, tz + 1);
+      addBoxToGeoList(steelGeos, 0.08, 0.08, 2.1, tx - side * 0.8, fh + 0.4 + y, tz);
+    }
+    const tower = new THREE.Mesh(new THREE.PlaneGeometry(2.6, th * 0.86), new THREE.MeshBasicMaterial({
+      map: createSignTexture(item.text, pal.bg, pal.text, pal.border, true, { subText: item.sub, innerBorder: pal.inner }),
+      side: THREE.DoubleSide, toneMapped: false }));
+    tower.position.set(tx - side * 0.95, fh + 0.4 + th * 0.52, tz);
+    fg.add(tower);
+    roofSignLight = { x: tx, y: fh + 0.4 + th * 0.5, color: pal.border };
+  }
   if (s === 0 || s === 2) addFacadeRelief(concGeos, steelGeos, fw, fd, fh, side, i);
   if (s === 0) addShopShowcase(fg, fw, fd, side, i);
 
@@ -132,14 +204,16 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
   const signY1 = podH + 0.6 + (((bSeed * 17) % 10) / 10) * availSignH1 + signH1 / 2;
 
   // 壁面支持スチールブラケット（上下アームパイプ）をsteelGeosに追加
-  [signY1 - signH1 * 0.36, signY1 + signH1 * 0.36].forEach(armY => {
-    addBoxToGeoList(steelGeos, signArmDist + 0.2, 0.08, 0.08, wallEdgeX - side * (signArmDist / 2), armY, signZ1);
-  });
-  // 斜め補強ブレース
-  addBoxToGeoList(steelGeos, signArmDist * 1.05, 0.06, 0.06, wallEdgeX - side * (signArmDist / 2), signY1, signZ1);
+  if (hasWallSign) {
+    [signY1 - signH1 * 0.36, signY1 + signH1 * 0.36].forEach(armY => {
+      addBoxToGeoList(steelGeos, signArmDist + 0.2, 0.08, 0.08, wallEdgeX - side * (signArmDist / 2), armY, signZ1);
+    });
+    // 斜め補強ブレース
+    addBoxToGeoList(steelGeos, signArmDist * 1.05, 0.06, 0.06, wallEdgeX - side * (signArmDist / 2), signY1, signZ1);
+  }
 
-  // 看板テクスチャとメッシュ
-  const sTex1 = createSignTexture(signItem1.text, pal1.bg, pal1.text, pal1.border, true, {
+  // 看板テクスチャとメッシュ（低層ビルは屋上の大看板だけにする）
+  const sTex1 = !hasWallSign ? null : createSignTexture(signItem1.text, pal1.bg, pal1.text, pal1.border, true, {
     subText: signItem1.sub,
     innerBorder: pal1.inner
   });
@@ -148,11 +222,11 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
     new THREE.MeshBasicMaterial({ map: sTex1, side: THREE.DoubleSide, toneMapped: false })
   );
   signMesh1.position.set(signPosX, signY1, signZ1);
-  fg.add(signMesh1);
+  if (hasWallSign) fg.add(signMesh1);
 
   let secondSign = null;
   // 一部のビル（約40%）には、2連の段違い袖看板を配置！（新宿のリアルな雑居ビル感）
-  if (bSeed % 5 < 2 && fh >= 15) {
+  if (hasWallSign && bSeed % 5 < 2 && fh >= 15) {
     const signIdx2 = (signIdx1 + 6) % shinjukuSignCatalog.length;
     const palIdx2 = (palIdx1 + 3) % signColorPalettes.length;
     const signItem2 = shinjukuSignCatalog[signIdx2];
@@ -186,7 +260,8 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
   if (mergedSteel) fg.add(new THREE.Mesh(mergedSteel, sharedMat.hvacBox));
 
   // 6. 80s巨大ルーフトップ広告看板（マージ最適化済み）
-  if ((i === 1 && side === 1) || (i === 5 && side === -1) || (i === 11 && side === 1) || (i === 13 && side === -1)) {
+  if (form !== FORM.LOW_RISE && form !== FORM.SIGN_TOWER
+    && ((i === 1 && side === 1) || (i === 5 && side === -1) || (i === 11 && side === 1) || (i === 13 && side === -1))) {
     const adIdx = (i + (side > 0 ? 1 : 2)) % 5;
     const billboard = buildRooftopBillboard(Math.min(fw * 0.88, 10), 4.8, adIdx, side > 0 ? -Math.PI / 2 + 0.2 : Math.PI / 2 - 0.2);
     billboard.position.set(0, fh + 0.4, 0);
@@ -194,8 +269,10 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
   }
 
   mergeStaticGroup(fg);
+  markDetail(fg, [...shinjukuShopMats, neonTrimCol]);
   // 袖看板と店先の灯りを濡れた路面に映す（路肩から映り込みを伸ばす）
-  addRoadLight(fg, signPosX, signY1, signZ1, pal1.border, { edge: true, strength: 0.75 });
+  if (hasWallSign) addRoadLight(fg, signPosX, signY1, signZ1, pal1.border, { edge: true, strength: 0.75 });
+  if (roofSignLight) addRoadLight(fg, roofSignLight.x, roofSignLight.y, 0, roofSignLight.color, { edge: true, strength: 0.7 });
   if (secondSign) addRoadLight(fg, signPosX, secondSign.y, secondSign.z, secondSign.color, { edge: true, strength: 0.6 });
   addRoadLight(fg, roadEdgeX, podH, 0, 0xffb830, { edge: true, strength: 0.4 });
   fg.position.set(side * (17.2 + fw / 2), 0, z);
