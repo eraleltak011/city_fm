@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import {
   sharedMat,
   createSignTexture,
-  createBayshoreBuildingMaterial,
+  createOnsenHotelMaterial,
   makeHDRNeonMat,
   aviationBeaconMat,
   mergeGeos,
@@ -44,8 +44,8 @@ const uplightBlue = makeHDRNeonMat(0x5a6bff, 2.4);
 // -------------------------------------------------------------------------
 // ニューアカオ（海側の断崖に建つ・道路から海面へ段々に降りる巨大ホテル）
 // -------------------------------------------------------------------------
-const akaoFacade = createBayshoreBuildingMaterial('#ffcf8a');
-const akaoFacadeUpper = createBayshoreBuildingMaterial('#ff9a7a');
+const akaoFacade = createOnsenHotelMaterial('#ffcf8a');
+const akaoFacadeUpper = createOnsenHotelMaterial('#ff9a7a');
 const akaoRed = makeHDRNeonMat(0xff2a3a, 2.6);
 export const newAkao = new THREE.Group();
 (() => {
@@ -236,8 +236,8 @@ export const bayResort = new THREE.Group();
 let resortCrown = null;
 (() => {
   const g = bayResort;
-  const towerMat = createBayshoreBuildingMaterial('#ffd8a8');
-  const towerMat2 = createBayshoreBuildingMaterial('#9ad8ff');
+  const towerMat = createOnsenHotelMaterial('#ffd8a8');
+  const towerMat2 = createOnsenHotelMaterial('#9ad8ff');
   const concGeos = [];
   const balcGeos = [];
   // 低層ポディウム（ロビー・宴会場）

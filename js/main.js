@@ -30,7 +30,7 @@ import {
 } from './environment.js';
 import { updateBayshore, getBayshoreSectionLabel } from './bayshore.js';
 import { updateShinjuku, updateShinjukuVision } from './shinjuku.js';
-import { updateAtami, getAtamiSectionLabel } from './atami.js';
+import { updateAtami, getAtamiSectionLabel, atamiMoonRoad } from './atami.js';
 import { updateSapporo, getSapporoSectionLabel } from './sapporo.js';
 import { updateTraffic, trafficCars } from './traffic.js';
 import { rainSystem, snowSystem, updateEvents } from './events.js';
@@ -54,7 +54,7 @@ import {
 // 空間曲率シェーダーの注入
 applyWorldCurvature(
   scene,
-  [skyDome, starField, retroSun, waterPlane, rainSystem, snowSystem],
+  [skyDome, starField, retroSun, waterPlane, rainSystem, snowSystem, atamiMoonRoad],
   Object.values(signalMats)
 );
 
