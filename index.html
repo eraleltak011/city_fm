@@ -146,7 +146,7 @@
       <!-- スマホ・PC共通 右上コントロール群 -->
       <div class="flex items-center gap-1 sm:gap-2 shrink-0 pointer-events-auto ml-auto">
         <!-- 1. エリア直接切替ボタン（スマホでも右上に常時配置） -->
-        <button id="quick-location-btn" type="button" class="quick-location-toggle city-glass hover:border-cyan-300/80 active:scale-95 transition-all px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl sm:rounded-2xl flex items-center gap-1 sm:gap-1.5 border border-cyan-400/50 cursor-pointer shadow-lg shadow-cyan-500/20 group whitespace-nowrap" title="エリア切替（湾岸お台場 ⇄ 新宿）">
+        <button id="quick-location-btn" type="button" class="quick-location-toggle city-glass hover:border-cyan-300/80 active:scale-95 transition-all px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl sm:rounded-2xl flex items-center gap-1 sm:gap-1.5 border border-cyan-400/50 cursor-pointer shadow-lg shadow-cyan-500/20 group whitespace-nowrap" title="エリア切替（湾岸お台場 → 新宿 → 熱海）">
           <span id="quick-loc-icon" class="text-xs sm:text-sm group-hover:scale-110 transition-transform">🌉</span>
           <div class="flex flex-col text-left leading-none">
             <span class="hidden sm:inline text-[7px] font-mono font-bold tracking-widest text-cyan-300 uppercase">LOCATION</span>
@@ -263,9 +263,10 @@
             <span class="text-[10px] font-bold tracking-widest uppercase text-amber-300">Location / 走行ルート</span>
             <button type="button" class="close-mobile-panel-btn text-[11px] text-slate-400 hover:text-white px-2 py-0.5 rounded-lg hover:bg-white/10 active:scale-95 cursor-pointer">✕ 閉じる</button>
           </div>
-          <div class="grid grid-cols-2 gap-1.5 bg-black/40 p-1 rounded-xl border border-white/10">
+          <div class="grid grid-cols-3 gap-1.5 bg-black/40 p-1 rounded-xl border border-white/10">
             <button type="button" data-location="bayshore" class="loc-btn pill-active py-2 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌉 湾岸お台場</button>
             <button type="button" data-location="shinjuku" class="loc-btn py-2 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🏙️ 新宿</button>
+            <button type="button" data-location="atami" class="loc-btn py-2 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">♨️ 熱海</button>
           </div>
         </div>
 
@@ -500,9 +501,10 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
           <div class="flex flex-col gap-1">
             <span class="text-[10px] font-bold tracking-widest uppercase text-amber-300/90 px-1">Location / Area</span>
-            <div class="grid grid-cols-2 gap-1.5 bg-black/35 p-1 rounded-2xl border border-white/10">
+            <div class="grid grid-cols-3 gap-1.5 bg-black/35 p-1 rounded-2xl border border-white/10">
               <button type="button" data-location="bayshore" class="loc-btn pill-active py-1.5 sm:py-2 px-2 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌉 湾岸お台場</button>
               <button type="button" data-location="shinjuku" class="loc-btn py-1.5 sm:py-2 px-2 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🏙️ 新宿</button>
+              <button type="button" data-location="atami" class="loc-btn py-1.5 sm:py-2 px-2 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">♨️ 熱海</button>
             </div>
           </div>
 
