@@ -18,6 +18,8 @@ export const CONFIG = {
   ARCH_COUNT: 13,
   LOOP_DEPTH: 480,
   LAP_DISTANCE: 1680,
+  // エリア別の1周距離（お台場はセクション制の長距離コース）
+  LAP_DISTANCE_BY_LOCATION: { bayshore: 4200, shinjuku: 1680, atami: 1680 },
   TRAFFIC_COUNT: 18,
   RAIN_COUNT: isMobileDevice ? 520 : 900,
   MAX_DPR: isMobileDevice ? 1.25 : 1.5
@@ -116,3 +118,7 @@ export const BAND_CONFIG = {
     ]
   }
 };
+
+export function getLapDistance(locKey) {
+  return CONFIG.LAP_DISTANCE_BY_LOCATION[locKey] || CONFIG.LAP_DISTANCE;
+}

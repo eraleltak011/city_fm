@@ -2,6 +2,8 @@
 // 周回サーキット空間曲率エンジン（お台場・新宿・熱海のS字カーブ＆起伏）
 // =========================================================================
 
+import { computeBayshoreCurvature, BAYSHORE_LAP } from './bayshoreSections.js';
+
 export const courseUniforms = {
   uCurveX: { value: 0.0 },
   uSlopeY: { value: 0.0 }
@@ -10,14 +12,8 @@ export const courseUniforms = {
 export function computeCourseCurvature(lapProgress, locKey) {
   const a = lapProgress * Math.PI * 2;
   if (locKey === 'bayshore') {
-    // 湾岸お台場ループ：S字ベイサイド → レインボー大右旋回 → ストレート帰還
-    const curveX =
-      Math.sin(a) * 0.00056 +
-      Math.sin(a * 2.0 - 0.5) * 0.00030 +
-      Math.max(0, Math.sin(a - 1.2)) * 0.00038;
-    // 水面下に沈まないよう主に上り〜フラットな湾岸アップダウン
-    const slopeY = Math.max(-0.000035, Math.sin(a * 2.0) * 0.00014 + 0.00006);
-    return { curveX, slopeY };
+    // 湾岸お台場：セクション（芝浦ループ・レインボーブリッジ・青海S字…）駆動の曲率
+    return computeBayshoreCurvature(lapProgress * BAYSHORE_LAP);
   } else if (locKey === 'atami') {
     // 熱海海岸ループ：国道135号の海沿いワインディング → 温泉街の緩い上り → サンビーチ沿いストレート
     const curveX =

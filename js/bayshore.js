@@ -17,6 +17,14 @@ import {
   addCylinderToGeoList
 } from './materials.js';
 import { scene } from './graphics.js';
+import { state, showToast } from './state.js';
+import {
+  BAYSHORE_LAP,
+  BAYSHORE_SECTIONS,
+  LANDMARK_COURSE_POS,
+  sectionIndexAt,
+  wrapLap
+} from './bayshoreSections.js';
 
 export const bayshoreGroup = new THREE.Group();
 scene.add(bayshoreGroup);
@@ -171,8 +179,8 @@ function createSuspensionBridge(zPos) {
   bayshoreGroup.add(bg);
   return bg;
 }
+// レインボーブリッジは1周に1基のみ（S3 セクションの主役）。位置は周回距離で決まる
 bridges.push(createSuspensionBridge(-130));
-bridges.push(createSuspensionBridge(-370));
 
 // 高架ネオン・モノレール（右側上空を疾走）
 export const monorailTrain = new THREE.Group();
@@ -251,7 +259,7 @@ export const bayshoreBuildings = [];
 const baySignTexts = ['お台場', '東京湾', 'FM89.4', 'BAYSIDE', '夢幻都市'];
 for (let i = 0; i < 16; i++) {
   const z = -i * 30 - 10;
-  // フジテレビ専用広場（z ≈ -210〜-290）と女神広場（z ≈ -70〜-120）付近は開ける
+  // ところどころ空き地を残して街並みにリズムを付ける（ランドマーク周辺の空きは isHotelSlotOpen で判定）
   if ((i >= 2 && i <= 3) || (i >= 7 && i <= 9)) continue;
   const g = new THREE.Group();
   const w = 13 + (i % 3) * 4;
@@ -716,7 +724,7 @@ export const tokyoTower = new THREE.Group();
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 8), aviationBeaconMat);
   beacon.position.set(0, 148.5, 0);
   tower.add(deck1, deck2, antenna, beacon);
-  tower.position.set(58, -4, -365);
+  tower.position.set(90, -4, -365);
   bayshoreGroup.add(tower);
 })();
 
@@ -913,14 +921,82 @@ for (let i = 0; i < 4; i++) {
   bayBoats.push(boat);
 }
 
+// -------------------------------------------------------------------------
+// セクション制コース配置
+// -------------------------------------------------------------------------
+const COURSE_AHEAD = 720; // フォグで見えなくなる距離より奥から出現させる
+
+// coursePos(周回距離) にあるオブジェクトを、現在の lapD に対する前方距離へ配置
+function placeOnCourse(obj, coursePos, lapD, behind) {
+  let rel = wrapLap(coursePos - lapD);
+  if (rel > BAYSHORE_LAP - behind) rel -= BAYSHORE_LAP;
+  obj.visible = rel < COURSE_AHEAD;
+  if (obj.visible) obj.position.z = -rel;
+}
+
+// 東京タワー：芝浦〜レインボーブリッジでは遠景としてゆっくり近づき（視差1/4）、
+// 台場に降りると右手後方へ流れ去る
+const TOWER_PARALLAX_FROM = -300;
+function placeTokyoTower(lapD) {
+  let d = wrapLap(lapD);
+  if (d > BAYSHORE_LAP + TOWER_PARALLAX_FROM) d -= BAYSHORE_LAP;
+  const pass = LANDMARK_COURSE_POS.tokyoTowerPass;
+  let z;
+  if (d < TOWER_PARALLAX_FROM) z = -1000;
+  else if (d < pass) z = -700 + (d - TOWER_PARALLAX_FROM) * 0.25;
+  else z = -700 + (pass - TOWER_PARALLAX_FROM) * 0.25 + (d - pass);
+  tokyoTower.visible = z > -900 && z < 120;
+  tokyoTower.position.z = z;
+}
+
+// ホテルを置いてよい周回位置か（セクション設定＋ランドマーク周辺の空き地）
+const HOTEL_CLEARANCE = [
+  [LANDMARK_COURSE_POS.liberty, 32],
+  [LANDMARK_COURSE_POS.fuji, 42]
+];
+function isHotelSlotOpen(courseD) {
+  const d = wrapLap(courseD);
+  if (!BAYSHORE_SECTIONS[sectionIndexAt(d)].hotels) return false;
+  for (let i = 0; i < HOTEL_CLEARANCE.length; i++) {
+    if (Math.abs(d - HOTEL_CLEARANCE[i][0]) < HOTEL_CLEARANCE[i][1]) return false;
+  }
+  return true;
+}
+
+let currentSectionIndex = -1;
+export function getBayshoreSectionLabel() {
+  return BAYSHORE_SECTIONS[sectionIndexAt(state.lapDistance)].label;
+}
+
 // 湾岸お台場アニメーション更新
 export function updateBayshore(dt, elapsed, dz) {
   for (let i = 0; i < bayshoreGantries.length; i++) wrapZ(bayshoreGantries[i], dz, CONFIG.ARCH_COUNT * CONFIG.ARCH_SPACING, 42);
-  for (let i = 0; i < bridges.length; i++) wrapZ(bridges[i], dz, CONFIG.LOOP_DEPTH, 56);
-  for (let i = 0; i < bayshoreBuildings.length; i++) wrapZ(bayshoreBuildings[i], dz, CONFIG.LOOP_DEPTH, 55);
-  wrapZ(fujiBuilding, dz, CONFIG.LOOP_DEPTH, 65);
-  wrapZ(libertyStatue, dz, CONFIG.LOOP_DEPTH, 55);
-  wrapZ(mechaStatue, dz, CONFIG.LOOP_DEPTH, 60);
+  const lapD = state.lapDistance;
+
+  // ランドマーク：周回距離上の固定位置に配置（1周で1回だけ登場）
+  placeOnCourse(bridges[0], LANDMARK_COURSE_POS.bridge, lapD, 100);
+  placeOnCourse(fujiBuilding, LANDMARK_COURSE_POS.fuji, lapD, 80);
+  placeOnCourse(libertyStatue, LANDMARK_COURSE_POS.liberty, lapD, 70);
+  placeOnCourse(mechaStatue, LANDMARK_COURSE_POS.mecha, lapD, 70);
+  placeOnCourse(ferrisWheel, LANDMARK_COURSE_POS.ferris, lapD, 110);
+  placeTokyoTower(lapD);
+
+  // 沿道ホテル群（フィラー）：480mでループしつつ、セクションとランドマーク周辺で出し分け
+  for (let i = 0; i < bayshoreBuildings.length; i++) {
+    const b = bayshoreBuildings[i];
+    wrapZ(b, dz, CONFIG.LOOP_DEPTH, 55);
+    b.visible = isHotelSlotOpen(lapD - b.position.z);
+  }
+
+  // セクション進入通知
+  const secIdx = sectionIndexAt(lapD);
+  if (secIdx !== currentSectionIndex) {
+    const entered = currentSectionIndex !== -1;
+    currentSectionIndex = secIdx;
+    if (entered && state.isStarted && state.location === 'bayshore') {
+      showToast(`🌉 ${BAYSHORE_SECTIONS[secIdx].name}`);
+    }
+  }
 
   ferrisRotor.rotation.z += dt * 0.14;
   if (libertyFlame) libertyFlame.scale.setScalar(0.92 + Math.sin(elapsed * 9) * 0.16);

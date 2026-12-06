@@ -3,7 +3,7 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { CONFIG, MOODS } from './config.js';
+import { CONFIG, MOODS, getLapDistance } from './config.js';
 import { state, showToast } from './state.js';
 import {
   renderer,
@@ -28,7 +28,7 @@ import {
   roadTexture,
   updateWater
 } from './environment.js';
-import { updateBayshore } from './bayshore.js';
+import { updateBayshore, getBayshoreSectionLabel } from './bayshore.js';
 import { updateShinjuku, updateShinjukuVision } from './shinjuku.js';
 import { updateAtami } from './atami.js';
 import { updateTraffic, trafficCars } from './traffic.js';
@@ -89,12 +89,13 @@ function animate() {
   const now = performance.now();
 
   // 1. 周回サーキット進行＆空間曲率（カーブ＆起伏）更新
+  const lapLength = getLapDistance(state.location);
   state.lapDistance += dz;
-  if (state.lapDistance >= CONFIG.LAP_DISTANCE) {
-    state.lapDistance -= CONFIG.LAP_DISTANCE;
+  if (state.lapDistance >= lapLength) {
+    state.lapDistance -= lapLength;
     state.lapCount++;
   }
-  const lapProgress = state.lapDistance / CONFIG.LAP_DISTANCE;
+  const lapProgress = state.lapDistance / lapLength;
   const targetCurve = computeCourseCurvature(lapProgress, state.location);
   state.courseCurveX += (targetCurve.curveX - state.courseCurveX) * Math.min(1, dt * 2.2);
   state.courseSlopeY += (targetCurve.slopeY - state.courseSlopeY) * Math.min(1, dt * 2.2);
@@ -109,7 +110,11 @@ function animate() {
   if (now - lastFpsTime >= 1000) {
     if (perfBadge) perfBadge.textContent = `${fpsFrames} FPS · ${renderer.info.render.calls} CALLS`;
     if (lapReadout) lapReadout.textContent = `LAP ${state.lapCount}`;
-    if (lapPctReadout) lapPctReadout.textContent = `${Math.floor(lapProgress * 100)}% LOOP`;
+    if (lapPctReadout) {
+      lapPctReadout.textContent = state.location === 'bayshore'
+        ? `${Math.floor(lapProgress * 100)}% · ${getBayshoreSectionLabel()}`
+        : `${Math.floor(lapProgress * 100)}% LOOP`;
+    }
     fpsFrames = 0;
     lastFpsTime = now;
   }
