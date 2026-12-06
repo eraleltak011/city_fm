@@ -28,13 +28,13 @@ import {
   roadTexture,
   updateWater
 } from './environment.js';
-import { updateBayshore, getBayshoreSectionLabel, getBayshoreTunnelProgress } from './bayshore.js';
+import { updateBayshore, getBayshoreSectionLabel } from './bayshore.js';
 import { updateShinjuku, updateShinjukuVision } from './shinjuku.js';
-import { updateAtami } from './atami.js';
+import { updateAtami, getAtamiSectionLabel } from './atami.js';
 import { updateTraffic, trafficCars } from './traffic.js';
 import { rainSystem, updateEvents } from './events.js';
 import { setRadioMuffle } from './radio.js';
-import { updateTunnelFx } from './tunnelFx.js';
+import { updateTunnelFx, getTunnelProgress } from './tunnelFx.js';
 import { radioState } from './radio.js';
 import {
   initCockpit,
@@ -114,9 +114,12 @@ function animate() {
     if (perfBadge) perfBadge.textContent = `${fpsFrames} FPS · ${renderer.info.render.calls} CALLS`;
     if (lapReadout) lapReadout.textContent = `LAP ${state.lapCount}`;
     if (lapPctReadout) {
+      const pct = Math.floor(lapProgress * 100);
       lapPctReadout.textContent = state.location === 'bayshore'
-        ? `${Math.floor(lapProgress * 100)}% · ${getBayshoreSectionLabel()}`
-        : `${Math.floor(lapProgress * 100)}% LOOP`;
+        ? `${pct}% · ${getBayshoreSectionLabel()}`
+        : state.location === 'atami'
+          ? `${pct}% · ${getAtamiSectionLabel()}`
+          : `${pct}% LOOP`;
     }
     fpsFrames = 0;
     lastFpsTime = now;
@@ -253,11 +256,10 @@ function animate() {
   }
 
   // 5. ロケーション別オブジェクト更新
-  let tunnelP = -1;
+  const tunnelP = getTunnelProgress();
   if (state.location === 'bayshore') {
     updateBayshore(dt, elapsed, dz);
-    // 東京港トンネル：V字の下り区間は水面を隠し、雨を止め、ラジオをこもらせる
-    tunnelP = getBayshoreTunnelProgress();
+    // 東京港トンネル：V字の下り区間は水面を隠す（雨・ラジオはエリア共通で下で処理）
     waterPlane.visible = !(tunnelP >= 0 && tunnelP < 0.6);
   } else if (state.location === 'atami') {
     updateAtami(dt, elapsed, dz);

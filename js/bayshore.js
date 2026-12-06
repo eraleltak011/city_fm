@@ -29,7 +29,6 @@ import {
 import {
   bayshoreLandmarkGroup,
   updateBayshoreLandmarks,
-  tunnelProgress,
   TUNNEL_START,
   TUNNEL_END
 } from './bayshoreLandmarks.js';
@@ -1085,10 +1084,6 @@ function updateFerrisLights(elapsed) {
   ferrisGondolas.instanceColor.needsUpdate = true;
 }
 
-// トンネル内の進行度（0〜1）。トンネル外なら -1
-export function getBayshoreTunnelProgress() {
-  return tunnelProgress(state.lapDistance);
-}
 export function getBayshoreSectionLabel() {
   return BAYSHORE_SECTIONS[sectionIndexAt(state.lapDistance)].label;
 }
