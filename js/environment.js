@@ -167,54 +167,186 @@ export function updateCelestial(moodKey) {
 // デフォルト初期化（Midnightの月）
 updateCelestial('midnight');
 
-// 東京湾の水面
+// 東京湾の水面（タイル可能なプロシージャル波紋ノーマルマップで反射をゆらがせる）
+function createWaterNormalMap(size = 256) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(size, size);
+  // 整数周波数のサイン波を重ねてシームレスにタイルする高さ場を作る
+  const waves = [];
+  for (let i = 0; i < 12; i++) {
+    waves.push({
+      fx: Math.round((Math.random() - 0.5) * 2 * (3 + i * 2.2)),
+      fy: Math.round((Math.random() - 0.5) * 2 * (3 + i * 2.2)) || 1,
+      ph: Math.random() * Math.PI * 2,
+      amp: 1 / (1 + i * 1.1)
+    });
+  }
+  const TAU = Math.PI * 2;
+  for (let py = 0; py < size; py++) {
+    for (let px = 0; px < size; px++) {
+      let dx = 0, dy = 0;
+      const u = px / size, v = py / size;
+      for (const w of waves) {
+        const k = Math.cos(TAU * (w.fx * u + w.fy * v) + w.ph) * w.amp;
+        dx += k * w.fx;
+        dy += k * w.fy;
+      }
+      const nx = -dx * 0.03, ny = -dy * 0.03;
+      const inv = 1 / Math.sqrt(nx * nx + ny * ny + 1);
+      const o = (py * size + px) * 4;
+      img.data[o] = (nx * inv * 0.5 + 0.5) * 255;
+      img.data[o + 1] = (ny * inv * 0.5 + 0.5) * 255;
+      img.data[o + 2] = (inv * 0.5 + 0.5) * 255;
+      img.data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(14, 14);
+  tex.anisotropy = 8;
+  return tex;
+}
+export const waterNormalMap = createWaterNormalMap();
+
 export const waterPlane = new THREE.Mesh(
   new THREE.PlaneGeometry(920, 920),
   new THREE.MeshStandardMaterial({
     color: MOODS.midnight.waterColor,
     roughness: 0.14,
     metalness: 0.82,
+    normalMap: waterNormalMap,
+    normalScale: new THREE.Vector2(0.24, 0.24),
     envMapIntensity: 1.8
   })
 );
+// 遠景では波紋ノーマルを平坦法線へフェードし、グレージング角のモアレ（市松状のちらつき）を防ぐ
+waterPlane.material.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <normal_fragment_maps>',
+    `#include <normal_fragment_maps>
+    normal = normalize(mix(normal, nonPerturbedNormal, smoothstep(35.0, 140.0, length(vViewPosition))));`
+  );
+};
 waterPlane.rotation.x = -Math.PI / 2;
 waterPlane.position.set(0, -3.4, -220);
 scene.add(waterPlane);
 
+// 毎フレームの波紋スクロール（Zero-Allocation：既存Vector2をインプレース更新）
+export function updateWater(elapsed) {
+  waterNormalMap.offset.set(elapsed * 0.004, elapsed * 0.0025);
+}
+
 // 4車線アスファルト道路（Z方向96分割でカーブ追従）
+// カラー（骨材の粒・補修跡・タイヤ痕・かすれたペイント）と、
+// 同一レイアウトのラフネスマップ（ペイントとタイヤ痕は磨かれて濡れたように光る）を同時生成。
 export const roadTexCanvas = document.createElement('canvas');
-roadTexCanvas.width = 512; roadTexCanvas.height = 512;
+roadTexCanvas.width = 512; roadTexCanvas.height = 1024;
+const roadRoughCanvas = document.createElement('canvas');
+roadRoughCanvas.width = 512; roadRoughCanvas.height = 1024;
 (() => {
+  const W = 512, H = 1024;
   const ctx = roadTexCanvas.getContext('2d');
+  const rctx = roadRoughCanvas.getContext('2d');
   ctx.fillStyle = '#141322';
-  ctx.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 1600; i++) {
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.08)';
-    ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 10);
+  ctx.fillRect(0, 0, W, H);
+  rctx.fillStyle = 'rgb(0, 205, 0)';
+  rctx.fillRect(0, 0, W, H);
+
+  // 骨材の細かい粒（明暗2トーン）
+  const img = ctx.getImageData(0, 0, W, H);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const n = (Math.random() - 0.5) * 14 + (Math.random() > 0.985 ? 18 : 0);
+    img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n * 1.1;
   }
+  ctx.putImageData(img, 0, 0);
+
+  // 舗装の継ぎ目・補修パッチ（タイル境界をまたがない位置に限定）
+  for (let i = 0; i < 5; i++) {
+    const px = 40 + Math.random() * 380, py = 40 + Math.random() * 900;
+    const pw = 40 + Math.random() * 70, ph = 60 + Math.random() * 120;
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0, 0, 0, 0.16)' : 'rgba(60, 58, 80, 0.10)';
+    ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(px, py, pw, ph);
+    rctx.fillStyle = 'rgba(0, 235, 0, 0.6)';
+    rctx.fillRect(px, py, pw, ph);
+  }
+  // ヘアクラック
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.42)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 14; i++) {
+    let x = 30 + Math.random() * 450, y = 30 + Math.random() * 960;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    for (let k = 0; k < 6; k++) {
+      x += (Math.random() - 0.5) * 18; y += 4 + Math.random() * 10;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  // 各車線のタイヤ痕（中央線を挟んで2本ずつ。摩耗で黒く、表面は磨かれて艶が出る）
+  const laneCenters = [76, 196, 316, 436];
+  for (const lc of laneCenters) {
+    for (const off of [-30, 30]) {
+      const tx = lc + off;
+      const g = ctx.createLinearGradient(tx - 14, 0, tx + 14, 0);
+      g.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      g.addColorStop(0.5, 'rgba(0, 0, 0, 0.22)');
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(tx - 14, 0, 28, H);
+      const rg = rctx.createLinearGradient(tx - 14, 0, tx + 14, 0);
+      rg.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      rg.addColorStop(0.5, 'rgba(0, 0, 0, 0.45)');
+      rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      rctx.fillStyle = rg;
+      rctx.fillRect(tx - 14, 0, 28, H);
+    }
+  }
+
+  // かすれたペイント（ライン上に摩耗の欠けを入れる）
+  const paint = (x, y, w, h, col) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(x, y, w, h);
+    rctx.fillStyle = 'rgb(0, 110, 0)';
+    rctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(20, 19, 34, 0.35)';
+    for (let i = 0; i < h * w * 0.012; i++) {
+      ctx.fillRect(x + Math.random() * w, y + Math.random() * h, 1, 1 + Math.random() * 2);
+    }
+  };
   // 路肩白線
-  ctx.fillStyle = '#d4f6ff';
-  ctx.fillRect(14, 0, 8, 512);
-  ctx.fillRect(490, 0, 8, 512);
+  paint(14, 0, 8, H, '#d4f6ff');
+  paint(490, 0, 8, H, '#d4f6ff');
   // 中央オレンジダブルライン
-  ctx.fillStyle = '#ff9c38';
-  ctx.fillRect(249, 0, 5, 512);
-  ctx.fillRect(258, 0, 5, 512);
-  // 車線破線
-  ctx.fillStyle = '#c8f0ff';
-  for (let y = 0; y < 512; y += 64) {
-    ctx.fillRect(132, y, 6, 30);
-    ctx.fillRect(374, y, 6, 30);
+  paint(249, 0, 5, H, '#ff9c38');
+  paint(258, 0, 5, H, '#ff9c38');
+  // 車線破線（以前と同じ 1タイル内8本 = 64px周期 を維持）
+  for (let y = 0; y < H; y += 128) {
+    paint(132, y, 6, 60, '#c8f0ff');
+    paint(374, y, 6, 60, '#c8f0ff');
   }
 })();
 export const roadTexture = new THREE.CanvasTexture(roadTexCanvas);
 roadTexture.colorSpace = THREE.SRGBColorSpace;
 roadTexture.wrapS = roadTexture.wrapT = THREE.RepeatWrapping;
-roadTexture.repeat.set(1, 24);
+roadTexture.repeat.set(1, 12);
 roadTexture.anisotropy = 8;
+
+// ラフネスマップは色マップと offset/repeat を共有（main.js の roadTexture.offset 更新に自動追従）
+const roadRoughTexture = new THREE.CanvasTexture(roadRoughCanvas);
+roadRoughTexture.wrapS = roadRoughTexture.wrapT = THREE.RepeatWrapping;
+roadRoughTexture.anisotropy = 8;
+roadRoughTexture.offset = roadTexture.offset;
+roadRoughTexture.repeat = roadTexture.repeat;
 
 export const roadMat = new THREE.MeshStandardMaterial({
   map: roadTexture,
+  roughnessMap: roadRoughTexture,
   roughness: 0.26,
   metalness: 0.38,
   envMapIntensity: 1.5
