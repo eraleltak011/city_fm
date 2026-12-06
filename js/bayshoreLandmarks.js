@@ -89,6 +89,11 @@ const tunnelCeilMat = new THREE.MeshStandardMaterial({
   color: 0x2a2622, emissive: 0x2a1404, emissiveIntensity: 0.6, roughness: 0.8, metalness: 0.2
 });
 const moundMat = new THREE.MeshStandardMaterial({ color: 0x15211c, roughness: 1.0, metalness: 0.0 });
+const kickMat = new THREE.MeshStandardMaterial({ color: 0x2b2d33, emissive: 0x1a0d03, roughness: 0.6, metalness: 0.2 });
+export const TUNNEL_LAMP_SPACING = 5;
+const PACER_SPACING = 4;
+let pacerLights = null;
+const _pacerColor = new THREE.Color();
 export const sodiumMat = makeHDRNeonMat(0xff9a2e, 2.5);
 
 export const tunnelGroup = new THREE.Group();
@@ -120,21 +125,91 @@ export const tunnelGroup = new THREE.Group();
   top.position.set(0, T_H + 0.75, zc);
   g.add(top);
 
-  // ナトリウム灯（両壁上部に連続）
-  const lampSpacing = 5;
-  const lampCount = Math.floor(TUNNEL_LEN / lampSpacing);
-  const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.35, 0.22, 2.2), sodiumMat, lampCount * 2);
+  // ナトリウム灯（両壁上部に連続）。入口80mは目を慣らすための「入口照明」で倍密度
+  const lampZs = [];
+  for (let z = -3; z > -TUNNEL_LEN; z -= (z > -80 ? TUNNEL_LAMP_SPACING / 2 : TUNNEL_LAMP_SPACING)) lampZs.push(z);
+  const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.35, 0.22, 2.2), sodiumMat, lampZs.length * 2);
   const dummy = new THREE.Object3D();
   let k = 0;
-  for (let i = 0; i < lampCount; i++) {
+  lampZs.forEach(z => {
     [-1, 1].forEach(side => {
-      dummy.position.set(side * (T_HALF_W - 0.25), T_H - 0.6, -i * lampSpacing - 3);
+      dummy.position.set(side * (T_HALF_W - 0.25), T_H - 0.6, z);
       dummy.updateMatrix();
       lamps.setMatrixAt(k++, dummy.matrix);
     });
-  }
+  });
   lamps.frustumCulled = false;
   g.add(lamps);
+
+  // 腰壁（汚れの目立たない濃色の帯）
+  [-1, 1].forEach(side => {
+    const kick = new THREE.Mesh(new THREE.PlaneGeometry(TUNNEL_LEN, 1.3, Z_SEG, 1), kickMat);
+    kick.rotation.y = side === -1 ? Math.PI / 2 : -Math.PI / 2;
+    kick.position.set(side * (T_HALF_W - 0.02), 0.65, zc);
+    g.add(kick);
+  });
+
+  // ペースメーカーライト（進行方向へ流れる誘導灯・色は毎フレーム更新）
+  const pmCount = Math.floor(TUNNEL_LEN / PACER_SPACING);
+  pacerLights = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.1, 0.16, 0.7),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
+    pmCount * 2
+  );
+  k = 0;
+  for (let i = 0; i < pmCount; i++) {
+    [-1, 1].forEach(side => {
+      dummy.position.set(side * (T_HALF_W - 0.06), 1.45, -i * PACER_SPACING - 2);
+      dummy.updateMatrix();
+      pacerLights.setMatrixAt(k, dummy.matrix);
+      pacerLights.setColorAt(k, _pacerColor.setRGB(0.1, 0.25, 0.15));
+      k++;
+    });
+  }
+  pacerLights.frustumCulled = false;
+  g.add(pacerLights);
+
+  // 出口までの距離表示・トンネル内ラジオ再放送の案内（左壁）
+  for (let dist = 400; dist >= 100; dist -= 100) {
+    const z = -(TUNNEL_LEN - dist);
+    if (z > -20) continue;
+    const sgn = signPlane(createSignTexture(`出口まで ${dist}m`, '#0a2a5a', '#ffffff', '#ffffff', false), 4.4, 1.1);
+    sgn.rotation.y = Math.PI / 2;
+    sgn.position.set(-T_HALF_W + 0.05, 3.4, z);
+    g.add(sgn);
+  }
+  const radioSign = signPlane(createSignTexture('トンネル内 FM89.4 再放送中', '#14082e', '#ffd36b', '#ff4fc6', false), 6.2, 1.5);
+  radioSign.rotation.y = Math.PI / 2;
+  radioSign.position.set(-T_HALF_W + 0.05, 3.6, -45);
+  g.add(radioSign);
+
+  // 坑口手前の標識（速度制限50・ライト点灯）
+  const limitTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(128, 128, 120, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#d0142c'; ctx.lineWidth = 26;
+    ctx.beginPath(); ctx.arc(128, 128, 104, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#1846b8';
+    ctx.font = '900 120px "Orbitron", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('50', 128, 136);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const preGeos = [];
+  [[40, 'limit'], [70, 'light']].forEach(([z, kind]) => {
+    addBoxToGeoList(preGeos, 0.16, 3.2, 0.16, 11.2, 1.6, z);
+    const sgn = kind === 'limit'
+      ? new THREE.Mesh(new THREE.CircleGeometry(0.9, 24), new THREE.MeshBasicMaterial({ map: limitTex, toneMapped: false }))
+      : signPlane(createSignTexture('ライト点灯', '#0a2a5a', '#ffffff', '#ffffff', false), 2.8, 0.75);
+    sgn.position.set(11.2, 3.6, z + 0.1);
+    g.add(sgn);
+  });
+  addMerged(g, preGeos, sharedMat.steel);
 
   // ジェットファン・非常電話・避難誘導灯（100mごと）
   const steelGeos = [];
@@ -171,7 +246,7 @@ export const tunnelGroup = new THREE.Group();
 
     if (idx === 0) {
       const sign = signPlane(portalTex, 16, 2.6);
-      sign.position.set(0, T_H + 3.6, pz + 2.25);
+      sign.position.set(0, T_H + 3.6, pz + 2.6);
       g.add(sign);
     }
   });
@@ -404,6 +479,20 @@ export function updateBayshoreLandmarks(dt, elapsed, lapD) {
   placeOnCourse(warehouseDisco, LANDMARK_COURSE_POS.warehouse, lapD, 60);
   placeOnCourse(conventionHall, LANDMARK_COURSE_POS.convention, lapD, 70);
   placeOnCourse(containerTerminal, LANDMARK_COURSE_POS.terminal, lapD, TERMINAL_LEN + 40);
+
+  if (tunnelGroup.visible && pacerLights) {
+    // 光の帯が約70km/hで進行方向へ流れる
+    const n = pacerLights.count / 2;
+    const head = (elapsed * 19.5) / PACER_SPACING;
+    for (let i = 0; i < n; i++) {
+      const ph = ((head - i) % 12 + 12) % 12;
+      const k = ph < 3 ? 1 - ph / 3 : 0;
+      _pacerColor.setRGB(0.08 + k * 0.4, 0.22 + k * 2.4, 0.14 + k * 1.2);
+      pacerLights.setColorAt(i * 2, _pacerColor);
+      pacerLights.setColorAt(i * 2 + 1, _pacerColor);
+    }
+    pacerLights.instanceColor.needsUpdate = true;
+  }
 
   if (warehouseDisco.visible) {
     for (let i = 0; i < warehouseLasers.length; i++) {

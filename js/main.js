@@ -34,6 +34,7 @@ import { updateAtami } from './atami.js';
 import { updateTraffic, trafficCars } from './traffic.js';
 import { rainSystem, updateEvents } from './events.js';
 import { setRadioMuffle } from './radio.js';
+import { updateTunnelFx } from './tunnelFx.js';
 import { radioState } from './radio.js';
 import {
   initCockpit,
@@ -79,6 +80,7 @@ const lapReadout = document.getElementById('lap-readout');
 const lapPctReadout = document.getElementById('lap-pct-readout');
 
 let fpsFrames = 0;
+let lastTunnelShake = 0;
 let lastFpsTime = performance.now();
 
 function animate() {
@@ -270,6 +272,8 @@ function animate() {
   updateEvents(dt, elapsed, dz);
 
   // 7. カメラ追従（カーブ先読み＆バンク角連動＆スマホ画角最適化）
+  // 前フレームのトンネル振動を戻してから追従計算
+  camera.position.y -= lastTunnelShake;
   if (!state.isStarted && !state.isDragging) {
     state.orbitYaw += dt * 0.045;
   }
@@ -317,6 +321,10 @@ function animate() {
       camera.rotation.z += state.carRoll * 0.45;
     }
   }
+
+  // トンネル走行演出（画面の滲み・照明通過・ライティング・反響音・継ぎ目の振動）
+  lastTunnelShake = updateTunnelFx(dt, elapsed);
+  camera.position.y += lastTunnelShake;
 
   // 運転席の計器・オーディオ・ルームミラー
   updateCockpit(dt, elapsed, dz, playerZ);
