@@ -21,6 +21,7 @@ export function buildTerrainSurfaces(ctx) {
     color: 0x2a2433, roughness: 0.95, metalness: 0.0,
     emissive: 0xffffff, emissiveMap: sandTex, emissiveIntensity: 0.55
   });
+  sandMat.userData.daylight = { color: 0xffe5b5, emissiveIntensity: 0.015 };
 
   // 法枠（斜面保護の格子コンクリート）テクスチャ：ExtrudeGeometry 側面のワールドUV（m単位）で 6m 格子
   const latticeTex = (() => {
@@ -52,6 +53,7 @@ export function buildTerrainSurfaces(ctx) {
     return t;
   })();
   const latticeMat = new THREE.MeshStandardMaterial({ map: latticeTex, color: 0x9a948a, roughness: 0.95, metalness: 0.02, emissive: 0x060504, emissiveIntensity: 0.4 });
+  latticeMat.userData.daylight = { color: 0xd5d1bf, emissiveIntensity: 0.05 };
 
   return { sandMat, latticeMat };
 }

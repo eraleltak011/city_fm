@@ -176,7 +176,8 @@ export function updateTunnelFx(dt, elapsed) {
   const mood = MOODS[state.mood];
   _baseSky.setHex(mood.hemiSky);
   hemiLight.color.copy(_baseSky).lerp(_sodium, inside * 0.85);
-  hemiLight.intensity = 1.0 + inside * (0.5 + pulse * 0.45);
+  const ambient = mood.hemiIntensity ?? 1.0;
+  hemiLight.intensity = ambient + inside * (1.5 + pulse * 0.45 - ambient);
   keyLight.intensity = mood.keyIntensity * (1 - inside * 0.65);
 
   // 反響ロードノイズ（速度に応じて少し強く）

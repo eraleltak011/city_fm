@@ -48,6 +48,7 @@ export const {
   atamiMoonRoad,
   getAtamiSectionLabel,
   updateAtami,
+  setAtamiDaylight,
 } = buildAtami({
   CONFIG,
   palmFrondGeometry,

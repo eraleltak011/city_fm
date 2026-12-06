@@ -100,13 +100,13 @@ export function rebuildEnvironment(moodKey) {
   g.addColorStop(0, m.skyTop);
   g.addColorStop(0.45, m.skyMid);
   g.addColorStop(0.7, m.skyHorizon);
-  g.addColorStop(1, '#080514');
+  g.addColorStop(1, m.skyGround || '#080514');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 128);
-  // ネオン反射帯
-  ctx.fillStyle = 'rgba(255, 113, 206, 0.85)';
+  // 昼は白い空の反射、夜はネオン反射帯。
+  ctx.fillStyle = m.daylight ? 'rgba(255, 255, 245, 0.35)' : 'rgba(255, 113, 206, 0.85)';
   ctx.fillRect(20, 68, 70, 8);
-  ctx.fillStyle = 'rgba(1, 205, 254, 0.9)';
+  ctx.fillStyle = m.daylight ? 'rgba(230, 247, 255, 0.3)' : 'rgba(1, 205, 254, 0.9)';
   ctx.fillRect(150, 62, 85, 8);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
