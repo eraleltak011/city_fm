@@ -1,0 +1,212 @@
+// 景観・人物・他車用。形状と材質は初期化時に生成し、走行中には生成しない。
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { createTreeCrownGeometry, createTreeTrunkGeometry } from './vegetationGeometry.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeos, addBoxToGeoList, addCylinderToGeoList } from './materials.js';
+
+const roundedGeometries = new Map();
+export function roundedBox(width, height, depth, radius = 0.08) {
+  const r = Math.min(radius, Math.min(width, height, depth) * 0.45);
+  const key = `${width}/${height}/${depth}/${r}`;
+  if (!roundedGeometries.has(key)) {
+    const source = new RoundedBoxGeometry(width, height, depth, 1, r);
+    const geometry = mergeVertices(source);
+    source.dispose();
+    geometry.userData.modelShared = true;
+    roundedGeometries.set(key, geometry);
+  }
+  return roundedGeometries.get(key);
+}
+
+function surfaceTexture(kind) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = kind === 'leaves' ? '#99b78b' : '#a9a398';
+  ctx.fillRect(0, 0, 128, 128);
+  let seed = 1989;
+  for (let i = 0; i < 900; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const x = seed % 128;
+    const y = (seed >>> 9) % 128;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(20, 30, 12, .21)' : 'rgba(240, 235, 192, .12)';
+    ctx.fillRect(x, y, kind === 'leaves' ? 3 : 1, kind === 'leaves' ? 2 : 9);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+const barkColor = surfaceTexture('bark');
+const barkHeight = barkColor.clone();
+barkHeight.colorSpace = THREE.NoColorSpace;
+
+export const modelMats = {
+  glass: new THREE.MeshPhysicalMaterial({ color: 0x182e40, roughness: 0.12,
+    metalness: 0.5, clearcoat: 0.65, clearcoatRoughness: 0.15, envMapIntensity: 1.8 }),
+  boothGlass: new THREE.MeshStandardMaterial({ color: 0x95c5cd, roughness: 0.15,
+    metalness: 0.1, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide }),
+  foliage: new THREE.MeshStandardMaterial({ color: 0x416b40, map: surfaceTexture('leaves'),
+    roughness: 0.94, metalness: 0, flatShading: false }),
+  bark: new THREE.MeshStandardMaterial({ color: 0x624833, map: barkColor, bumpMap: barkHeight, bumpScale: 0.025, roughness: 0.98 }),
+  coachPaint: new THREE.MeshPhysicalMaterial({ color: 0xe4e5e0, roughness: 0.28,
+    metalness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.22 }),
+  cargo: new THREE.MeshStandardMaterial({ color: 0xaebbc5, roughness: 0.43, metalness: 0.8,
+    envMapIntensity: 1.3 }),
+  displayShell: new THREE.MeshStandardMaterial({ color: 0x302823, roughness: 0.6, metalness: 0.3 }),
+  displayObjects: new THREE.MeshStandardMaterial({ color: 0xd2b48e, roughness: 0.55,
+    emissive: 0x613a1b, emissiveIntensity: 0.45 }),
+  displayLight: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd39b).multiplyScalar(1.5), toneMapped: false })
+};
+
+export function createVehiclePaint(color) {
+  return new THREE.MeshPhysicalMaterial({ color, roughness: 0.28, metalness: 0.55,
+    clearcoat: 0.7, clearcoatRoughness: 0.2, envMapIntensity: 1.45 });
+}
+
+// 太い幹から複数の葉塊へ分かれたシルエット。低分割の形状を共有する。
+export const treeCrownGeometry = createTreeCrownGeometry();
+export const treeTrunkGeometry = createTreeTrunkGeometry();
+treeCrownGeometry.userData.modelShared = true;
+treeTrunkGeometry.userData.modelShared = true;
+
+export function addTreeCrown(list, x, y, z, size, seed = 0) {
+  const geo = treeCrownGeometry.clone();
+  geo.scale(size, size * (1.05 + (seed % 3) * 0.09), size);
+  geo.rotateY(seed * 1.7);
+  geo.translate(x, y, z);
+  list.push(geo);
+}
+
+// 既存の建物の材質別リストに追加するので、部品を増やしてもメッシュは増えない。
+export function addFacadeRelief(concrete, metal, width, depth, height, side = 1, seed = 0) {
+  const face = -side * (width / 2 + 0.04);
+  // 道路に面した窓の出窓枠・水切り。薄い凹凸に環境光が当たる。
+  for (let y = 6; y < height - 1; y += 3.2) {
+    for (let z = -depth * 0.33; z <= depth * 0.34; z += depth / 3) {
+      addBoxToGeoList(concrete, 0.34, 0.16, depth * 0.25, face, y, z);
+      addBoxToGeoList(metal, 0.1, 1.65, 0.06, face - side * 0.12, y + 0.9, z - depth * 0.12);
+      addBoxToGeoList(metal, 0.1, 1.65, 0.06, face - side * 0.12, y + 0.9, z + depth * 0.12);
+    }
+  }
+  // 雨樋・取り付けバンド。
+  const drainZ = depth * 0.46;
+  addCylinderToGeoList(metal, 0.07, 0.07, height - 0.8, 6, face - side * 0.15, height / 2, drainZ);
+  for (let y = 1; y < height; y += 4) {
+    addBoxToGeoList(metal, 0.25, 0.08, 0.2, face - side * 0.09, y, drainZ);
+  }
+  // 室外機は壁面に突き出し、ルーバーに実際の凹凸を持たせる。
+  const unitY = 4.8 + seed % 2;
+  const unitZ = -depth * 0.34;
+  const casing = roundedBox(0.48, 0.75, 1.15, 0.05).clone();
+  casing.translate(face - side * 0.28, unitY, unitZ);
+  concrete.push(casing);
+  for (let i = 0; i < 5; i++) {
+    addBoxToGeoList(metal, 0.08, 0.035, 0.92, face - side * 0.55, unitY - 0.23 + i * 0.11, unitZ);
+  }
+  // 足元の巾木とエントランスの段差。
+  addBoxToGeoList(concrete, 0.18, 0.45, depth * 0.94, face, 0.23, 0);
+  addBoxToGeoList(concrete, 0.6, 0.12, 2.4, face - side * 0.22, 0.06, depth * 0.18);
+}
+
+// 新宿のピロティの奥に、棚・商品・照明を持つ小さなショーウィンドウを置く。
+export function addShopShowcase(parent, width, depth, side, seed) {
+  const shell = [], products = [], lights = [];
+  const face = -side * (width / 2 - 0.5);
+  const centerZ = depth * 0.19;
+  const span = depth * 0.26;
+  addBoxToGeoList(shell, 0.08, 2.4, span, face + side * 0.5, 1.6, centerZ);
+  for (const z of [centerZ - span / 2, centerZ + span / 2]) {
+    addBoxToGeoList(shell, 0.6, 2.4, 0.08, face + side * 0.23, 1.6, z);
+  }
+  for (const y of [0.4, 1.2, 2.0, 2.8]) {
+    addBoxToGeoList(shell, 0.6, 0.06, span, face + side * 0.23, y, centerZ);
+    if (y > 0.4) addBoxToGeoList(lights, 0.04, 0.025, span * 0.9, face + side * 0.02, y - 0.05, centerZ);
+  }
+  for (let row = 0; row < 3; row++) {
+    for (let item = 0; item < 5; item++) {
+      const h = 0.22 + ((item + seed + row) % 3) * 0.1;
+      const geo = roundedBox(0.2, h, 0.25, 0.025).clone();
+      geo.rotateY((item % 2) * 0.2);
+      geo.translate(face + side * 0.2, 0.47 + row * 0.8 + h / 2,
+        centerZ - span * 0.34 + item * span * 0.17);
+      products.push(geo);
+    }
+  }
+  parent.add(new THREE.Mesh(mergeGeos(shell), modelMats.displayShell),
+    new THREE.Mesh(mergeGeos(products), modelMats.displayObjects),
+    new THREE.Mesh(mergeGeos(lights), modelMats.displayLight));
+  const window = new THREE.Mesh(new THREE.PlaneGeometry(span, 2.4), modelMats.boothGlass);
+  window.rotation.y = -side * Math.PI / 2;
+  window.position.set(face - side * 0.09, 1.6, centerZ);
+  parent.add(window);
+}
+
+export function addVehicleCoachwork(group, width, length, type, direction, chrome, rubber) {
+  const metal = [], dark = [];
+  for (const side of [-1, 1]) {
+    const x = side * (width / 2 + 0.025);
+    if (type < 4) {
+      // ドアのパネル継ぎ目と埋め込みハンドル。
+      for (const z of type === 1 ? [0.55 * direction] : [-0.65, 0.65]) {
+        addBoxToGeoList(dark, 0.015, 0.42, 0.014, x, 0.48, z);
+        addBoxToGeoList(metal, 0.04, 0.045, 0.22, x + side * 0.02, 0.66, z - direction * 0.22);
+      }
+      addBoxToGeoList(metal, 0.05, 0.045, length * 0.52, x, 0.77, 0);
+    } else {
+      // バスの窓柱／トラック荷台の波板リブ。
+      const count = type === 4 ? 7 : 12;
+      for (let i = 0; i < count; i++) {
+        const z = type === 4 ? -length * 0.34 + i * length * 0.68 / (count - 1)
+          : -direction * length / 2 + direction * (0.6 + i * 0.4);
+        addBoxToGeoList(type === 4 ? dark : metal, 0.035, type === 4 ? 0.94 : 2.1,
+          type === 4 ? 0.1 : 0.035, x, type === 4 ? 2.22 : 1.96, z);
+      }
+    }
+  }
+  // ワイパーはフロント面に。対向・同方向で正しい前後へ向ける。
+  const front = direction * (type === 4 ? length / 2 + 0.08
+    : type === 5 ? length / 2 - 0.95 : length * (type === 3 ? 0.36 : 0.28));
+  for (const x of [-width * 0.2, width * 0.2]) {
+    addBoxToGeoList(dark, width * 0.24, 0.025, 0.025, x,
+      type === 4 ? 1.55 : type === 5 ? 1.45 : 0.8, front, 0, 0, -0.12);
+  }
+  const mergedMetal = mergeGeos(metal);
+  const mergedDark = mergeGeos(dark);
+  if (mergedMetal) group.add(new THREE.Mesh(mergedMetal, chrome));
+  if (mergedDark) group.add(new THREE.Mesh(mergedDark, rubber));
+}
+
+// 可動グループを保持し、静止している部品を同じ材質ごとにまとめる。
+// マテリアルの参照を保つのでウインカー・ブレーキ発光はそのまま更新できる。
+export function batchStaticModelParts(group) {
+  group.updateMatrixWorld(true);
+  const inverse = group.matrixWorld.clone().invert();
+  const transform = new THREE.Matrix4();
+  const buckets = new Map();
+  const originalGeometries = new Set();
+  const articulated = group.children.filter(child => child.userData.modelArticulated);
+  group.traverse(object => {
+    if (!object.isMesh) return;
+    for (let ancestor = object; ancestor && ancestor !== group; ancestor = ancestor.parent) {
+      if (ancestor.userData.modelArticulated) return;
+    }
+    const geometry = object.geometry.index ? object.geometry.toNonIndexed() : object.geometry.clone();
+    transform.multiplyMatrices(inverse, object.matrixWorld);
+    geometry.applyMatrix4(transform);
+    if (!buckets.has(object.material)) buckets.set(object.material, []);
+    buckets.get(object.material).push(geometry);
+    originalGeometries.add(object.geometry);
+  });
+  group.clear();
+  if (articulated.length) group.add(...articulated);
+  for (const [material, geometries] of buckets) {
+    group.add(new THREE.Mesh(mergeGeos(geometries), material));
+  }
+  for (const geometry of originalGeometries) {
+    if (!geometry.userData.modelShared) geometry.dispose();
+  }
+}

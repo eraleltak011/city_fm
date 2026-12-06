@@ -6,6 +6,8 @@
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { palmFrondGeometry } from './vegetationGeometry.js';
+import { roundedBox, addFacadeRelief } from './modelDetails.js';
 import {
   sharedMat,
   createSignTexture,
@@ -44,7 +46,7 @@ const atamiMat = {
   sidewalk: new THREE.MeshStandardMaterial({ color: 0x24222f, roughness: 0.6, metalness: 0.2 }),
   rail: new THREE.MeshStandardMaterial({ color: 0xc9d4e6, roughness: 0.35, metalness: 0.7 }),
   palmTrunk: new THREE.MeshStandardMaterial({ color: 0x3a2a22, roughness: 0.9, metalness: 0.05 }),
-  palmFrond: new THREE.MeshStandardMaterial({ color: 0x0f3a2a, roughness: 0.7, metalness: 0.1, emissive: 0x05221a, emissiveIntensity: 0.6 }),
+  palmFrond: new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, color: 0x244c2c, roughness: 0.7, metalness: 0.1, emissive: 0x05221a, emissiveIntensity: 0.6 }),
   pineFoliage: new THREE.MeshStandardMaterial({ color: 0x0c2a1c, roughness: 0.85, metalness: 0.05, emissive: 0x031a10, emissiveIntensity: 0.5 }),
   stone: new THREE.MeshStandardMaterial({ color: 0x3b3a45, roughness: 0.9, metalness: 0.05 }),
   castleWall: new THREE.MeshStandardMaterial({ color: 0xe9eef8, roughness: 0.6, metalness: 0.05, emissive: 0x8fa6d6, emissiveIntensity: 0.45 }),
@@ -203,9 +205,8 @@ function createPalm(height, lean) {
   const frondCount = 9;
   for (let f = 0; f < frondCount; f++) {
     const ang = (f / frondCount) * Math.PI * 2;
-    const geo = new THREE.BoxGeometry(3.4, 0.05, 0.62);
-    geo.translate(1.6, 0, 0);
-    geo.rotateZ(-0.42 - (f % 2) * 0.18);
+    const geo = palmFrondGeometry(3.1 + (f % 3) * 0.22, f);
+    geo.rotateZ(-0.1 - (f % 2) * 0.07);
     geo.rotateY(ang);
     geo.translate(topX, height, 0);
     frondGeos.push(geo);
@@ -386,9 +387,10 @@ function createHotel({ w, d, h, matIdx, signIdx, beacon = false, billboard = -1 
 
   // 客室棟
   const lowH = variant === 1 ? Math.max(8, h * 0.62) : h;
-  const tower = new THREE.Mesh(new THREE.BoxGeometry(w, lowH, d), facade);
+  const tower = new THREE.Mesh(roundedBox(w, lowH, d, 0.09), facade);
   tower.position.y = 3.8 + lowH / 2;
   g.add(tower);
+  addFacadeRelief(concGeos, steelGeos, w, d, lowH + 3.8, 1, matIdx);
   const floorH = 3.1;
   for (let fl = 1; fl < Math.floor(lowH / floorH); fl++) {
     const fy = 3.8 + fl * floorH;
