@@ -16,9 +16,14 @@ import { rainSystem, snowSystem } from './events.js';
 
 // エリアごとの空気感（ムードの色に上書きで重ねる）
 //   熱海：外洋の相模湾らしい深い藍緑の海と、潮の香りがする青みの霧／月（夕焼けは太陽）を海の上へ
-//   お台場：ムードそのまま（湾岸のネオンを映す紫の海）
+//   お台場：街明かりで赤紫に霞む空気と、ネオンを映すマゼンタ寄りの海
 const _tint = new THREE.Color();
 const LOCATION_ATMOSPHERE = {
+  // お台場：街明かりを映すマゼンタ寄りの海と、光害で赤紫に霞む空気・シアンのネオンの縁取り
+  bayshore: {
+    fog: 0x2c0c4a, fogMix: 0.3, fogDensityMul: 1.0, water: 0x18063a, waterMix: 0.4,
+    rim: 0x00e5ff, rimMix: 0.35
+  },
   atami: {
     fog: 0x05202c, fogMix: 0.5, fogDensityMul: 0.82, water: 0x021a24, waterMix: 0.75,
     key: 0xffa860, keyMix: 0.6,     // 国道135号のナトリウム灯の橙
@@ -34,8 +39,8 @@ export function applyLocationAtmosphere() {
   keyLight.color.setHex(m.keyColor);
   rimLight.color.setHex(m.rimColor);
   if (a) {
-    keyLight.color.lerp(_tint.setHex(a.key), a.keyMix);
-    rimLight.color.lerp(_tint.setHex(a.rim), a.rimMix);
+    if (a.key !== undefined) keyLight.color.lerp(_tint.setHex(a.key), a.keyMix);
+    if (a.rim !== undefined) rimLight.color.lerp(_tint.setHex(a.rim), a.rimMix);
     scene.fog.color.lerp(_tint.setHex(a.fog), a.fogMix);
     scene.fog.density = m.fogDensity * a.fogDensityMul;
     waterPlane.material.color.lerp(_tint.setHex(a.water), a.waterMix);
