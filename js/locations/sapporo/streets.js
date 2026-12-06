@@ -1,5 +1,6 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { addRoadLight } from '../../roadGlow.js';
 
 export function buildStreets(ctx) {
   const {
@@ -45,6 +46,8 @@ export function buildStreets(ctx) {
         const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.44), i % 2 === 0 ? lampMat : sodiumLampMat);
         lamp.position.set(px + arm * 1.4, 8.45, 0);
         g.add(lamp);
+        // 道路側の灯だけが路面に光を落とす（歩道側は roadGlow が範囲外として省く）
+        addRoadLight(g, px + arm * 1.4, 8.45, 0, i % 2 === 0 ? 0xfff0d8 : 0xffb35a, { pool: true });
         addBoxToGeoList(snowCapGeos, 0.9, 0.12, 0.5, px + arm * 1.4, 8.72, 0);
       });
     });

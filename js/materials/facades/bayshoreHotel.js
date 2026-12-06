@@ -1,6 +1,6 @@
 // 読み込み時には何も生成しない（呼ばれたときだけ作る）。元の js/materials.js から行範囲ごとに移した。
 import * as THREE from 'three';
-import { paintLitWindow, createFacadeSpecMap, finishFacadeTexture } from '../facade.js';
+import { paintLitWindow, createFacadeSpecMap, finishFacadeTexture, enableWindowLife } from '../facade.js';
 
 // お台場：ゆったり横長ガラス＆バルコニー帯・ブラインド陰影・高級リゾートホテル窓マテリアル
 export function createBayshoreBuildingMaterial(accentHex) {
@@ -67,6 +67,7 @@ export function createBayshoreBuildingMaterial(accentHex) {
 
   const tex = finishFacadeTexture(c, true);
   const spec = createFacadeSpecMap(512, glass, 0.7, 0.22);
+  enableWindowLife(tex, glass);
   spec.wrapS = spec.wrapT = THREE.RepeatWrapping;
   return new THREE.MeshStandardMaterial({
     color: 0x141a32,

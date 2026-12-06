@@ -37,6 +37,8 @@ export const MOODS = {
     keyColor: 0xffa06e, keyIntensity: 1.7,
     rimColor: 0x01cdfe, rimIntensity: 1.0,
     roadRoughness: 0.28, roadMetalness: 0.34, waterColor: 0x160b2e,
+    // 路面の光（roadGlow.js）：光だまり・映り込みの強さと長さ
+    roadGlow: { pool: 0.22, streak: 0.14, streakLen: 0.45, streakMax: 18 },
     showRain: false
   },
   midnight: {
@@ -47,6 +49,8 @@ export const MOODS = {
     keyColor: 0xff71ce, keyIntensity: 1.5,
     rimColor: 0x01cdfe, rimIntensity: 1.35,
     roadRoughness: 0.26, roadMetalness: 0.38, waterColor: 0x070a24,
+    // 路面の光（roadGlow.js）：光だまり・映り込みの強さと長さ
+    roadGlow: { pool: 0.45, streak: 0.34, streakLen: 0.7, streakMax: 30 },
     showRain: false
   },
   rain: {
@@ -57,6 +61,8 @@ export const MOODS = {
     keyColor: 0x01cdfe, keyIntensity: 1.65,
     rimColor: 0xff71ce, rimIntensity: 1.35,
     roadRoughness: 0.09, roadMetalness: 0.62, waterColor: 0x051022,
+    // 路面の光（roadGlow.js）：光だまり・映り込みの強さと長さ
+    roadGlow: { pool: 0.55, streak: 1.0, streakLen: 1.0, streakMax: 46 },
     showRain: true
   },
   snow: {
@@ -67,6 +73,8 @@ export const MOODS = {
     keyColor: 0xe8f0ff, keyIntensity: 1.55,
     rimColor: 0xff9ed8, rimIntensity: 1.1,
     roadRoughness: 0.5, roadMetalness: 0.22, waterColor: 0x1a2236,
+    // 路面の光（roadGlow.js）：光だまり・映り込みの強さと長さ
+    roadGlow: { pool: 0.62, streak: 0.05, streakLen: 0.3, streakMax: 8 },
     showRain: false,
     showSnow: true
   }

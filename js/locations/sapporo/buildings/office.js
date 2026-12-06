@@ -1,5 +1,6 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { addRooftopSilhouette } from '../../../modelDetails.js';
 
 export function buildOfficeFactory(ctx) {
   const {
@@ -49,6 +50,7 @@ export function buildOfficeFactory(ctx) {
     addBoxToGeoList(snowGeos, w - 0.2, 0.5, d - 0.2, 0, roofY + 0.55, 0);
     addBoxToGeoList(concGeos, w * 0.34, 2.6, d * 0.3, w * 0.12, roofY + 1.3, d * 0.15);
     addBoxToGeoList(snowGeos, w * 0.36, 0.3, d * 0.32, w * 0.12, roofY + 2.7, d * 0.15);
+    addRooftopSilhouette(concGeos, w - 1.2, d - 1.2, roofY + 0.8, i * 5 + (side > 0 ? 3 : 1));
     g.add(new THREE.Mesh(mergeGeos(concGeos), darkConc));
     g.add(new THREE.Mesh(mergeGeos(snowGeos), snowMat));
 

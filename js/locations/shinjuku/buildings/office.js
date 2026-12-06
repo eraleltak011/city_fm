@@ -7,7 +7,7 @@ import {
   mergeGeos,
   addBoxToGeoList
 } from '../../../materials.js';
-import { mergeStaticGroup } from '../../../modelDetails.js';
+import { mergeStaticGroup, addRooftopSilhouette } from '../../../modelDetails.js';
 
 // スロット (b, s, side) のオフィスビルを1棟作る。i = b * 4 + s、z はスロットの位置。
 export function buildOfficeBuilding(ctx, { i, side, z }) {
@@ -82,6 +82,10 @@ export function buildOfficeBuilding(ctx, { i, side, z }) {
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), aviationBeaconMat);
   beacon.position.set(bTopW * 0.12, bRoofY + phH + mastH + 0.22, 0);
   bg.add(cooling, mast, beacon);
+  // 室外機・アンテナで屋上の輪郭を崩す（材質ごとの結合で既存メッシュにまとまる）
+  const roofKit = [];
+  addRooftopSilhouette(roofKit, bTopW - 1.2, bTopD - 1.2, bRoofY + 0.25, i * 2 + (side > 0 ? 1 : 0));
+  bg.add(new THREE.Mesh(mergeGeos(roofKit), sharedMat.hvacBox));
 
   mergeStaticGroup(bg);
   bg.position.set(side * 38, 0, z - 3);
