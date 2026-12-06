@@ -23,11 +23,20 @@ import {
   BAYSHORE_SECTIONS,
   LANDMARK_COURSE_POS,
   sectionIndexAt,
+  placeOnCourse,
   wrapLap
 } from './bayshoreSections.js';
+import {
+  bayshoreLandmarkGroup,
+  updateBayshoreLandmarks,
+  tunnelProgress,
+  TUNNEL_START,
+  TUNNEL_END
+} from './bayshoreLandmarks.js';
 
 export const bayshoreGroup = new THREE.Group();
 scene.add(bayshoreGroup);
+bayshoreGroup.add(bayshoreLandmarkGroup);
 
 function wrapZ(obj, dz, span = CONFIG.LOOP_DEPTH, frontLimit = 46) {
   obj.position.z += dz;
@@ -70,6 +79,25 @@ const gantrySignTexs = [
   createSignTexture('RAINBOW BRIDGE ↗ C1', '#07482b', '#ffffff', '#ffffff', false),
   createSignTexture('TOKYO BAY // FM 89.4', '#160a38', '#01cdfe', '#ff4fc6', false)
 ];
+// セクションごとの案内標識（ガントリーの周回位置に応じて差し替え）
+const SECTION_SIGN_TEXTS = {
+  shibaura: ['芝浦  SHIBAURA', 'RAINBOW BRIDGE ↗ C1'],
+  loop: ['RAINBOW BRIDGE ↗ C1', 'TOKYO BAY // FM 89.4'],
+  rainbow: ['レインボーブリッジ', 'RAINBOW BRIDGE'],
+  daiba: ['台場  DAIBA  EXIT', 'お台場海浜公園 ←'],
+  aomi: ['青海  AOMI', '有明  ARIAKE →'],
+  ariake: ['有明  ARIAKE', '東京港トンネル ↓'],
+  tunnel: ['東京港トンネル ↓', '東京港トンネル ↓'],
+  wangan: ['湾岸線 B  芝浦・羽田', 'TOKYO BAY // FM 89.4']
+};
+const sectionSignTexs = BAYSHORE_SECTIONS.map(sec =>
+  SECTION_SIGN_TEXTS[sec.key].map(t =>
+    t.includes('FM 89.4')
+      ? createSignTexture(t, '#160a38', '#01cdfe', '#ff4fc6', false)
+      : createSignTexture(t, '#07482b', '#ffffff', '#ffffff', false)
+  )
+);
+const gantrySigns = [];
 for (let i = 0; i < CONFIG.ARCH_COUNT; i++) {
   const g = new THREE.Group();
   const postGeo = new THREE.BoxGeometry(0.45, 9.2, 0.45);
@@ -95,6 +123,9 @@ for (let i = 0; i < CONFIG.ARCH_COUNT; i++) {
     );
     sign.position.set(0, 8.85, 0.29);
     g.add(beam, signBack, sign);
+    g.userData.sign = sign;
+    g.userData.signSlot = (i / 3) % 2;
+    g.userData.signSection = -1;
   }
   g.position.z = -i * CONFIG.ARCH_SPACING;
   bayshoreGroup.add(g);
@@ -103,7 +134,13 @@ for (let i = 0; i < CONFIG.ARCH_COUNT; i++) {
 
 // 湾岸レインボー吊り橋×2基（主塔基礎ピア・吊り下げワイヤー・アンカーブロック・航空障害灯・補剛トラス）
 export const bridges = [];
+// 「レインボー」照明：メインケーブルの色相がゆっくり巡回し、ケーブル上のランプ列に虹が流れる
+const rainbowCableMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+const rainbowTowerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+let rainbowLamps = null;
+const _rbColor = new THREE.Color();
 function createSuspensionBridge(zPos) {
+  const lampPositions = [];
   const bg = new THREE.Group();
   const towerGeo = new THREE.BoxGeometry(2.2, 54, 2.6);
 
@@ -115,7 +152,7 @@ function createSuspensionBridge(zPos) {
     // 巨大主塔
     const tower = new THREE.Mesh(towerGeo, sharedMat.silverMetal);
     tower.position.set(x, 23, 0);
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.26, 50, 2.7), sharedMat.neonCyan);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.26, 50, 2.7), rainbowTowerMat);
     strip.position.set(x, 23, 0);
     // 主塔頂部・赤色航空障害灯
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.48, 8, 8), aviationBeaconMat);
@@ -142,8 +179,9 @@ function createSuspensionBridge(zPos) {
       pts.push(new THREE.Vector3(x, Math.max(1.2, dy), dz));
     }
     const curve = new THREE.CatmullRomCurve3(pts);
-    const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.28, 6, false), sharedMat.neonWhite);
+    const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.28, 6, false), rainbowCableMat);
     bg.add(cable);
+    curve.getSpacedPoints(56).forEach(p => lampPositions.push(p.x, p.y + 0.42, p.z));
 
     // 道路両端のケーブル固定アンカーブロック
     [-72, 72].forEach(az => {
@@ -173,6 +211,38 @@ function createSuspensionBridge(zPos) {
     const tNeon = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.22, 144), sharedMat.neonCyan);
     tNeon.position.set(tx, 2.4, 0);
     bg.add(truss, tNeon);
+  });
+
+  // ケーブル上のランプ列（InstancedMesh・色を毎フレーム流す）
+  const lampCount = lampPositions.length / 3;
+  const lamps = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.42, 6, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
+    lampCount
+  );
+  const dm = new THREE.Object3D();
+  for (let i = 0; i < lampCount; i++) {
+    dm.position.set(lampPositions[i * 3], lampPositions[i * 3 + 1], lampPositions[i * 3 + 2]);
+    dm.updateMatrix();
+    lamps.setMatrixAt(i, dm.matrix);
+    lamps.setColorAt(i, _rbColor.setRGB(1, 1, 1));
+  }
+  lamps.frustumCulled = false;
+  bg.add(lamps);
+  rainbowLamps = lamps;
+
+  // 主塔を下から照らすアップライト光柱
+  [-12.2, 12.2].forEach(x => {
+    const up = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.6, 2.6, 52, 10, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(0xbfe8ff).multiplyScalar(0.35),
+        transparent: true, opacity: 0.07,
+        blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
+      })
+    );
+    up.position.set(x, 26, 0);
+    bg.add(up);
   });
 
   bg.position.z = zPos;
@@ -664,6 +734,11 @@ export const mechaPsychoMats = [];
 })();
 
 // お台場遠景：大観覧車（左オープン海上にそびえる・Instancedスポーク＆ゴンドラ）
+// 観覧車イルミネーション（虹の回転 → チェイス → 全体パルス を周期的に切替）
+const ferrisRimOuterMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+const ferrisRimInnerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+let ferrisGondolas = null;
+const _fwColor = new THREE.Color();
 export const ferrisWheel = new THREE.Group();
 export const ferrisRotor = new THREE.Group();
 (() => {
@@ -674,13 +749,18 @@ export const ferrisRotor = new THREE.Group();
   leg2.position.set(9, 18, 0); leg2.rotation.z = 0.24;
   ferrisWheel.add(leg1, leg2);
 
-  const rimOuter = new THREE.Mesh(new THREE.TorusGeometry(28, 0.55, 10, 48), sharedMat.neonPink);
-  const rimInner = new THREE.Mesh(new THREE.TorusGeometry(22, 0.35, 8, 40), sharedMat.neonCyan);
+  const rimOuter = new THREE.Mesh(new THREE.TorusGeometry(28, 0.55, 10, 48), ferrisRimOuterMat);
+  const rimInner = new THREE.Mesh(new THREE.TorusGeometry(22, 0.35, 8, 40), ferrisRimInnerMat);
   ferrisRotor.add(rimOuter, rimInner);
 
   const spokeCount = 24;
   const spokeInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.24, 56, 0.24), sharedMat.neonWhite, spokeCount / 2);
-  const gondolaInst = new THREE.InstancedMesh(new THREE.BoxGeometry(2.1, 2.3, 2.1), sharedMat.neonAmber, spokeCount);
+  const gondolaInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(2.1, 2.3, 2.1),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
+    spokeCount
+  );
+  ferrisGondolas = gondolaInst;
   const dummy = new THREE.Object3D();
   for (let i = 0; i < spokeCount; i++) {
     const ang = (i / spokeCount) * Math.PI * 2;
@@ -694,6 +774,7 @@ export const ferrisRotor = new THREE.Group();
     dummy.rotation.set(0, 0, 0);
     dummy.updateMatrix();
     gondolaInst.setMatrixAt(i, dummy.matrix);
+    gondolaInst.setColorAt(i, _fwColor.setRGB(1, 1, 1));
   }
   ferrisRotor.add(spokeInst, gondolaInst);
   ferrisRotor.position.y = 40;
@@ -924,16 +1005,6 @@ for (let i = 0; i < 4; i++) {
 // -------------------------------------------------------------------------
 // セクション制コース配置
 // -------------------------------------------------------------------------
-const COURSE_AHEAD = 720; // フォグで見えなくなる距離より奥から出現させる
-
-// coursePos(周回距離) にあるオブジェクトを、現在の lapD に対する前方距離へ配置
-function placeOnCourse(obj, coursePos, lapD, behind) {
-  let rel = wrapLap(coursePos - lapD);
-  if (rel > BAYSHORE_LAP - behind) rel -= BAYSHORE_LAP;
-  obj.visible = rel < COURSE_AHEAD;
-  if (obj.visible) obj.position.z = -rel;
-}
-
 // 東京タワー：芝浦〜レインボーブリッジでは遠景としてゆっくり近づき（視差1/4）、
 // 台場に降りると右手後方へ流れ去る
 const TOWER_PARALLAX_FROM = -300;
@@ -952,7 +1023,9 @@ function placeTokyoTower(lapD) {
 // ホテルを置いてよい周回位置か（セクション設定＋ランドマーク周辺の空き地）
 const HOTEL_CLEARANCE = [
   [LANDMARK_COURSE_POS.liberty, 32],
-  [LANDMARK_COURSE_POS.fuji, 42]
+  [LANDMARK_COURSE_POS.fuji, 42],
+  [LANDMARK_COURSE_POS.warehouse - 5, 48],
+  [LANDMARK_COURSE_POS.convention, 52]
 ];
 function isHotelSlotOpen(courseD) {
   const d = wrapLap(courseD);
@@ -964,13 +1037,76 @@ function isHotelSlotOpen(courseD) {
 }
 
 let currentSectionIndex = -1;
+
+function updateRainbowLights(elapsed) {
+  const base = (elapsed * 0.035) % 1;
+  rainbowCableMat.color.setHSL(base, 0.85, 0.62).multiplyScalar(1.9);
+  rainbowTowerMat.color.setHSL((base + 0.5) % 1, 0.9, 0.6).multiplyScalar(2.0);
+  if (!rainbowLamps) return;
+  const n = rainbowLamps.count;
+  const half = n / 2;
+  for (let i = 0; i < n; i++) {
+    const t = (i % half) / half;
+    const h = (t * 1.0 - elapsed * 0.12 + 10) % 1;
+    _rbColor.setHSL(h, 1.0, 0.6).multiplyScalar(2.2);
+    rainbowLamps.setColorAt(i, _rbColor);
+  }
+  rainbowLamps.instanceColor.needsUpdate = true;
+}
+
+function updateFerrisLights(elapsed) {
+  const cycle = elapsed % 24;
+  const mode = cycle < 9 ? 0 : cycle < 16 ? 1 : 2;
+  const hueBase = (elapsed * 0.05) % 1;
+  ferrisRimOuterMat.color.setHSL(hueBase, 0.9, 0.6).multiplyScalar(2.0);
+  ferrisRimInnerMat.color.setHSL((hueBase + 0.33) % 1, 0.9, 0.6).multiplyScalar(2.0);
+  if (!ferrisGondolas) return;
+  const n = ferrisGondolas.count;
+  for (let i = 0; i < n; i++) {
+    const u = i / n;
+    if (mode === 0) {
+      // 虹が回転
+      _fwColor.setHSL((u + elapsed * 0.08) % 1, 1.0, 0.6).multiplyScalar(2.0);
+    } else if (mode === 1) {
+      // 光の粒が周回（チェイス）
+      const head = (elapsed * 0.45) % 1;
+      const dist = Math.min(Math.abs(u - head), 1 - Math.abs(u - head));
+      const k = Math.max(0, 1 - dist * 7);
+      _fwColor.setRGB(0.25 + k * 1.9, 0.12 + k * 1.2, 0.5 + k * 1.6);
+    } else {
+      // 全体が同色でゆっくり呼吸
+      const k = 0.55 + 0.45 * Math.sin(elapsed * 3.0);
+      _fwColor.setHSL(hueBase, 0.95, 0.55).multiplyScalar(0.6 + k * 1.6);
+    }
+    ferrisGondolas.setColorAt(i, _fwColor);
+  }
+  ferrisGondolas.instanceColor.needsUpdate = true;
+}
+
+// トンネル内の進行度（0〜1）。トンネル外なら -1
+export function getBayshoreTunnelProgress() {
+  return tunnelProgress(state.lapDistance);
+}
 export function getBayshoreSectionLabel() {
   return BAYSHORE_SECTIONS[sectionIndexAt(state.lapDistance)].label;
 }
 
 // 湾岸お台場アニメーション更新
 export function updateBayshore(dt, elapsed, dz) {
-  for (let i = 0; i < bayshoreGantries.length; i++) wrapZ(bayshoreGantries[i], dz, CONFIG.ARCH_COUNT * CONFIG.ARCH_SPACING, 42);
+  for (let i = 0; i < bayshoreGantries.length; i++) {
+    const gt = bayshoreGantries[i];
+    wrapZ(gt, dz, CONFIG.ARCH_COUNT * CONFIG.ARCH_SPACING, 42);
+    const gd = wrapLap(state.lapDistance - gt.position.z);
+    // トンネル内は天井を突き抜けるので出さない
+    gt.visible = gd < TUNNEL_START - 6 || gd > TUNNEL_END + 6;
+    if (gt.userData.sign) {
+      const si = sectionIndexAt(gd);
+      if (si !== gt.userData.signSection) {
+        gt.userData.signSection = si;
+        gt.userData.sign.material.map = sectionSignTexs[si][gt.userData.signSlot];
+      }
+    }
+  }
   const lapD = state.lapDistance;
 
   // ランドマーク：周回距離上の固定位置に配置（1周で1回だけ登場）
@@ -980,6 +1116,9 @@ export function updateBayshore(dt, elapsed, dz) {
   placeOnCourse(mechaStatue, LANDMARK_COURSE_POS.mecha, lapD, 70);
   placeOnCourse(ferrisWheel, LANDMARK_COURSE_POS.ferris, lapD, 110);
   placeTokyoTower(lapD);
+  updateBayshoreLandmarks(dt, elapsed, lapD);
+  if (bridges[0].visible) updateRainbowLights(elapsed);
+  if (ferrisWheel.visible) updateFerrisLights(elapsed);
 
   // 沿道ホテル群（フィラー）：480mでループしつつ、セクションとランドマーク周辺で出し分け
   for (let i = 0; i < bayshoreBuildings.length; i++) {

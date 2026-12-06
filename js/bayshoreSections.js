@@ -53,11 +53,11 @@ export const BAYSHORE_SECTIONS = [
     slope: () => 0.00004
   },
   {
-    // Step 4 でトンネル化予定（現状は海上高架のまま、ほぼフラット）
+    // 海底トンネル：下って上るV字勾配（トンネル内は水面を隠すので水面下限を解除）
     key: 'tunnel', label: 'TOKYO PORT TUNNEL', name: '東京港トンネル',
-    start: 3100, end: 3600, hotels: false,
-    curve: () => 0.00012,
-    slope: () => 0.0
+    start: 3100, end: 3600, hotels: false, dip: true,
+    curve: () => 0.00010,
+    slope: (t) => -0.00012 * Math.cos(Math.PI * t)
   },
   {
     key: 'wangan', label: 'WANGAN', name: '湾岸線',
@@ -71,6 +71,9 @@ export const BAYSHORE_SECTIONS = [
 export const LANDMARK_COURSE_POS = {
   // 東京タワー：視差で遠景として近づき、この周回距離から等速で後方へ流れる
   tokyoTowerPass: 1500,
+  warehouse: 260,
+  convention: 2900,
+  terminal: 3720,
   bridge: 1180,
   liberty: 1640,
   fuji: 1920,
@@ -116,7 +119,20 @@ export function computeBayshoreCurvature(lapDistance) {
     sy = prev.slope(1) + (sy - prev.slope(1)) * k;
   }
   _curve.curveX = cx;
-  // 水面下に沈まない下限（従来と同じ）
-  _curve.slopeY = Math.max(-0.000035, sy);
+  // 水面下に沈まない下限（従来と同じ）。トンネル区間のみ解除
+  _curve.slopeY = sec.dip ? sy : Math.max(-0.000035, sy);
   return _curve;
+}
+
+// -------------------------------------------------------------------------
+// 周回距離上の固定位置にオブジェクトを置く
+// -------------------------------------------------------------------------
+export const COURSE_AHEAD = 720; // フォグで見えなくなる距離より奥から出現させる
+
+// coursePos(周回距離) にあるオブジェクトを、現在の lapD に対する前方距離へ配置
+export function placeOnCourse(obj, coursePos, lapD, behind) {
+  let rel = wrapLap(coursePos - lapD);
+  if (rel > BAYSHORE_LAP - behind) rel -= BAYSHORE_LAP;
+  obj.visible = rel < COURSE_AHEAD;
+  if (obj.visible) obj.position.z = -rel;
 }

@@ -28,11 +28,12 @@ import {
   roadTexture,
   updateWater
 } from './environment.js';
-import { updateBayshore, getBayshoreSectionLabel } from './bayshore.js';
+import { updateBayshore, getBayshoreSectionLabel, getBayshoreTunnelProgress } from './bayshore.js';
 import { updateShinjuku, updateShinjukuVision } from './shinjuku.js';
 import { updateAtami } from './atami.js';
 import { updateTraffic, trafficCars } from './traffic.js';
 import { rainSystem, updateEvents } from './events.js';
+import { setRadioMuffle } from './radio.js';
 import { radioState } from './radio.js';
 import {
   initCockpit,
@@ -250,8 +251,12 @@ function animate() {
   }
 
   // 5. ロケーション別オブジェクト更新
+  let tunnelP = -1;
   if (state.location === 'bayshore') {
     updateBayshore(dt, elapsed, dz);
+    // 東京港トンネル：V字の下り区間は水面を隠し、雨を止め、ラジオをこもらせる
+    tunnelP = getBayshoreTunnelProgress();
+    waterPlane.visible = !(tunnelP >= 0 && tunnelP < 0.6);
   } else if (state.location === 'atami') {
     updateAtami(dt, elapsed, dz);
   } else {
@@ -259,6 +264,9 @@ function animate() {
   }
 
   // 6. ランダムヘリ＆航空機＆雨＆花火
+  const inTunnel = tunnelP >= 0;
+  rainSystem.visible = MOODS[state.mood].showRain && !inTunnel;
+  setRadioMuffle(inTunnel ? Math.min(1, tunnelP * 12, (1 - tunnelP) * 12) * 0.85 : 0);
   updateEvents(dt, elapsed, dz);
 
   // 7. カメラ追従（カーブ先読み＆バンク角連動＆スマホ画角最適化）
