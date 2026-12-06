@@ -99,4 +99,3 @@ export function addAtlasQuad(list, rect, width, height, x, y, z, facing) {
   geo.translate(x, y, z);
   list.push(geo);
 }
-
