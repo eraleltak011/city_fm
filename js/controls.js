@@ -192,8 +192,55 @@ export function applyLocation(locKey, withTransition = false) {
   }, 650);
 }
 
+export function setCameraMode(mode, showNotification = true) {
+  state.cameraMode = mode;
+  state.orbitYaw = 0;
+  if (mode === 'highway') {
+    state.orbitPitch = -0.06;
+  } else if (mode === 'cockpit') {
+    state.orbitPitch = -0.01;
+  } else {
+    state.orbitPitch = 0.08;
+  }
+  document.querySelectorAll('.cam-btn').forEach(b => {
+    b.classList.toggle('pill-active', b.dataset.cam === mode);
+  });
+
+  // ヘッダーのクイック視点ボタンの表示更新
+  const quickCamIcon = document.getElementById('quick-cam-icon');
+  const quickCamName = document.getElementById('quick-cam-name');
+  if (quickCamIcon && quickCamName) {
+    if (mode === 'cockpit') {
+      quickCamIcon.textContent = '🚗';
+      quickCamName.textContent = 'ドライブ';
+    } else {
+      quickCamIcon.textContent = '🏁';
+      quickCamName.textContent = '運転席';
+    }
+  }
+
+  if (showNotification) {
+    const names = {
+      highway: '🚗 ドライブ視点',
+      cockpit: '🏁 運転席（コックピット視点）',
+      aerial: '🚁 俯瞰パノラマ視点',
+      bayside: '🌊 サイドビュー視点'
+    };
+    if (names[mode]) showToast(names[mode]);
+  }
+}
+
 // DOMイベント登録
 export function initControls() {
+  // ヘッダーのクイック視点切替ボタン（運転席 ⇄ ドライブのトグル）
+  const quickCamBtn = document.getElementById('quick-camera-btn');
+  if (quickCamBtn) {
+    quickCamBtn.addEventListener('click', () => {
+      const nextMode = state.cameraMode === 'cockpit' ? 'highway' : 'cockpit';
+      setCameraMode(nextMode, true);
+    });
+  }
+
   document.querySelectorAll('.loc-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const targetLoc = btn.dataset.location;
@@ -210,10 +257,7 @@ export function initControls() {
 
   document.querySelectorAll('.cam-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      state.cameraMode = btn.dataset.cam;
-      state.orbitYaw = 0;
-      state.orbitPitch = btn.dataset.cam === 'highway' ? -0.06 : 0.08;
-      document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('pill-active', b.dataset.cam === state.cameraMode));
+      setCameraMode(btn.dataset.cam, true);
     });
   });
 
@@ -433,14 +477,9 @@ export function initControls() {
       }, 750);
     }
 
-    // 2. カメラをハイウェイ（通常ドライブ視点）へ切り替え
-    // main.js の lerp により、俯瞰の上空から自車後方へスーッと吸い込まれるようにダイブイン！
-    state.cameraMode = 'highway';
-    state.orbitYaw = 0;
-    state.orbitPitch = -0.06;
-    document.querySelectorAll('.cam-btn').forEach(b => {
-      b.classList.toggle('pill-active', b.dataset.cam === 'highway');
-    });
+    // 2. カメラを運転席（コックピット視点）へ切り替え
+    // main.js の lerp により、俯瞰の上空から運転席の中へスーッと吸い込まれるようにダイブイン！
+    setCameraMode('cockpit', false);
 
     // 3. メインHUDを表示＆アクティブ化
     if (hudLayer) {
@@ -554,6 +593,11 @@ export function initControls() {
       return;
     }
     if (e.key.toLowerCase() === 'l') applyLocation(state.location === 'bayshore' ? 'shinjuku' : 'bayshore', true);
+    else if (e.key.toLowerCase() === 'c') {
+      const camModes = ['highway', 'cockpit', 'aerial', 'bayside'];
+      const nextIdx = (camModes.indexOf(state.cameraMode) + 1) % camModes.length;
+      setCameraMode(camModes[nextIdx], true);
+    }
     else if (e.key.toLowerCase() === 'm') { state.isRadioOn ? turnRadioOff() : turnRadioOn(state.radioBand); }
     else if (e.key.toLowerCase() === 'f') {
       const keys = ['cyber', 'vhs', 'static', 'glitch', 'nostalgia', 'arcade', 'tokyo_static', 'glitch_arcade', 'none'];

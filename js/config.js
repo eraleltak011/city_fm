@@ -19,8 +19,8 @@ export const CONFIG = {
   LOOP_DEPTH: 480,
   LAP_DISTANCE: 1680,
   TRAFFIC_COUNT: 18,
-  RAIN_COUNT: isMobileDevice ? 520 : 900,
-  MAX_DPR: isMobileDevice ? 1.25 : 1.5
+  RAIN_COUNT: 900,
+  MAX_DPR: 2.0
 };
 
 export const MOODS = {

@@ -513,6 +513,40 @@ input[type="range"].neon-slider::-webkit-slider-thumb {
   box-shadow: 0 0 10px #ff71ce, 0 0 4px #ffd166;
 }
 
+/* =========================================================================
+   スマホ・モバイル縦画面最適化スタイル
+   ========================================================================= */
+#hud-layer {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-left: max(0.5rem, env(safe-area-inset-left));
+  padding-right: max(0.5rem, env(safe-area-inset-right));
+}
+
+/* クイック視点切替ボタンのネオンパルス */
+#quick-camera-btn {
+  background: linear-gradient(135deg, rgba(255, 113, 206, 0.22) 0%, rgba(14, 9, 32, 0.85) 100%);
+  border-color: rgba(255, 113, 206, 0.55);
+  box-shadow: 0 0 14px rgba(255, 113, 206, 0.35);
+}
+#quick-camera-btn:hover, #quick-camera-btn:active {
+  background: linear-gradient(135deg, rgba(255, 113, 206, 0.45) 0%, rgba(1, 205, 254, 0.35) 100%);
+  border-color: #ff71ce;
+  box-shadow: 0 0 20px rgba(255, 113, 206, 0.65);
+}
+
+/* スマホ横幅が狭い端末でのヘッダーボタン折り返し・はみ出し防止 */
+@media (max-width: 480px) {
+  #header-logo-badge {
+    padding-left: 0.375rem;
+    padding-right: 0.375rem;
+  }
+  .quick-location-toggle, #quick-camera-btn, .fm-deck-power-btn {
+    padding-left: 0.375rem !important;
+    padding-right: 0.375rem !important;
+  }
+}
+
 
 
 

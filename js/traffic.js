@@ -91,9 +91,81 @@ function createTailRibTexture() {
   return tex;
 }
 
+function createWheelFaceTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#11161c';
+  ctx.fillRect(0, 0, 256, 256);
+
+  const face = ctx.createRadialGradient(128, 128, 18, 128, 128, 122);
+  face.addColorStop(0, '#1b222a');
+  face.addColorStop(0.72, '#333d46');
+  face.addColorStop(0.9, '#7d8991');
+  face.addColorStop(1, '#252b31');
+  ctx.fillStyle = face;
+  ctx.beginPath();
+  ctx.arc(128, 128, 122, 0, Math.PI * 2);
+  ctx.fill();
+
+  for (let i = 0; i < 5; i++) {
+    ctx.save();
+    ctx.translate(128, 128);
+    ctx.rotate((Math.PI * 2 * i) / 5);
+    ctx.beginPath();
+    ctx.moveTo(-12, -15);
+    ctx.lineTo(12, -15);
+    ctx.lineTo(15, -89);
+    ctx.lineTo(8, -108);
+    ctx.lineTo(-7, -108);
+    ctx.lineTo(-14, -89);
+    ctx.closePath();
+    const spoke = ctx.createLinearGradient(-12, 0, 12, 0);
+    spoke.addColorStop(0, '#727f88');
+    spoke.addColorStop(0.38, '#d7dfe2');
+    spoke.addColorStop(0.62, '#f1f4f2');
+    spoke.addColorStop(1, '#56616a');
+    ctx.fillStyle = spoke;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(14, 19, 24, 0.9)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.strokeStyle = '#bac4c9';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(128, 128, 115, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = '#89959d';
+  ctx.beginPath();
+  ctx.arc(128, 128, 31, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#30383f';
+  ctx.beginPath();
+  ctx.arc(128, 128, 20, 0, Math.PI * 2);
+  ctx.fill();
+
+  for (let i = 0; i < 5; i++) {
+    const a = (Math.PI * 2 * i) / 5 - Math.PI / 2;
+    ctx.fillStyle = '#c8d0d4';
+    ctx.beginPath();
+    ctx.arc(128 + Math.cos(a) * 26, 128 + Math.sin(a) * 26, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
 // 車両共有マテリアル
-const wheelTireMat = new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.92, metalness: 0.08 });
-const wheelRimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.92 });
+const wheelTireMat = new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.94, metalness: 0.03 });
+const wheelTreadMat = new THREE.MeshStandardMaterial({ color: 0x202327, roughness: 0.98, metalness: 0 });
+const wheelRimMat = new THREE.MeshStandardMaterial({ map: createWheelFaceTexture(), color: 0xf1f5f6, roughness: 0.26, metalness: 0.82 });
 const wheelDiscMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.35, metalness: 0.8 });
 const blackTrimMat = new THREE.MeshStandardMaterial({ color: 0x16181f, roughness: 0.68, metalness: 0.15 });
 const chromeTrimMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.12, metalness: 0.96 });
@@ -108,20 +180,51 @@ const busUpperMat = new THREE.MeshStandardMaterial({ color: 0xf8f9fc, roughness:
 const busLowerMat = new THREE.MeshStandardMaterial({ color: 0x164670, roughness: 0.28, metalness: 0.52 });
 const taxiLanternMat = makeHDRNeonMat(0x01cdfe, 2.2); // 東京タクシーの青色行灯
 
-// ホイール追加ヘルパー（アルミリム＋スポークディスク＋センターキャップ）
+// ホイール追加ヘルパー（丸いタイヤ断面＋立体トレッド＋5本スポーク）
 function addWheel(group, x, y, z, r = 0.35, w = 0.24) {
   const wg = new THREE.Group();
-  const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 14), wheelTireMat);
-  tire.rotation.z = Math.PI / 2;
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.64, r * 0.64, w + 0.02, 12), wheelRimMat);
+  const tireProfile = [
+    new THREE.Vector2(r * 0.58, -w * 0.50),
+    new THREE.Vector2(r * 0.78, -w * 0.49),
+    new THREE.Vector2(r * 0.91, -w * 0.42),
+    new THREE.Vector2(r * 0.98, -w * 0.25),
+    new THREE.Vector2(r, 0),
+    new THREE.Vector2(r * 0.98, w * 0.25),
+    new THREE.Vector2(r * 0.91, w * 0.42),
+    new THREE.Vector2(r * 0.78, w * 0.49),
+    new THREE.Vector2(r * 0.58, w * 0.50)
+  ];
+  const tireGeo = new THREE.LatheGeometry(tireProfile, 32);
+  tireGeo.rotateZ(Math.PI / 2);
+  const tire = new THREE.Mesh(tireGeo, wheelTireMat);
+
+  const treadGeo = new THREE.BoxGeometry(w * 0.46, r * 0.045, r * 0.18);
+  const tread = new THREE.InstancedMesh(treadGeo, wheelTreadMat, 28);
+  const treadPose = new THREE.Object3D();
+  for (let i = 0; i < 28; i++) {
+    const angle = (Math.PI * 2 * i) / 28;
+    treadPose.position.set(0, Math.cos(angle) * r * 0.985, Math.sin(angle) * r * 0.985);
+    treadPose.rotation.set(angle, 0, 0);
+    treadPose.updateMatrix();
+    tread.setMatrixAt(i, treadPose.matrix);
+  }
+  tread.instanceMatrix.needsUpdate = true;
+
+  const rim = new THREE.Mesh(
+    new THREE.CylinderGeometry(r * 0.64, r * 0.64, w * 0.76, 32, 1),
+    [wheelTireMat, wheelRimMat, wheelRimMat]
+  );
   rim.rotation.z = Math.PI / 2;
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.46, r * 0.46, w + 0.03, 10), wheelDiscMat);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.48, r * 0.48, w * 0.80, 24), wheelDiscMat);
   disc.rotation.z = Math.PI / 2;
-  const centerCap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.16, r * 0.16, w + 0.04, 8), chromeTrimMat);
+  const centerCap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.16, r * 0.16, w * 0.90, 16), chromeTrimMat);
   centerCap.rotation.z = Math.PI / 2;
 
-  wg.add(tire, rim, disc, centerCap);
+  wg.add(tire, tread, disc, rim, centerCap);
   wg.position.set(x, y, z);
+  if (!group.userData.wheels) group.userData.wheels = [];
+  wg.userData.radius = r;
+  group.userData.wheels.push(wg);
   group.add(wg);
 }
 
@@ -517,6 +620,7 @@ export function createTrafficCar(index) {
   g.position.set(CONFIG.LANE_X[laneIdx], 0.02, -index * 26 - 25);
   g.userData = {
     index,
+    wheels: g.userData.wheels || [],
     type,
     laneIdx,
     targetLaneIdx: laneIdx,
@@ -549,6 +653,13 @@ export function updateTraffic(dt, elapsed, speedMps, playerZ = 5.2) {
   for (let i = 0; i < trafficCars.length; i++) {
     const car = trafficCars[i];
     const ud = car.userData;
+
+    // タイヤの回転を車速と連動させ、ホイールに走行感を出す
+    const wheelDirection = ud.isOncoming ? -1 : 1;
+    for (let wheelIndex = 0; wheelIndex < ud.wheels.length; wheelIndex++) {
+      const wheel = ud.wheels[wheelIndex];
+      wheel.rotation.x += wheelDirection * ud.speed * dt / wheel.userData.radius;
+    }
 
     // 1. 縦方向（Z軸）移動とラップ循環
     if (ud.isOncoming) {
@@ -583,33 +694,55 @@ export function updateTraffic(dt, elapsed, speedMps, playerZ = 5.2) {
       }
     }
 
-    // 2. 自律車線変更 & 前方低速車（バス・トラック等）の追越AI
+    // 2. 自律車線変更 & 前方低速車（バス・トラック等）の追越AI & 追突貫通防止
     if (!ud.isOncoming) {
       const isCruisingLane = (ud.laneIdx === 0);
       const isPassingLane = (ud.laneIdx === 1);
 
-      if (ud.laneIdx === ud.targetLaneIdx) {
-        // 同一レーン前方の先行車を探す
-        let leaderDist = 999;
-        let leaderSpeed = 999;
-        for (let j = 0; j < trafficCars.length; j++) {
-          if (i === j) continue;
-          const other = trafficCars[j];
-          if (other.userData.isOncoming) continue;
-          if (other.userData.targetLaneIdx === ud.laneIdx || other.userData.laneIdx === ud.laneIdx) {
-            const dz = car.position.z - other.position.z;
-            if (dz > 0 && dz < leaderDist) {
-              leaderDist = dz;
-              leaderSpeed = other.userData.speed;
-            }
+      // 同一レーン前方の先行車（他車およびプレイヤー自車）を探す
+      let leaderDist = 999;
+      let leaderSpeed = 999;
+
+      // プレイヤー自車との位置確認（自車が前方または自車レーンにいる場合）
+      const playerLane = state.laneIndex;
+      const isPlayerInSameLane = (playerLane === ud.laneIdx || playerLane === ud.targetLaneIdx || Math.abs(CONFIG.LANE_X[playerLane] - car.position.x) < 2.8);
+      if (isPlayerInSameLane) {
+        // 自車（playerZ = 5.2）がトラフィック車の前方にいる場合（car.position.z < playerZ）
+        const dzPlayer = playerZ - car.position.z;
+        if (dzPlayer > 0 && dzPlayer < leaderDist) {
+          leaderDist = dzPlayer;
+          leaderSpeed = speedMps;
+        }
+      }
+
+      // 他のトラフィック車との車間確認
+      for (let j = 0; j < trafficCars.length; j++) {
+        if (i === j) continue;
+        const other = trafficCars[j];
+        if (other.userData.isOncoming) continue;
+        const isSameLane = (other.userData.targetLaneIdx === ud.laneIdx || other.userData.laneIdx === ud.laneIdx || Math.abs(other.position.x - car.position.x) < 2.6);
+        if (isSameLane) {
+          const dz = other.position.z - car.position.z; // dz > 0 が前方
+          if (dz > 0 && dz < leaderDist) {
+            leaderDist = dz;
+            leaderSpeed = other.userData.speed;
           }
         }
+      }
 
-        // 前方に遅い車（トラック・バス等）がいる場合、追越ファストレーン（レーン1）へウインカーを出して車線変更！
-        if (isCruisingLane && leaderDist > 6 && leaderDist < 44 && ud.speed > leaderSpeed) {
+      // 【衝突・貫通防止ブレーキ】車体が長いトラック・バス（type 4, 5）は22m、一般車は16m以内で強制減速
+      const collisionStopDist = (ud.type >= 4) ? 22 : 16;
+      if (leaderDist < collisionStopDist) {
+        ud.speed = Math.min(ud.speed, Math.max(8, leaderSpeed * 0.95));
+        ud.isBraking = true;
+      }
+
+      if (ud.laneIdx === ud.targetLaneIdx) {
+        // 前方に遅い車（トラック・バス等）がいる場合、追越ファストレーン（レーン1）へ安全に車線変更！
+        if (isCruisingLane && leaderDist > 6 && leaderDist < 50 && ud.speed >= leaderSpeed * 0.95) {
           let lane1Safe = true;
           // プレイヤーとの位置確認
-          if (state.laneIndex === 1 && Math.abs(playerZ - car.position.z) < 28) {
+          if (state.laneIndex === 1 && Math.abs(playerZ - car.position.z) < 32) {
             lane1Safe = false;
           }
           if (lane1Safe) {
@@ -618,7 +751,9 @@ export function updateTraffic(dt, elapsed, speedMps, playerZ = 5.2) {
               const other = trafficCars[j];
               if (other.userData.isOncoming) continue;
               if (other.userData.targetLaneIdx === 1 || other.userData.laneIdx === 1) {
-                if (Math.abs(car.position.z - other.position.z) < 26) {
+                // トラック等の大型車がいる場合は32m、一般車は26mの安全マージン
+                const safeGap = (other.userData.type >= 4 || ud.type >= 4) ? 32 : 26;
+                if (Math.abs(car.position.z - other.position.z) < safeGap) {
                   lane1Safe = false;
                   break;
                 }
@@ -629,19 +764,15 @@ export function updateTraffic(dt, elapsed, speedMps, playerZ = 5.2) {
           if (lane1Safe) {
             ud.targetLaneIdx = 1;
             ud.signalTimer = 2.4;
-          } else if (leaderDist < 18) {
-            // 安全に車線変更できない場合は車間を維持して減速
-            ud.speed = Math.max(leaderSpeed * 0.96, ud.speed - dt * 12);
-            ud.isBraking = true;
           }
         }
 
-        // 追越車線（レーン1）にいて前方がクリアな場合、走行車線（レーン0）へ復帰
+        // 追越車線（レーン1）にいて前方がクリアな場合、走行車線（レーン0）へ安全復帰
         if (isPassingLane && ud.type !== 1) { // クーペは高速維持
           ud.laneChangeTimer -= dt;
           if (ud.laneChangeTimer <= 0) {
             let lane0Safe = true;
-            if (state.laneIndex === 0 && Math.abs(playerZ - car.position.z) < 24) {
+            if (state.laneIndex === 0 && Math.abs(playerZ - car.position.z) < 28) {
               lane0Safe = false;
             }
             if (lane0Safe) {
@@ -650,7 +781,8 @@ export function updateTraffic(dt, elapsed, speedMps, playerZ = 5.2) {
                 const other = trafficCars[j];
                 if (other.userData.isOncoming) continue;
                 if (other.userData.targetLaneIdx === 0 || other.userData.laneIdx === 0) {
-                  if (Math.abs(car.position.z - other.position.z) < 26) {
+                  const safeGap = (other.userData.type >= 4 || ud.type >= 4) ? 32 : 26;
+                  if (Math.abs(car.position.z - other.position.z) < safeGap) {
                     lane0Safe = false;
                     break;
                   }
@@ -663,26 +795,63 @@ export function updateTraffic(dt, elapsed, speedMps, playerZ = 5.2) {
               ud.signalTimer = 2.2;
               ud.laneChangeTimer = 10 + Math.random() * 15;
             } else {
-              ud.laneChangeTimer = 3.5;
+              ud.laneChangeTimer = 3.0;
             }
           }
         } else if (isCruisingLane && ud.type <= 1) {
-          // 普通乗用車・クーペの時折の自律追越レーンチェンジ
+          // 普通乗用車・クーペの時折の自律追越レーンチェンジ（安全確認を徹底）
           ud.laneChangeTimer -= dt;
           if (ud.laneChangeTimer <= 0) {
-            ud.targetLaneIdx = 1;
-            ud.signalTimer = 2.4;
-            ud.laneChangeTimer = 14 + Math.random() * 18;
+            let safeToPass = true;
+            if (state.laneIndex === 1 && Math.abs(playerZ - car.position.z) < 30) safeToPass = false;
+            if (safeToPass) {
+              for (let j = 0; j < trafficCars.length; j++) {
+                if (i === j) continue;
+                const other = trafficCars[j];
+                if (other.userData.isOncoming) continue;
+                if (other.userData.targetLaneIdx === 1 || other.userData.laneIdx === 1) {
+                  if (Math.abs(car.position.z - other.position.z) < 28) {
+                    safeToPass = false; break;
+                  }
+                }
+              }
+            }
+            if (safeToPass) {
+              ud.targetLaneIdx = 1;
+              ud.signalTimer = 2.4;
+              ud.laneChangeTimer = 14 + Math.random() * 18;
+            } else {
+              ud.laneChangeTimer = 4.0;
+            }
           }
         }
       }
 
-      // 減速後の速度復帰
+      // 減速後の自然な速度復帰
       if (!ud.isBraking && ud.speed < ud.baseSpeed) {
         ud.speed = Math.min(ud.baseSpeed, ud.speed + dt * 4.5);
       }
       ud.isBraking = false;
     } else {
+      // 対向車の前走車車間維持＆衝突防止
+      let oncomingLeaderDist = 999;
+      let oncomingLeaderSpeed = 999;
+      for (let j = 0; j < trafficCars.length; j++) {
+        if (i === j) continue;
+        const other = trafficCars[j];
+        if (!other.userData.isOncoming) continue;
+        if (other.userData.targetLaneIdx === ud.laneIdx || other.userData.laneIdx === ud.laneIdx) {
+          const dz = other.position.z - car.position.z;
+          if (dz > 0 && dz < oncomingLeaderDist) {
+            oncomingLeaderDist = dz;
+            oncomingLeaderSpeed = other.userData.speed;
+          }
+        }
+      }
+      if (oncomingLeaderDist < ((ud.type >= 4) ? 22 : 16)) {
+        ud.speed = Math.min(ud.speed, Math.max(8, oncomingLeaderSpeed * 0.95));
+      }
+
       // 対向車の自律レーンチェンジ（レーン2↔3の時折の車線変更）
       if (ud.laneIdx === ud.targetLaneIdx && ud.type <= 3) {
         ud.laneChangeTimer -= dt;

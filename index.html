@@ -145,7 +145,7 @@
 
       <!-- スマホ・PC共通 右上コントロール群 -->
       <div class="flex items-center gap-1 sm:gap-2 shrink-0 pointer-events-auto ml-auto">
-        <!-- 1. エリア直接切替ボタン（スマホでも右上に常時配置） -->
+        <!-- 1. エリア直接切替ボタン -->
         <button id="quick-location-btn" type="button" class="quick-location-toggle city-glass hover:border-cyan-300/80 active:scale-95 transition-all px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl sm:rounded-2xl flex items-center gap-1 sm:gap-1.5 border border-cyan-400/50 cursor-pointer shadow-lg shadow-cyan-500/20 group whitespace-nowrap" title="エリア切替（湾岸お台場 ⇄ 新宿）">
           <span id="quick-loc-icon" class="text-xs sm:text-sm group-hover:scale-110 transition-transform">🌉</span>
           <div class="flex flex-col text-left leading-none">
@@ -155,20 +155,34 @@
           <span class="text-[9px] sm:text-[10px] text-cyan-300/70 font-mono group-hover:translate-x-0.5 transition-transform">⇄</span>
         </button>
 
-        <!-- 2. スピード＆周回メーター（大画面用） -->
-        <div class="hidden md:flex city-glass px-2.5 py-1.5 rounded-2xl items-center gap-2 border border-cyan-400/25">
-          <div class="flex items-baseline gap-1">
-            <span id="speed-readout" class="font-display text-sm font-extrabold text-cyan-300 tabular-nums">60</span>
-            <span class="text-[7.5px] font-bold tracking-wider text-pink-300">KM/H</span>
+        <!-- 2. クイック視点切替ボタン（ワンタップで運転席 ⇄ ドライブ切り替え） -->
+        <button id="quick-camera-btn" type="button" class="city-glass hover:border-pink-300/80 active:scale-95 transition-all px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl sm:rounded-2xl flex items-center gap-1 sm:gap-1.5 border border-pink-400/40 cursor-pointer shadow-lg whitespace-nowrap group" title="視点切替（🏁 運転席 ⇄ 🚗 ドライブ）">
+          <span id="quick-cam-icon" class="text-xs sm:text-sm group-hover:scale-110 transition-transform">🚗</span>
+          <div class="flex flex-col text-left leading-none">
+            <span class="hidden sm:inline text-[7px] font-mono font-bold tracking-widest text-pink-300 uppercase">VIEW</span>
+            <span id="quick-cam-name" class="text-[10px] sm:text-xs font-black text-white tracking-wider truncate">ドライブ</span>
           </div>
-          <span class="h-3 w-[1px] bg-white/20"></span>
-          <div class="flex flex-col leading-none">
-            <span id="lap-readout" class="font-display text-[10px] font-black text-amber-300 tabular-nums">LAP 1</span>
-            <span id="lap-pct-readout" class="font-mono text-[8px] text-cyan-200/80 tabular-nums mt-0.5">0% LOOP</span>
+        </button>
+
+        <!-- 3. スピード＆周回メーター（大画面用） -->
+        <div class="hidden md:flex flex-col gap-1 city-glass px-2.5 py-1.5 rounded-2xl border border-cyan-400/25">
+          <div class="flex items-center justify-center gap-2">
+            <div class="flex items-baseline gap-1">
+              <span id="speed-readout" class="font-display text-sm font-extrabold text-cyan-300 tabular-nums">60</span>
+              <span class="text-[7.5px] font-bold tracking-wider text-pink-300">KM/H</span>
+            </div>
+            <span class="h-3 w-[1px] bg-white/20"></span>
+            <div class="flex flex-col leading-none">
+              <span id="lap-readout" class="font-display text-[10px] font-black text-amber-300 tabular-nums">LAP 1</span>
+              <span id="lap-pct-readout" class="font-mono text-[8px] text-cyan-200/80 tabular-nums mt-0.5">0% LOOP</span>
+            </div>
           </div>
+          <button type="button" data-cam="cockpit" class="cam-btn pill-active flex items-center justify-center gap-1 py-1 px-2 rounded-lg text-[9px] font-bold text-pink-200 hover:text-white border border-pink-300/25 transition-all cursor-pointer whitespace-nowrap" title="運転席コックピット視点">
+            <span aria-hidden="true">🏁</span><span>コックピット表示</span>
+          </button>
         </div>
 
-        <!-- 3. ラジオ電源ON/OFFボタン（純粋な電源トグル） -->
+        <!-- 4. ラジオ電源ON/OFFボタン -->
         <button id="radio-power-btn" type="button" class="fm-deck-power-btn active:scale-95 transition-all px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl sm:rounded-2xl flex items-center gap-1 sm:gap-1.5 cursor-pointer shadow-lg whitespace-nowrap group" title="FMラジオ 電源ON/OFF">
           <span id="radio-power-icon" class="text-xs sm:text-sm text-pink-400 group-hover:scale-110 transition-transform font-bold font-mono">⏻</span>
           <div class="flex flex-col text-left leading-none">
@@ -183,20 +197,20 @@
           </span>
         </button>
 
-        <!-- 4. ラジオ詳細パネル開閉ボタン（VFDチューナー・選局） -->
-        <button id="radio-detail-btn" type="button" class="city-glass hover:bg-white/10 active:scale-95 transition-all px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl sm:rounded-2xl text-cyan-200 border border-cyan-400/35 cursor-pointer flex items-center gap-1 shadow-lg" title="ラジオ詳細・選局パネルを開く">
+        <!-- 5. ラジオ詳細パネル開閉ボタン（中大画面用） -->
+        <button id="radio-detail-btn" type="button" class="hidden sm:flex city-glass hover:bg-white/10 active:scale-95 transition-all px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-xl sm:rounded-2xl text-cyan-200 border border-cyan-400/35 cursor-pointer items-center gap-1 shadow-lg" title="ラジオ詳細・選局パネルを開く">
           <span class="text-xs sm:text-sm">📻</span>
-          <span class="text-[9px] sm:text-[10px] font-display font-bold text-cyan-300 hidden xs:inline">詳細</span>
+          <span class="text-[9px] sm:text-[10px] font-display font-bold text-cyan-300">詳細</span>
         </button>
 
-        <!-- 5. パネル開閉（PC専用：上部メニューの開閉トグル） -->
+        <!-- 6. パネル開閉（PC専用：上部メニューの開閉トグル） -->
         <button id="toggle-panel-btn" type="button" class="hidden md:flex city-glass hover:bg-white/10 active:scale-95 transition-all p-2 rounded-2xl text-cyan-200 border border-white/15 cursor-pointer" title="操作メニューの開閉">
           <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
           </svg>
         </button>
 
-        <!-- 6. Zenモード -->
+        <!-- 7. Zenモード -->
         <button id="zen-btn" type="button" class="city-glass hover:bg-white/10 active:scale-95 transition-all p-1.5 sm:p-2 rounded-xl sm:rounded-2xl text-pink-200 border border-white/15 cursor-pointer" title="HUDを隠して全画面鑑賞">
           <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -210,9 +224,9 @@
     <div id="mobile-top-ui" class="top-nav-container flex flex-col pointer-events-auto mt-1 sm:mt-2 w-full max-w-lg sm:max-w-xl md:max-w-2xl mx-auto relative z-20">
       <!-- 上部メニューボタンバー -->
       <div class="city-glass rounded-2xl p-1 sm:p-1.5 flex items-center justify-between gap-1 shadow-xl border border-pink-400/35 backdrop-blur-xl">
-        <button type="button" data-mobile-menu="filter" class="mobile-menu-tab flex-1 py-1.5 sm:py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white flex items-center justify-center gap-1 transition-all whitespace-nowrap cursor-pointer">
-          <span class="text-xs sm:text-sm">⚡</span>
-          <span>フィルタ</span>
+        <button type="button" data-mobile-menu="camera" class="mobile-menu-tab flex-1 py-1.5 sm:py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold text-pink-300 hover:text-white flex items-center justify-center gap-1 transition-all whitespace-nowrap cursor-pointer">
+          <span class="text-xs sm:text-sm">🏁</span>
+          <span>視点</span>
         </button>
         <button type="button" data-mobile-menu="location" class="mobile-menu-tab flex-1 py-1.5 sm:py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white flex items-center justify-center gap-1 transition-all whitespace-nowrap cursor-pointer" title="タップで即座にエリア切替">
           <span id="mobile-loc-tab-icon" class="text-xs sm:text-sm">🌉</span>
@@ -223,9 +237,9 @@
           <span class="text-xs sm:text-sm">🌃</span>
           <span>ムード</span>
         </button>
-        <button type="button" data-mobile-menu="camera" class="mobile-menu-tab flex-1 py-1.5 sm:py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white flex items-center justify-center gap-1 transition-all whitespace-nowrap cursor-pointer">
-          <span class="text-xs sm:text-sm">🚗</span>
-          <span>視点</span>
+        <button type="button" data-mobile-menu="filter" class="mobile-menu-tab flex-1 py-1.5 sm:py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white flex items-center justify-center gap-1 transition-all whitespace-nowrap cursor-pointer">
+          <span class="text-xs sm:text-sm">⚡</span>
+          <span>フィルタ</span>
         </button>
         <button type="button" data-mobile-menu="radio" class="mobile-menu-tab flex-1 py-1.5 sm:py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white flex items-center justify-center gap-1 transition-all whitespace-nowrap cursor-pointer">
           <span class="text-xs sm:text-sm">📻</span>
@@ -288,10 +302,11 @@
             <span class="text-[10px] font-bold tracking-widest uppercase text-cyan-300">Camera & Speed / ドライブ設定</span>
             <button type="button" class="close-mobile-panel-btn text-[11px] text-slate-400 hover:text-white px-2 py-0.5 rounded-lg hover:bg-white/10 active:scale-95 cursor-pointer">✕ 閉じる</button>
           </div>
-          <div class="grid grid-cols-3 gap-1 bg-black/40 p-1 rounded-xl border border-white/10">
-            <button type="button" data-cam="highway" class="cam-btn pill-active py-2 px-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🚗 ドライブ</button>
-            <button type="button" data-cam="aerial" class="cam-btn py-2 px-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🚁 俯瞰</button>
-            <button type="button" data-cam="bayside" class="cam-btn py-2 px-1 rounded-lg text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌊 サイド</button>
+          <div class="grid grid-cols-4 gap-1 bg-black/40 p-1 rounded-xl border border-white/10">
+            <button type="button" data-cam="cockpit" class="cam-btn pill-active py-2 px-0.5 sm:px-1 rounded-lg text-[11px] sm:text-xs font-bold text-pink-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🏁 運転席</button>
+            <button type="button" data-cam="highway" class="cam-btn py-2 px-0.5 sm:px-1 rounded-lg text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🚗 ドライブ</button>
+            <button type="button" data-cam="aerial" class="cam-btn py-2 px-0.5 sm:px-1 rounded-lg text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🚁 俯瞰</button>
+            <button type="button" data-cam="bayside" class="cam-btn py-2 px-0.5 sm:px-1 rounded-lg text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌊 サイド</button>
           </div>
           <!-- スピード制御スライダー -->
           <div class="flex items-center justify-between gap-2.5 bg-black/40 px-2.5 py-1.5 rounded-xl border border-white/10">
@@ -520,10 +535,11 @@
               <span class="text-[10px] font-bold tracking-widest uppercase text-cyan-300/85">Camera & Cruise</span>
               <span class="speed-readout-label font-mono text-[9px] font-bold text-cyan-300 tabular-nums">60 KM/H</span>
             </div>
-            <div class="grid grid-cols-3 gap-1 bg-black/35 p-1 rounded-2xl border border-white/10">
-              <button type="button" data-cam="highway" class="cam-btn pill-active py-1.5 sm:py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🚗 ドライブ</button>
-              <button type="button" data-cam="aerial" class="cam-btn py-1.5 sm:py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🚁 俯瞰</button>
-              <button type="button" data-cam="bayside" class="cam-btn py-1.5 sm:py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌊 サイド</button>
+            <div class="grid grid-cols-4 gap-1 bg-black/35 p-1 rounded-2xl border border-white/10">
+              <button type="button" data-cam="cockpit" class="cam-btn pill-active py-1.5 sm:py-2 px-1 sm:px-1.5 rounded-xl text-[10px] sm:text-xs font-bold text-pink-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🏁 運転席</button>
+              <button type="button" data-cam="highway" class="cam-btn py-1.5 sm:py-2 px-1 sm:px-1.5 rounded-xl text-[10px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🚗 ドライブ</button>
+              <button type="button" data-cam="aerial" class="cam-btn py-1.5 sm:py-2 px-1 sm:px-1.5 rounded-xl text-[10px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🚁 俯瞰</button>
+              <button type="button" data-cam="bayside" class="cam-btn py-1.5 sm:py-2 px-1 sm:px-1.5 rounded-xl text-[10px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌊 サイド</button>
             </div>
             <div class="flex items-center gap-2 bg-black/35 px-2 py-1 rounded-xl border border-white/10 mt-0.5">
               <span class="text-[9px] font-bold text-pink-300 whitespace-nowrap">⚡ 速度</span>

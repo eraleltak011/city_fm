@@ -63,7 +63,7 @@ try {
   const toneMappingEffect = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
 
   const effects = [chromaEffect, vignetteEffect];
-  // モバイル・Androidでは重いSMAAエッジ検出パスをスキップして60FPSを維持
+  // モバイル・Androidでは重いSMAAエッジ検出パスをスキップして60FPSと確実な描画を維持
   if (!isMobileDevice) {
     effects.push(new SMAAEffect({ preset: SMAAPreset.MEDIUM }));
   }

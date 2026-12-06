@@ -36,11 +36,29 @@ import {
   applyMood,
   applyLocation
 } from './controls.js';
+import {
+  cockpitGroup,
+  buildCockpit,
+  updateCockpit,
+  updateCockpitLayout,
+  renderCockpitMirrors
+} from './cockpit.js';
+
+// コックピット初期化＆カメラへマウント
+buildCockpit(renderer);
+camera.add(cockpitGroup);
+scene.add(camera);
+updateCockpitLayout(window.innerWidth / window.innerHeight);
+
+// リサイズ時にコックピットレイアウトを更新
+window.addEventListener('resize', () => {
+  updateCockpitLayout(window.innerWidth / window.innerHeight);
+});
 
 // 空間曲率シェーダーの注入
 applyWorldCurvature(
   scene,
-  [skyDome, starField, retroSun, waterPlane, rainSystem],
+  [skyDome, starField, retroSun, waterPlane, rainSystem, cockpitGroup],
   Object.values(signalMats)
 );
 
@@ -127,10 +145,10 @@ function animate() {
     chromaEffect.offset.set(cOff, cOff * 0.5);
   }
 
-  // 3. 自車走行レーン（日本規格：自車が能動的に前方の他車を避けて車線変更・追越）
+  // 3. 自車走行レーン（日本規格：自車が能動的に前方の他車を避けて車線変更・スマート追越）
   const playerZ = 5.2;
 
-  // 自車線（現在のstate.laneIndex）の前方にいる車を探す
+  // 自車線（現在のstate.laneIndex）の前方にいる最も近い車を探す
   let carAheadCurrentLane = null;
   let minAheadDist = 999;
   for (let i = 0; i < trafficCars.length; i++) {
@@ -146,14 +164,16 @@ function animate() {
   }
 
   if (state.laneIndex === 0) {
-    // 左側走行車線（レーン0）を走行中：前方に車（距離46m以内）がいる場合、自車が右側ファストレーン（レーン1）へ車線変更！
-    if (carAheadCurrentLane && minAheadDist < 46) {
+    // 【走行車線（レーン0）走行中】
+    // 前方に車（距離52m以内）を検知した場合、追越ファストレーン（レーン1）へ緩やかに車線変更！
+    if (carAheadCurrentLane && minAheadDist < 52) {
       let lane1Safe = true;
       for (let i = 0; i < trafficCars.length; i++) {
         const car = trafficCars[i];
         if (car.userData.isOncoming) continue;
         if (car.userData.laneIdx === 1 || car.userData.targetLaneIdx === 1) {
-          if (Math.abs(playerZ - car.position.z) < 24) {
+          // ファストレーンの前後26mに他車がいなければ安全
+          if (Math.abs(playerZ - car.position.z) < 26) {
             lane1Safe = false;
             break;
           }
@@ -164,36 +184,44 @@ function animate() {
       }
     }
   } else if (state.laneIndex === 1) {
-    // ファストレーン（レーン1）で追越中：左側走行車線（レーン0）がクリアなら左車線へ復帰
-    let hasCarNearLane0 = false;
+    // 【ファストレーン（レーン1）で追越中】
+    // 左車線（レーン0）の安全確認：
+    // 1. 追い抜いた車を18m以上確実に引き離しているか（左サイドミラー・バックミラーでしっかり確認）
+    // 2. 左車線の前方45m以内に別の低速車がいないか（連続している場合はそのままファストレーンでまとめて追越！）
+    let lane0Clear = true;
     for (let i = 0; i < trafficCars.length; i++) {
       const car = trafficCars[i];
       if (car.userData.isOncoming) continue;
       if (car.userData.laneIdx === 0 || car.userData.targetLaneIdx === 0) {
         const dz = playerZ - car.position.z;
-        if (dz > -12 && dz < 22) {
-          hasCarNearLane0 = true;
+        // dz: 自車基準の相対位置（dz > 0: 前方, dz < 0: 後方）
+        // トラック・バス（type >= 4）は車体が10m以上あるため、後方26m以上確実に引き離すまで戻らない
+        const isTruckOrBus = (car.userData.type >= 4);
+        const rearSafetyMargin = isTruckOrBus ? -26 : -18;
+        if (dz > rearSafetyMargin && dz < 45) {
+          lane0Clear = false;
           break;
         }
       }
     }
 
-    if (!hasCarNearLane0) {
+    if (lane0Clear) {
+      // 左車線が十分に開けていれば、優雅に左車線へ復帰
       state.laneIndex = 0;
-    } else if (carAheadCurrentLane && minAheadDist < 40) {
-      // ファストレーン前方にも車がいる場合、左車線が空いていれば左へ避ける
-      let lane0Safe = true;
+    } else if (carAheadCurrentLane && minAheadDist < 38) {
+      // ファストレーン前方にも低速車がいて詰まった場合、左車線の前後22mが空いていれば左へ避ける
+      let lane0SafeToEvade = true;
       for (let i = 0; i < trafficCars.length; i++) {
         const car = trafficCars[i];
         if (car.userData.isOncoming) continue;
         if (car.userData.laneIdx === 0 || car.userData.targetLaneIdx === 0) {
           if (Math.abs(playerZ - car.position.z) < 22) {
-            lane0Safe = false;
+            lane0SafeToEvade = false;
             break;
           }
         }
       }
-      if (lane0Safe) {
+      if (lane0SafeToEvade) {
         state.laneIndex = 0;
       }
     }
@@ -203,9 +231,9 @@ function animate() {
   if (state.autoEvadeCooldown > 0) state.autoEvadeCooldown -= dt;
   const targetX = CONFIG.LANE_X[state.laneIndex];
   const dxCar = targetX - state.carX;
-  state.carX += dxCar * Math.min(1, dt * 1.85); // 緩やかで自然な車線変更（約2秒かけて移行）
+  state.carX += dxCar * Math.min(1, dt * 1.95); // 緩やかで上質なGTクルーズ車線変更
   const curveBankRoll = -state.courseCurveX * 95;
-  state.carRoll += (-dxCar * 0.02 + curveBankRoll - state.carRoll) * Math.min(1, dt * 4.5);
+  state.carRoll += (-dxCar * 0.022 + curveBankRoll - state.carRoll) * Math.min(1, dt * 5.0);
 
   // 4. トラフィック車更新
   updateTraffic(dt, elapsed, speedMps, playerZ);
@@ -249,7 +277,30 @@ function animate() {
   // PC横画面（aspect >= 1.0）では従来の完全等倍（1.0）、スマホ縦画面のみ適正スケール（最大1.18倍）
   const distScale = aspect < 1.0 ? 1.0 + (1.0 - aspect) * 0.32 : 1.0;
 
-  if (state.cameraMode === 'highway') {
+  // コックピット視点時は広角化して視界と3面ミラーをワイドに確保
+  const targetFov = state.cameraMode === 'cockpit'
+    ? (aspect >= 1.0 ? 66 : 78)
+    : (aspect >= 1.0 ? 56 : 56 + Math.max(0, Math.min(1, (1.0 - aspect) / 0.55)) * 12);
+  if (Math.abs(camera.fov - targetFov) > 0.05) {
+    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6.0);
+    camera.updateProjectionMatrix();
+  }
+
+  if (state.cameraMode === 'cockpit') {
+    // 🏁 運転席（右ハンドル自車位置・風景最大化・スマホ縦画面アダプティブ調整）
+    const t = aspect < 1.0 ? Math.max(0, Math.min(1, (1.0 - aspect) / 0.55)) : 0;
+    const eyeX = state.carX + (0.36 - t * 0.24); // PC: +0.36, スマホ: +0.12（正面センタリング）
+    const eyeY = 1.20 + t * 0.04; // スマホでは前方の夜景と路面を見渡しやすくわずかに調整
+    const eyeZ = playerZ + 0.05;
+    _camTargetPos.set(eyeX, eyeY, eyeZ);
+
+    const lookDist = 42;
+    _camLookAt.set(
+      eyeX + Math.sin(state.orbitYaw) * lookDist + aheadCurveShift,
+      eyeY + Math.sin(state.orbitPitch) * (lookDist * 0.45) + aheadSlopeShift - t * 0.6,
+      eyeZ - Math.cos(state.orbitYaw) * lookDist
+    );
+  } else if (state.cameraMode === 'highway') {
     const r = 11.2 * distScale;
     _camTargetPos.set(
       state.carX * 0.72 + Math.sin(state.orbitYaw) * r,
@@ -274,14 +325,21 @@ function animate() {
     _camLookAt.set(state.carX + aheadCurveShift * 0.5, 2.2 + aheadSlopeShift * 0.5, -18);
   }
 
-  camera.position.lerp(_camTargetPos, Math.min(1, dt * 6.5));
+  const camLerp = state.cameraMode === 'cockpit' ? Math.min(1, dt * 22.0) : Math.min(1, dt * 6.5);
+  camera.position.lerp(_camTargetPos, camLerp);
   camera.lookAt(_camLookAt);
   // 俯瞰（aerial）時は車線変更でカメラが揺れないようロール加算を排除
   if (state.cameraMode !== 'aerial') {
-    camera.rotation.z += state.carRoll * 0.45;
+    camera.rotation.z += state.carRoll * (state.cameraMode === 'cockpit' ? 0.35 : 0.45);
   }
 
-  // 8. 描画
+  // 8. コックピット更新＆ミラー反射レンダリング
+  updateCockpit(dt, elapsed, speedMps, aspect);
+  if (state.cameraMode === 'cockpit') {
+    renderCockpitMirrors(renderer, scene);
+  }
+
+  // 9. 描画
   if (usePostProcessing && composer) {
     composer.render(dt);
   } else {
