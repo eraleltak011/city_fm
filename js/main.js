@@ -24,7 +24,8 @@ import {
   starField,
   retroSun,
   waterPlane,
-  roadTexture
+  roadTexture,
+  updateWater
 } from './environment.js';
 import { updateBayshore } from './bayshore.js';
 import { updateShinjuku, updateShinjukuVision } from './shinjuku.js';
@@ -199,7 +200,9 @@ function animate() {
     }
   }
 
-  roadTexture.offset.y += dz * 0.0415;
+  // 道路テクスチャ1タイル = 580m / repeat12 ≈ 48.3m
+  roadTexture.offset.y += dz * 0.0207;
+  if (waterPlane.visible) updateWater(elapsed);
   if (state.autoEvadeCooldown > 0) state.autoEvadeCooldown -= dt;
   const targetX = CONFIG.LANE_X[state.laneIndex];
   const dxCar = targetX - state.carX;

@@ -8,6 +8,55 @@ import { sharedMat, makeHDRNeonMat } from './materials.js';
 import { scene } from './graphics.js';
 import { state } from './state.js';
 
+// -------------------------------------------------------------
+// 路面ライトプール（全車共有テクスチャ＆マテリアル）
+// 均一な半透明の板ではなく、ライトから遠ざかるほど減衰する柔らかい光だまりにする。
+// -------------------------------------------------------------
+function createLightPoolTexture(kind) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 256;
+  const ctx = c.getContext('2d');
+  // alphaMap は G チャンネルを参照するため、黒地にグレースケールで強度を描く
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 128, 256);
+  ctx.globalCompositeOperation = 'lighter';
+  if (kind === 'beam') {
+    // 上端 = 車両側。左右2灯のロービームが前方へ広がりながら減衰する
+    for (const lx of [40, 88]) {
+      ctx.save();
+      ctx.translate(lx, 0);
+      ctx.scale(1, 3.4);
+      const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 75);
+      g.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+      g.addColorStop(0.35, 'rgba(255, 255, 255, 0.42)');
+      g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(-75, 0, 150, 76);
+      ctx.restore();
+    }
+  } else {
+    ctx.save();
+    ctx.translate(64, 128);
+    ctx.scale(1, 2);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 64);
+    g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    g.addColorStop(0.4, 'rgba(255, 255, 255, 0.45)');
+    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(-64, -64, 128, 128);
+    ctx.restore();
+  }
+  return new THREE.CanvasTexture(c);
+}
+const headBeamMat = new THREE.MeshBasicMaterial({
+  color: 0xdff6ff, alphaMap: createLightPoolTexture('beam'), transparent: true, opacity: 0.32,
+  depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
+});
+const tailPoolMat = new THREE.MeshBasicMaterial({
+  color: 0xff2255, alphaMap: createLightPoolTexture('tail'), transparent: true, opacity: 0.4,
+  depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
+});
+
 export const trafficCars = [];
 export const carBodyColors = [
   0xf0f3fa, // クリスタルホワイト
@@ -442,8 +491,8 @@ export function createTrafficCar(index) {
   if (isOncoming) {
     // 対向車の路面ヘッドライト光束
     const beam = new THREE.Mesh(
-      new THREE.PlaneGeometry(bW * 1.35, 13),
-      new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.18, depthWrite: false, blending: THREE.AdditiveBlending })
+      new THREE.PlaneGeometry(bW * 1.6, 13),
+      headBeamMat
     );
     beam.rotation.x = -Math.PI / 2;
     beam.position.set(0, 0.05, frontZ + 6.5);
@@ -479,8 +528,8 @@ export function createTrafficCar(index) {
 
   // 路面の赤いテール反射グロー
   const tailGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(bW * 1.3, 5.8),
-    new THREE.MeshBasicMaterial({ color: 0xff2255, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending })
+    new THREE.PlaneGeometry(bW * 1.5, 5.8),
+    tailPoolMat
   );
   tailGlow.rotation.x = -Math.PI / 2;
   tailGlow.position.set(0, 0.04, rearZ + (isOncoming ? -2.8 : 2.8));

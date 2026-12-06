@@ -62,14 +62,14 @@ try {
   const vignetteEffect = new VignetteEffect({ darkness: 0.36, offset: 0.32 });
   const toneMappingEffect = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
 
-  const effects = [chromaEffect, vignetteEffect];
+  // ChromaticAberration と SMAA はどちらも畳み込み系エフェクトで同一 EffectPass に結合できない
+  // （結合すると例外で全ポストプロセスがフォールバックしていた）。トーンマップ後のLDR画像に
+  // 対して SMAA を別パスで掛けることで、エッジ検出も安定する。
+  composer.addPass(new EffectPass(camera, chromaEffect, vignetteEffect, toneMappingEffect));
   // モバイル・Androidでは重いSMAAエッジ検出パスをスキップして60FPSを維持
   if (!isMobileDevice) {
-    effects.push(new SMAAEffect({ preset: SMAAPreset.MEDIUM }));
+    composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.HIGH })));
   }
-  effects.push(toneMappingEffect);
-
-  composer.addPass(new EffectPass(camera, ...effects));
   usePostProcessing = true;
   renderer.toneMapping = THREE.NoToneMapping;
 } catch (err) {

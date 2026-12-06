@@ -93,6 +93,90 @@ function createSurfaceMaps(kind) {
 const concreteSurface = createSurfaceMaps('concrete');
 const steelSurface = createSurfaceMaps('steel');
 
+
+// =========================================================================
+// ファサード共通ヘルパー：室内光の階調・室内シルエット・ガラス/外壁のPBR分離
+// =========================================================================
+
+// 点灯窓を「ただの色ベタ」ではなく、天井照明のホットスポット→床側の減衰、
+// 個室ごとの明るさムラ、家具・人影のシルエットを持つ室内として描く。
+function paintLitWindow(ctx, x, y, w, h, color, detail = true) {
+  ctx.fillStyle = '#07070f';
+  ctx.fillRect(x, y, w, h);
+  ctx.globalAlpha = 0.68 + Math.random() * 0.32;
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+  ctx.globalAlpha = 1.0;
+
+  // 天井照明の明るい帯 → 床側へ落ちる光の減衰
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, 'rgba(255, 255, 255, 0.30)');
+  g.addColorStop(0.28, 'rgba(255, 255, 255, 0.04)');
+  g.addColorStop(0.75, 'rgba(0, 0, 0, 0.10)');
+  g.addColorStop(1, 'rgba(0, 0, 0, 0.38)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, w, h);
+
+  if (detail && w >= 14 && h >= 8) {
+    const r = Math.random();
+    ctx.fillStyle = 'rgba(6, 6, 16, 0.42)';
+    if (r < 0.22) {
+      // 人影（頭＋胴）
+      const px = x + w * (0.2 + Math.random() * 0.6);
+      const ph = h * 0.62;
+      ctx.fillRect(px - h * 0.11, y + h - ph * 0.72, h * 0.22, ph * 0.72);
+      ctx.beginPath();
+      ctx.arc(px, y + h - ph * 0.86, h * 0.10, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (r < 0.48) {
+      // 書棚・パーテーション・観葉植物などの低い家具ライン
+      const fw = w * (0.25 + Math.random() * 0.4);
+      ctx.fillRect(x + Math.random() * (w - fw), y + h * 0.66, fw, h * 0.34);
+    } else if (r < 0.62) {
+      // 半分閉じたカーテン
+      ctx.fillStyle = 'rgba(10, 8, 22, 0.55)';
+      const cw = w * (0.3 + Math.random() * 0.25);
+      ctx.fillRect(Math.random() > 0.5 ? x : x + w - cw, y, cw, h);
+    }
+  }
+
+  // 窓ガラス上端の映り込みハイライト
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.fillRect(x, y, w, Math.max(1, h * 0.08));
+}
+
+// 窓矩形リストからroughness(G)/metalness(B)マップを生成。
+// 外壁はマットな塗装・タイル、ガラス面だけが鋭く環境を映し込むように分離する。
+function createFacadeSpecMap(size, glassRects, wallRough = 0.78, wallMetal = 0.18) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const wr = Math.round(wallRough * 255), wm = Math.round(wallMetal * 255);
+  ctx.fillStyle = `rgb(0, ${wr}, ${wm})`;
+  ctx.fillRect(0, 0, size, size);
+  // 外壁の汚れ・雨だれムラ（ラフネスの微細な揺らぎ）
+  for (let i = 0; i < 900; i++) {
+    const v = wr + (Math.random() - 0.5) * 50;
+    ctx.fillStyle = `rgb(0, ${Math.max(0, Math.min(255, v)) | 0}, ${wm})`;
+    ctx.fillRect(Math.random() * size, Math.random() * size, 1 + Math.random() * 3, 3 + Math.random() * 14);
+  }
+  for (const [x, y, w, h] of glassRects) {
+    ctx.fillStyle = `rgb(0, ${22 + (Math.random() * 26) | 0}, 235)`;
+    ctx.fillRect(x, y, w, h);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function finishFacadeTexture(canvas, repeat = false) {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  if (repeat) tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
 export function makeHDRNeonMat(hex, mult = 1.9) {
   const col = new THREE.Color(hex).multiplyScalar(mult);
   return new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
@@ -198,6 +282,7 @@ export function createBayshoreBuildingMaterial(accentHex) {
   // 外壁ベース（ダークネイビー）
   ctx.fillStyle = '#0a0f24';
   ctx.fillRect(0, 0, 512, 512);
+  const glass = [[16, 12, 480, 24]];
 
   // 最上階ペントハウス・スカイラウンジ（y = 8〜38）
   ctx.fillStyle = '#fff0c4';
@@ -219,14 +304,14 @@ export function createBayshoreBuildingMaterial(accentHex) {
       const w = 50;
       const h = 22;
 
+      glass.push([x, y, w, h]);
       if (roomSeed > 0.38) {
         // 点灯部屋：ホテル・マンションの豊かな階調
         let winCol = '#ffe8b4'; // ウォームゴールド
         if (roomSeed > 0.82) winCol = accentHex; // テーマアクセントネオン
         else if (roomSeed > 0.64) winCol = '#7ae7ff'; // クールシアン
 
-        ctx.fillStyle = winCol;
-        ctx.fillRect(x, y, w, h);
+        paintLitWindow(ctx, x, y, w, h, winCol);
 
         // ブラインドの横縞陰影（リアルな窓の奥行き）
         ctx.fillStyle = 'rgba(10, 15, 36, 0.42)';
@@ -252,16 +337,18 @@ export function createBayshoreBuildingMaterial(accentHex) {
     }
   }
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  const tex = finishFacadeTexture(c, true);
+  const spec = createFacadeSpecMap(512, glass, 0.7, 0.22);
+  spec.wrapS = spec.wrapT = THREE.RepeatWrapping;
   return new THREE.MeshStandardMaterial({
     color: 0x141a32,
     emissive: new THREE.Color(0xffffff),
     emissiveMap: tex,
     emissiveIntensity: 1.15,
-    roughness: 0.18,
-    metalness: 0.72,
+    roughness: 1.0,
+    metalness: 1.0,
+    roughnessMap: spec,
+    metalnessMap: spec,
     envMapIntensity: 1.6
   });
 }
@@ -274,6 +361,11 @@ export function createShinjukuCommercialMaterial(accentHex) {
   // タイル調外壁
   ctx.fillStyle = '#130e26';
   ctx.fillRect(0, 0, 512, 512);
+  const glass = [[24, 434, 96, 64], [276, 434, 104, 64], [396, 434, 90, 64]];
+  // 磁器タイルの目地（暗い外壁にうっすら格子を刻む）
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
+  for (let ty = 0; ty < 340; ty += 6) ctx.fillRect(0, ty, 512, 1);
+  for (let tx = 0; tx < 512; tx += 12) ctx.fillRect(tx, 0, 1, 340);
 
   // 1F〜2F 繁華街店舗（赤ちょうちん、居酒屋、カラオケ、BAR）
   // 1F
@@ -286,13 +378,13 @@ export function createShinjukuCommercialMaterial(accentHex) {
 
   ctx.fillStyle = '#ff2a85';
   ctx.fillRect(262, 420, 238, 88);
-  // 店舗内照明
-  ctx.fillStyle = '#fff4d0';
-  ctx.fillRect(24, 434, 96, 64);
-  ctx.fillStyle = '#00f0ff';
-  ctx.fillRect(276, 434, 104, 64);
-  ctx.fillStyle = '#ffd166';
-  ctx.fillRect(396, 434, 90, 64);
+  // 店舗内照明（陳列棚・客のシルエット入り）
+  paintLitWindow(ctx, 24, 434, 96, 64, '#fff4d0');
+  paintLitWindow(ctx, 276, 434, 104, 64, '#00f0ff');
+  paintLitWindow(ctx, 396, 434, 90, 64, '#ffd166');
+  // ショーウィンドウの方立て
+  ctx.fillStyle = '#1a1430';
+  [72, 328].forEach(mx => ctx.fillRect(mx, 434, 3, 64));
 
   // 2F 店舗看板・帯サイン
   ctx.fillStyle = accentHex;
@@ -315,18 +407,20 @@ export function createShinjukuCommercialMaterial(accentHex) {
       ctx.fillStyle = '#261f3f';
       ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
 
+      glass.push([x, y, w, h]);
       if (r > 0.35) {
         // テナント用途別の個性的な光
+        let tenantCol;
         if (r > 0.8) {
-          ctx.fillStyle = accentHex; // ピンク/パープルのバー照明
+          tenantCol = accentHex; // ピンク/パープルのバー照明
         } else if (r > 0.6) {
-          ctx.fillStyle = '#fff0bc'; // 純喫茶・小料理の電球色
+          tenantCol = '#fff0bc'; // 純喫茶・小料理の電球色
         } else if (r > 0.45) {
-          ctx.fillStyle = '#e4faff'; // クールホワイト蛍光灯（事務所・麻雀）
+          tenantCol = '#e4faff'; // クールホワイト蛍光灯（事務所・麻雀）
         } else {
-          ctx.fillStyle = '#00e5ff'; // サイバーネオン
+          tenantCol = '#00e5ff'; // サイバーネオン
         }
-        ctx.fillRect(x, y, w, h);
+        paintLitWindow(ctx, x, y, w, h, tenantCol);
 
         // ブラインドスリット
         ctx.fillStyle = 'rgba(18, 14, 38, 0.4)';
@@ -334,22 +428,29 @@ export function createShinjukuCommercialMaterial(accentHex) {
           ctx.fillRect(x, s, w, 2);
         }
       } else {
-        // 消灯テナント
+        // 消灯テナント（ガラス越しに外の街明かりがうっすら映る）
         ctx.fillStyle = '#16122a';
         ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = 'rgba(120, 110, 200, 0.10)';
+        ctx.fillRect(x, y, w, 3);
       }
+      // 引き違いサッシの中央縦框
+      ctx.fillStyle = '#261f3f';
+      ctx.fillRect(x + w / 2 - 1.5, y, 3, h);
     }
   }
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = finishFacadeTexture(c);
+  const spec = createFacadeSpecMap(512, glass, 0.82, 0.12);
   return new THREE.MeshStandardMaterial({
     color: 0x18132e,
     emissive: new THREE.Color(0xffffff),
     emissiveMap: tex,
     emissiveIntensity: 1.25,
-    roughness: 0.32,
-    metalness: 0.52
+    roughness: 1.0,
+    metalness: 1.0,
+    roughnessMap: spec,
+    metalnessMap: spec
   });
 }
 
@@ -361,6 +462,7 @@ export function createOfficeTowerMaterial(tintHex) {
   // ダークスレート外壁
   ctx.fillStyle = '#070b18';
   ctx.fillRect(0, 0, 512, 512);
+  const glass = [];
 
   const floorHeight = 16;
   const winW = 16;
@@ -381,14 +483,15 @@ export function createOfficeTowerMaterial(tintHex) {
         isLit = Math.random() > 0.62;
       }
 
+      glass.push([x, y, winW, winH]);
       if (isLit) {
         const tone = Math.random();
         // 蛍光灯クールホワイト、会議室アンバー、タワーティント
-        if (tone > 0.88) ctx.fillStyle = tintHex;
-        else if (tone > 0.68) ctx.fillStyle = '#fff4db';
-        else ctx.fillStyle = '#d8f4ff';
+        let officeCol = '#d8f4ff';
+        if (tone > 0.88) officeCol = tintHex;
+        else if (tone > 0.68) officeCol = '#fff4db';
 
-        ctx.fillRect(x, y, winW, winH);
+        paintLitWindow(ctx, x, y, winW, winH, officeCol, false);
 
         // 蛍光灯ルーバーの微細な横縞スリット
         ctx.fillStyle = 'rgba(7, 11, 24, 0.32)';
@@ -409,15 +512,17 @@ export function createOfficeTowerMaterial(tintHex) {
     ctx.fillRect(0, y + winH + 1, 512, floorHeight - winH - 1);
   }
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = finishFacadeTexture(c);
+  const spec = createFacadeSpecMap(512, glass, 0.55, 0.45);
   return new THREE.MeshStandardMaterial({
     color: 0x0e1428,
     emissive: new THREE.Color(0xffffff),
     emissiveMap: tex,
     emissiveIntensity: 1.1,
-    roughness: 0.18,
-    metalness: 0.82
+    roughness: 1.0,
+    metalness: 1.0,
+    roughnessMap: spec,
+    metalnessMap: spec
   });
 }
 
