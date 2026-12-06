@@ -7,6 +7,9 @@ export function batchSkyline(group, clusters, noCurveMeshes) {
   const offsets = clusters.map(g => g.position.clone());
   const buckets = new Map();
   const remaining = [];
+  const batches = [];
+  // 隣接する3クラスターごとにまとめる。1つにまとめたときより視野外を切りやすい。
+  const clustersPerBatch = 3;
   for (let index = 0; index < clusters.length; index++) {
     const cluster = clusters[index];
     for (const mesh of [...cluster.children]) {
@@ -19,12 +22,16 @@ export function batchSkyline(group, clusters, noCurveMeshes) {
       geo.setAttribute('skylineCluster', new THREE.Float32BufferAttribute(
         new Float32Array(geo.attributes.position.count).fill(index), 1
       ));
-      if (!buckets.has(mesh.material)) buckets.set(mesh.material, []);
-      buckets.get(mesh.material).push(geo);
+      geo.computeBoundingBox();
+      if (!buckets.has(mesh.material)) buckets.set(mesh.material, new Map());
+      const bucket = buckets.get(mesh.material);
+      const segment = Math.floor(index / clustersPerBatch);
+      if (!bucket.has(segment)) bucket.set(segment, []);
+      bucket.get(segment).push({ geometry: geo, index, bounds: geo.boundingBox.clone() });
       cluster.remove(mesh);
     }
   }
-  for (const [material, geometries] of buckets) {
+  for (const [material, segments] of buckets) {
     const previousCompile = material.onBeforeCompile;
     const previousCacheKey = material.customProgramCacheKey();
     material.onBeforeCompile = (shader, renderer) => {
@@ -36,13 +43,33 @@ export function batchSkyline(group, clusters, noCurveMeshes) {
     };
     material.customProgramCacheKey = () => `${previousCacheKey}|skyline-batch-${clusters.length}`;
     material.needsUpdate = true;
-    const mesh = new THREE.Mesh(mergeGeos(geometries), material);
-    mesh.name = 'bayshore-skyline-batch';
-    // 頂点をシェーダー内で動かすため、静止状態のboundsでは判定しない。
-    mesh.frustumCulled = false;
-    group.add(mesh);
-    remaining.push(mesh);
+    for (const parts of segments.values()) {
+      const mesh = new THREE.Mesh(mergeGeos(parts.map(part => part.geometry)), material);
+      mesh.name = 'bayshore-skyline-batch';
+      // GPU上の移動を含む範囲を updateSkylineBounds が毎フレーム書き込む。
+      mesh.geometry.boundingSphere = new THREE.Sphere();
+      group.add(mesh);
+      remaining.push(mesh);
+      batches.push({ mesh, parts: parts.map(({ index, bounds }) => ({ index, bounds })), bounds: new THREE.Box3() });
+    }
   }
   noCurveMeshes.splice(0, noCurveMeshes.length, ...remaining);
-  return offsets;
+  const result = { offsets, batches, point: new THREE.Vector3() };
+  updateSkylineBounds(result);
+  return result;
+}
+
+// シェーダーと同じクラスタ移動量を使い、各バッチの安全な包含球を求める。
+// 判定自体はThree.jsに任せるため、メインカメラと後方ミラーの両方に対応する。
+export function updateSkylineBounds({ offsets, batches, point }) {
+  for (const { mesh, parts, bounds } of batches) {
+    bounds.makeEmpty();
+    for (const part of parts) {
+      const offset = offsets[part.index];
+      bounds.expandByPoint(point.copy(part.bounds.min).add(offset));
+      bounds.expandByPoint(point.copy(part.bounds.max).add(offset));
+    }
+    // 浮動小数点の丸めに余裕を持たせ、画面端での欠けを防ぐ。
+    bounds.expandByScalar(0.1).getBoundingSphere(mesh.geometry.boundingSphere);
+  }
 }
