@@ -21,19 +21,12 @@ export function buildRoadsideBuildings(ctx) {
       const i = b * 4 + s;
       const z = bCenters[b] + bOffsets[s];
 
+      // ゴジラ広場・3Dビジョンの前は、周回位置に応じて updateRoadsideBuildings が退かせる
+      // （shinjukuSections.js の SHINJUKU_STREET_LANDMARKS）。
       [-1, 1].forEach(side => {
-        // 左側ゴジラ専用広場（Block 1, side -1, s = 1〜2）は視界を開放
-        if (side === -1 && b === 1 && (s === 1 || s === 2)) return;
-        // 右側3Dビジョン広場（Block 0, side 1, s = 1）も開放
-        if (side === 1 && b === 0 && s === 1) return;
-
         buildCommercialBuilding(bctx, { i, s, side, z });
-
         // 中景オフィスビル（街区あたり2棟、交差点を完全に避けて配置）
-        if (s === 0 || s === 2) {
-          if (side === -1 && b === 1 && s === 2) return;
-          buildOfficeBuilding(bctx, { i, side, z });
-        }
+        if (s === 0 || s === 2) buildOfficeBuilding(bctx, { i, side, z });
       });
     }
   }
