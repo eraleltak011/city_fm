@@ -1,0 +1,65 @@
+// 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
+import * as THREE from 'three';
+
+export function buildStreets(ctx) {
+  const {
+    CONFIG,
+    sharedMat,
+    createSignTexture,
+    mergeGeos,
+    addBoxToGeoList,
+    addCylinderToGeoList,
+    ATAMI_SECTIONS,
+    sodiumLampMat,
+    atamiGroup,
+  } = ctx;
+  const atamiLamps = [];
+  const ATAMI_SIGN_TEXTS = {
+    station: ['国道135号  熱海駅 ←', 'ATAMI ONSEN ♨ 1989'],
+    port: ['熱海港  親水公園 ←', '初島航路 ← 熱海港'],
+    beach: ['熱海サンビーチ ←', 'ATAMI ONSEN ♨ 1989'],
+    nishikigaura: ['錦ヶ浦  伊東 ↑', '錦ヶ浦トンネル'],
+    akao: ['ニューアカオ ←', '伊東 ↑  網代 ↑'],
+    coast: ['国道135号  熱海 ↑', '湯河原 ←  熱海駅 ↑']
+  };
+  const atamiSectionSignTexs = ATAMI_SECTIONS.map(sec =>
+    ATAMI_SIGN_TEXTS[sec.key].map(t =>
+      t.includes('1989')
+        ? createSignTexture(t, '#1a0c2e', '#ffd166', '#ff71ce', false)
+        : createSignTexture(t, '#07482b', '#ffffff', '#ffffff', false)
+    )
+  );
+  for (let i = 0; i < CONFIG.ARCH_COUNT; i++) {
+    const g = new THREE.Group();
+    const steelGeos = [];
+    // 左（海側）・右（温泉街側）の湾曲アーム街灯
+    [-1, 1].forEach(s => {
+      const px = s * 10.6;
+      addCylinderToGeoList(steelGeos, 0.1, 0.16, 8.4, 8, px, 4.2, 0);
+      addBoxToGeoList(steelGeos, 2.4, 0.12, 0.12, px - s * 1.1, 8.3, 0);
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.18, 0.42), sodiumLampMat);
+      lamp.position.set(px - s * 2.1, 8.18, 0);
+      g.add(lamp);
+    });
+    if (i % 4 === 1) {
+      addBoxToGeoList(steelGeos, 0.42, 9.0, 0.42, -10.4, 4.5, 0.6);
+      addBoxToGeoList(steelGeos, 11.6, 0.4, 0.36, -5.2, 8.9, 0.6);
+      const sign = new THREE.Mesh(
+        new THREE.PlaneGeometry(10.2, 2.4),
+        new THREE.MeshBasicMaterial({ map: atamiSectionSignTexs[0][0], side: THREE.DoubleSide, toneMapped: false })
+      );
+      sign.position.set(-4.9, 7.5, 0.82);
+      g.add(sign);
+      g.userData.sign = sign;
+      g.userData.signSlot = Math.floor(i / 4) % 2;
+      g.userData.signSection = -1;
+    }
+    const merged = mergeGeos(steelGeos);
+    if (merged) g.add(new THREE.Mesh(merged, sharedMat.steel));
+    g.position.z = -i * CONFIG.ARCH_SPACING;
+    atamiGroup.add(g);
+    atamiLamps.push(g);
+  }
+
+  return { atamiLamps, atamiSectionSignTexs };
+}
