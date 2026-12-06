@@ -8,12 +8,14 @@ import { modelMats } from '../../../modelDetails.js';
 import { placeInShinjuku } from '../../../shinjukuSections.js';
 import { buildLandmarkLightMaterials, buildStreetLandmarkMaterials } from '../materials.js';
 import { buildWestOffices } from './westOffices.js';
-import { buildPark } from './park.js';
 import { buildStation } from './station.js';
 import { buildRailway, updateRailway } from './railway.js';
 import { buildIsetan } from './isetan.js';
 import { buildHanazono } from './hanazono.js';
 import { buildOmoide, updateOmoide } from './omoide.js';
+import { buildStationExits } from './stationExits.js';
+import { buildGoldenGai } from './goldenGai.js';
+import { buildWestStation } from './westStation.js';
 
 export function buildStreetLandmarks() {
   const group = new THREE.Group();
@@ -23,15 +25,17 @@ export function buildStreetLandmarks() {
   const ctx = { group, fixtures, mats };
 
   buildWestOffices(ctx);
-  buildPark(ctx);
   const station = buildStation(ctx);
   const railway = buildRailway(ctx);
   Object.assign(mats, buildStreetLandmarkMaterials());
   const isetan = buildIsetan(ctx);
   const hanazono = buildHanazono(ctx);
   const omoide = buildOmoide(ctx);
+  const stationExits = buildStationExits(ctx);
+  const goldenGai = buildGoldenGai(ctx);
+  const westStation = buildWestStation(ctx);
 
-  return { group, fixtures, station, railway, isetan, hanazono, omoide };
+  return { group, fixtures, station, railway, isetan, hanazono, omoide, stationExits, goldenGai, westStation };
 }
 
 export function updateStreetLandmarks(landmarks, distance, elapsed) {

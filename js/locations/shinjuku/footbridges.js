@@ -11,7 +11,7 @@ import { addRoadLight } from '../../roadGlow.js';
 // [周回距離, 青看板の文字, 補助文字]
 const BRIDGES = [
   [330, '都庁前', '← TOCHO-MAE'],
-  [1290, '新宿中央公園', 'CHUO PARK →'],
+  [1290, '新宿駅 西口', 'SHINJUKU WEST →'],
   [2490, '新宿駅 東口', '← SHINJUKU STA.'],
   [3810, '歌舞伎町 一番街', 'KABUKICHO →'],
   [4410, '大ガード 西', '← OME-KAIDO']

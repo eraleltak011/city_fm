@@ -2,7 +2,6 @@
 import { CONFIG } from '../../config.js';
 import { createPedestrian, animatePedestrian, batchPedestrians, syncPedestrianVisibility } from '../../pedestrianModels.js';
 import { state } from '../../state.js';
-import { shinjukuSectionAt } from '../../shinjukuSections.js';
 
 export function buildPedestrians(ctx) {
   const pedestrians = [];
@@ -25,8 +24,7 @@ export function updatePedestrians(pedestrians, elapsed) {
     if (p.userData.streetZ === undefined) p.userData.streetZ = p.position.z;
     p.position.z = 60 - ((60 - p.userData.streetZ - state.lapDistance
       - p.userData.dir * p.userData.walkSpeed * elapsed) % CONFIG.LOOP_DEPTH + CONFIG.LOOP_DEPTH) % CONFIG.LOOP_DEPTH;
-    const district = shinjukuSectionAt(state.lapDistance - p.position.z);
-    p.visible = district.key !== 'park' || p.position.x > 0;
+    p.visible = true;
     animatePedestrian(p, elapsed);
     syncPedestrianVisibility(p);
 
