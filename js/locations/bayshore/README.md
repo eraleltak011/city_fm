@@ -20,6 +20,7 @@
 | `sea/boats.js` | 屋形船・クルーズ船（専用材質・引き波テクスチャも） |
 | `landmarks/waterfront.js` `waterfrontCommon.js` | 追加ウォーターフロントの組み立て・周回配置・専用材質・帆のプロムナード |
 | `landmarks/decks.js` `maritime.js` `venus.js` `telecom.js` | 段々デッキ・船形博物館・アーケード街・門型タワー |
+| `landmarks/lighthouse.js` | 芝浦ループ沖の小さな灯台 |
 | `landmarks/index.js` | 区間専用ランドマークの組み立てと配置更新（旧 `bayshoreLandmarks.js`） |
 | `landmarks/tunnel.js` | 東京港トンネル（`TUNNEL_START` などの定数・`tunnelFx` への登録・ペースメーカーライト） |
 | `landmarks/warehouseDisco.js` `conventionHall.js` `containerTerminal.js` | 芝浦の倉庫ディスコ（レーザー）・有明のコンベンションホール・湾岸線のコンテナターミナル |
@@ -54,6 +55,7 @@
 | --- | --- | --- |
 | 1,765m | デックス風の木製テラス・外階段・庇 | 右 |
 | 410m | 船の科学館風の船形博物館・煙突・マスト | 左海上（船の航路より奥） |
+| 735m | 白と珊瑚色の灯台 | 左海上（船の航路より奥） |
 | 2,465m | ヴィーナスフォート風のアーケード街・時計塔 | 右 |
 | 4,050m | テレコムセンター風の門型タワー | 右・湾岸線終盤 |
 | 1,710 / 2,040 / 2,300 / 2,730m | 帆のモニュメント・腰掛け | 左の既存プロムナード内 |

@@ -19,10 +19,10 @@ export function buildVenusQuarter({ group }, palette) {
       for (const dz of [-3.8, 0, 3.8]) addBoxToGeoList(windows, 0.14, 2.4, 1.6, -12.1, y, z + dz);
     }
     // 窓の上の半円アーチ。奥にガラス、手前に細い石の輪郭。
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(3, 0.38, 5, 12, Math.PI), palette.ivory);
-    arch.rotation.y = -Math.PI / 2;
-    arch.position.set(-13, 4.2, z);
-    g.add(arch);
+    const arch = new THREE.TorusGeometry(3, 0.38, 5, 12, Math.PI);
+    arch.rotateY(-Math.PI / 2);
+    arch.translate(-13, 4.2, z);
+    trim.push(arch);
     addBoxToGeoList(windows, 0.12, 5, 5.3, -12.2, 2.8, z);
     for (const dz of [-3, 3]) addBoxToGeoList(trim, 1, 4.5, 0.8, -13, 2, z + dz);
   }
