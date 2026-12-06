@@ -83,3 +83,69 @@ export function finishFacadeTexture(canvas, repeat = false) {
   if (repeat) tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
+
+// =========================================================================
+// 窓の明かりの点け消し：ファサードのキャンバス上で窓を1つずつ消灯・点灯し直す。
+// 点灯窓の割合は元のまま保つ（消灯と点灯の流量を釣り合わせる）。
+// 登録は窓材質の生成時（乱数は消費しない）、切り替えは走行中に数百ミリ秒に1回。
+// =========================================================================
+const windowSets = [];
+
+function luminance(img) {
+  const d = img.data;
+  let sum = 0;
+  for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+  return sum / ((d.length / 4) * 765);
+}
+
+export function enableWindowLife(tex, glassRects, litThreshold = 0.16) {
+  const canvas = tex.image;
+  const ctx = canvas.getContext('2d');
+  const items = [];
+  for (const [x, y, w, h] of glassRects) {
+    const rx = Math.round(x), ry = Math.round(y), rw = Math.round(w), rh = Math.round(h);
+    if (rw < 4 || rh < 3 || rx < 0 || ry < 0 || rx + rw > canvas.width || ry + rh > canvas.height) continue;
+    const img = ctx.getImageData(rx, ry, rw, rh);
+    const lit = luminance(img) > litThreshold;
+    items.push({ rx, ry, rw, rh, lit, litImage: lit ? img : null, darkImage: lit ? null : img });
+  }
+  const litCount = items.filter(it => it.lit).length;
+  if (!litCount || litCount === items.length) return;
+  const p = litCount / items.length;
+  windowSets.push({ tex, ctx, items, onChance: Math.min(1, p / (1 - p)) });
+}
+
+function findImage(items, it, key) {
+  // 同じ大きさの窓から点灯（消灯）の絵を借りる
+  const start = (Math.random() * items.length) | 0;
+  for (let k = 0; k < items.length; k++) {
+    const o = items[(start + k) % items.length];
+    if (o[key] && o.rw === it.rw && o.rh === it.rh) return o[key];
+  }
+  return null;
+}
+
+let nextWindowToggle = 0;
+export function updateWindowLife(elapsed, interval = 0.4) {
+  if (!windowSets.length || elapsed < nextWindowToggle) return;
+  nextWindowToggle = elapsed + interval * (0.5 + Math.random());
+  const set = windowSets[(Math.random() * windowSets.length) | 0];
+  const it = set.items[(Math.random() * set.items.length) | 0];
+  if (it.lit) {
+    const dark = it.darkImage || findImage(set.items, it, 'darkImage');
+    if (dark) set.ctx.putImageData(dark, it.rx, it.ry);
+    else {
+      set.ctx.fillStyle = '#0b1022';
+      set.ctx.fillRect(it.rx, it.ry, it.rw, it.rh);
+    }
+    it.lit = false;
+  } else {
+    if (Math.random() > set.onChance) return;
+    const lit = it.litImage || findImage(set.items, it, 'litImage');
+    if (!lit) return;
+    set.ctx.putImageData(lit, it.rx, it.ry);
+    it.litImage = lit;
+    it.lit = true;
+  }
+  set.tex.needsUpdate = true;
+}

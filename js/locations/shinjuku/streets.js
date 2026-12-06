@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../../config.js';
 import { roundedBox, modelMats, treeCrownGeometry, mergeStaticGroup } from '../../modelDetails.js';
+import { addRoadLight } from '../../roadGlow.js';
 import { sharedMat, createSignTexture, signalMats, mergeGeos, addBoxToGeoList } from '../../materials.js';
 import { state } from '../../state.js';
 import { shinjukuSectionAt, SHINJUKU_SECTIONS } from '../../shinjukuSections.js';
@@ -282,6 +283,14 @@ export function buildIntersections(ctx, sidewalkMat) {
     ]);
     g.position.z = -i * 120 - 30;
     g.userData = { lights: [{ lG, lY, lR }], pedLights: [{ pedR, pedG }], phaseOffset: i * 2.5, districtSign };
+    // 信号の色を濡れた路面に映す（点いている灯の色を毎フレーム読む）
+    const signalColor = (out) => {
+      if (lG.material !== signalMats.off) out.setHex(0x00ffaa);
+      else if (lY.material !== signalMats.off) out.setHex(0xffcc22);
+      else out.setHex(0xff2244);
+      return 1;
+    };
+    for (const s of [-1, 1]) addRoadLight(g, s * 5.6, 6.2, -3.0, 0xffffff, { colorFn: signalColor, strength: 0.9 });
     ctx.group.add(g);
     intersections.push(g);
   }

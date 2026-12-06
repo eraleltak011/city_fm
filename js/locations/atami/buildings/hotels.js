@@ -1,5 +1,6 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { addRooftopSilhouette } from '../../../modelDetails.js';
 
 export function buildHotelFactory(ctx) {
   const {
@@ -123,6 +124,8 @@ export function buildHotelFactory(ctx) {
 
     g.add(new THREE.Mesh(mergeGeos(concGeos), atamiMat.hotelBase));
     g.add(new THREE.Mesh(mergeGeos(neonGeos), neonMat));
+    // 屋上の輪郭（室外機・アンテナ）。看板の裏側（山側）寄りに置く。
+    addRooftopSilhouette(steelGeos, topW * 0.6, topD - 1.2, roofY + 0.9, matIdx * 7 + signIdx + w, topX + topW * 0.15);
     const ms = mergeGeos(steelGeos);
     if (ms) g.add(new THREE.Mesh(ms, sharedMat.steel));
 

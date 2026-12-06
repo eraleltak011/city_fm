@@ -25,8 +25,9 @@
 - `js/course.js`: セクション制コースの汎用ヘルパー（`makeCourse`：周回距離の正規化・区間判定・区間テーブル駆動の曲率・周回位置固定配置・同種区間の連結）。熱海・札幌が使う。
 - `js/tunnelBuilder.js`: 汎用トンネル生成（`createTunnel`：タイル／吹付けコンクリート、坑口、照明、ペースメーカーライト、岩山の坑門）。
 - `js/tunnelFx.js`: トンネル走行演出（画面オーバーレイ、ライティング、反響音、振動）。街側が `registerTunnel` で区間を登録する。
-- `js/traffic.js`: 他車トラフィック（日本規格左側通行、6車種：セダン、クーペ、タクシー、1BOX、80s高速バス、80s大型トラック＋ウインカー合図＋自然な巡航＆自律追越AI）。
+- `js/traffic.js`: 他車トラフィック（日本規格左側通行、6車種：セダン、クーペ、タクシー、1BOX、80s高速バス、80s大型トラック＋ウインカー合図＋自然な巡航＆自律追越AI）と自車モデル `playerCar`（パールホワイトの80sクーペ。ロービーム、ブレーキ灯・ウインカー、加減速のピッチと横加速度のロールをサスペンションのばねで表現。運転席視点では非表示）。車線変更は自車・他車とも「ウインカー先行→平滑化したハンドル目標に臨界減衰ばねで追従」のS字（約2秒）。
 - `js/driving.js`: 描画に依存しない追従・車線変更判断（速度はワールド座標のm/s）。
+- `js/roadGlow.js`: 路面の光。街灯の光だまりと、濡れた路面に縦へ伸びる映り込み（街灯・信号・新宿の袖看板・他車のテール／ヘッドライト）。部品側が `addRoadLight(obj, x, y, z, color, opts)` で登録し、全光源を InstancedMesh 2つ（描画コール2回）にまとめる。強さ・長さはムードの `roadGlow`（`config.js`）。
 - `js/events.js`: ランダムパトロールヘリ（サーチライト）、上空旅客機（点滅灯）、雨・雪パーティクル（花火システムは廃止）。
 - `js/radio.js`: リアルFMラジオストリーミング受信、Web Audio API Analyser 連動、イコライザー同期。
 - `js/filters.js`: 画面フィルターのプリセット一覧（ボタン・ショートカット・描画で共通）。
@@ -37,10 +38,10 @@
 - `js/materials.js`: 共有の材質・テクスチャの**互換窓口**。中身は `js/materials/`（`README.md` あり）。
   - `pools.js`: 共有インスタンス（`sharedMat`, `aviationBeaconMat`, 沿道ビルの窓材質, `signalMats`, `rooftopChaseMats`, 屋上広告材質）を元の順に1回だけ生成。窓材質は `Math.random` を消費するので並びを変えない。
   - `geometry.js`: ジオメトリ結合ユーティリティ（`mergeGeos`, `addBoxToGeoList`, `addCylinderToGeoList`）。
-  - `surfaces.js`・`neon.js`・`signs.js`・`facade.js`: 表面テクスチャ、HDRネオン材質、ネオン看板・標識テクスチャ、ビル窓の共通補助。
+  - `surfaces.js`・`neon.js`・`signs.js`・`facade.js`: 表面テクスチャ、HDRネオン材質、ネオン看板・標識テクスチャ、ビル窓の共通補助（窓の明かりの点け消し `enableWindowLife` / `updateWindowLife` を含む）。
   - `facades/`: お台場のホテル・熱海の温泉ホテル・新宿の雑居ビル・西新宿のオフィスの窓材質。
   - `rooftopAds.js`: 80s大型ルーフトップ広告看板（テクスチャ・文言と配色・`buildRooftopBillboard`）。
-- `js/modelDetails.js`: 景観・人物・他車用の共有形状と材質（`roundedBox`, `modelMats`, `addFacadeRelief` 等）。初期化時に生成し、走行中には生成しない。
+- `js/modelDetails.js`: 景観・人物・他車用の共有形状と材質（`roundedBox`, `modelMats`, `addFacadeRelief`、屋上の輪郭を崩す室外機・アンテナ `addRooftopSilhouette` 等）。初期化時に生成し、走行中には生成しない。
 - `js/pedestrianModels.js`・`js/vegetationGeometry.js`・`js/vehicleGeometry.js`: 歩行者・樹木・他車の形状。
 
 ### 2.3 街（`js/locations/<街>/`）

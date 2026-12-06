@@ -3,7 +3,7 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { CONFIG, MOODS, getLapDistance } from './config.js';
+import { CONFIG, MOODS, getLapDistance, isMobileDevice } from './config.js';
 import { FILTER_CONFIG } from './filters.js';
 import { state, showToast } from './state.js';
 import {
@@ -20,7 +20,7 @@ import {
   computeCourseCurvature,
   applyWorldCurvature
 } from './curvature.js';
-import { signalMats, aviationBeaconMat, rooftopChaseMats } from './materials.js';
+import { signalMats, aviationBeaconMat, rooftopChaseMats, updateWindowLife } from './materials.js';
 import {
   skyDome,
   starField,
@@ -39,6 +39,7 @@ import { rainSystem, snowSystem, updateEvents } from './events.js';
 import { skylineNoCurveMeshes } from './bayshoreSkyline.js';
 import { setRadioMuffle } from './radio.js';
 import { updateTunnelFx, getTunnelProgress } from './tunnelFx.js';
+import { updateRoadGlow } from './roadGlow.js';
 import { radioState } from './radio.js';
 import {
   initCockpit,
@@ -188,11 +189,18 @@ function animate() {
   // 道路テクスチャ1タイル = 580m / repeat12 ≈ 48.3m
   roadTexture.offset.y += dz * 0.0207;
   if (waterPlane.visible) updateWater(elapsed);
-  const targetX = CONFIG.LANE_X[state.laneIndex];
-  const dxCar = targetX - state.carX;
-  state.carX += dxCar * Math.min(1, dt * 1.85); // 緩やかで自然な車線変更（約2秒かけて移行）
+  // 車線変更：ウインカーを先に出し（約0.6秒）、ハンドル操作（目標の平滑化）に
+  // 臨界減衰ばねで追従させる。動き出し・収まりとも滑らかなS字で約2秒かけて移る。
+  state.laneSignalLead = Math.max(0, state.laneSignalLead - dt);
+  if (state.laneSignalLead === 0) {
+    state.carSteerX += (CONFIG.LANE_X[state.laneIndex] - state.carSteerX) * Math.min(1, dt * 3);
+  }
+  const LANE_OMEGA = 3;
+  state.carAX = LANE_OMEGA * LANE_OMEGA * (state.carSteerX - state.carX) - 2 * LANE_OMEGA * state.carVX;
+  state.carVX += state.carAX * dt;
+  state.carX += state.carVX * dt;
   const curveBankRoll = -state.courseCurveX * 95;
-  state.carRoll += (-dxCar * 0.02 + curveBankRoll - state.carRoll) * Math.min(1, dt * 4.5);
+  state.carRoll += (-state.carVX * 0.02 + curveBankRoll - state.carRoll) * Math.min(1, dt * 4.5);
 
   // 4. トラフィック車更新
   updateTraffic(dt, elapsed, speedMps, playerZ);
@@ -214,6 +222,9 @@ function animate() {
     const b = (hex & 255) / 255;
     rooftopChaseMats[c].color.setRGB(r * mult, g * mult, b * mult);
   }
+
+  // 窓の明かりがときどき点いたり消えたりする（テクスチャ更新はモバイルでは控えめに）
+  updateWindowLife(elapsed, isMobileDevice ? 1.2 : 0.4);
 
   // 5. ロケーション別オブジェクト更新
   const tunnelP = getTunnelProgress();
@@ -290,6 +301,9 @@ function animate() {
   // トンネル走行演出（画面の滲み・照明通過・ライティング・反響音・継ぎ目の振動）
   lastTunnelShake = updateTunnelFx(dt, elapsed);
   camera.position.y += lastTunnelShake;
+
+  // 濡れた路面の光（カメラ位置が決まってから並べる）
+  updateRoadGlow(camera);
 
   // 運転席の計器・オーディオ・ルームミラー
   updateCockpit(dt, elapsed, dz, playerZ);

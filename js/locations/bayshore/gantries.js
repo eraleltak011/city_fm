@@ -5,6 +5,7 @@ import { sharedMat, createSignTexture } from '../../materials.js';
 import { BAYSHORE_SECTIONS, sectionIndexAt, wrapLap } from '../../bayshoreSections.js';
 import { TUNNEL_START, TUNNEL_END } from './landmarks/tunnel.js';
 import { wrapZ } from './common.js';
+import { addRoadLight } from '../../roadGlow.js';
 
 // セクションごとの案内標識（ガントリーの周回位置に応じて差し替え）
 const SECTION_SIGN_TEXTS = {
@@ -46,6 +47,7 @@ export function buildGantries({ group }) {
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 0.35), s === -1 ? sharedMat.neonAmber : sharedMat.neonCyan);
       lamp.position.set(s * 8.6, 8.9, 0);
       g.add(lamp);
+      addRoadLight(g, s * 8.6, 8.9, 0, s === -1 ? 0xffb830 : 0x00d9ff, { pool: true });
     });
 
     if (i % 3 === 0) {
