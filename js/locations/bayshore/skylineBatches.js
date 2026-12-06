@@ -3,7 +3,16 @@
 import * as THREE from 'three';
 import { mergeGeos } from '../../materials.js';
 
-export function batchSkyline(group, clusters, noCurveMeshes) {
+// クラスターの折り返し直前と、遠方で再登場する直後を連続的につなぐ。
+export function skylineFadeAt(z, wrap, cutoff) {
+  const smooth = (lo, hi, value) => {
+    const t = Math.max(0, Math.min(1, (value - lo) / (hi - lo)));
+    return t * t * (3 - 2 * t);
+  };
+  return smooth(cutoff - wrap, cutoff - wrap + 100, z) * (1 - smooth(cutoff - 20, cutoff, z));
+}
+
+export function batchSkyline(group, clusters, noCurveMeshes, wrap, cutoff) {
   const offsets = clusters.map(g => g.position.clone());
   const buckets = new Map();
   const remaining = [];
@@ -37,11 +46,22 @@ export function batchSkyline(group, clusters, noCurveMeshes) {
     material.onBeforeCompile = (shader, renderer) => {
       previousCompile.call(material, shader, renderer);
       shader.uniforms.skylineOffsets = { value: offsets };
-      shader.vertexShader = `attribute float skylineCluster;\nuniform vec3 skylineOffsets[${clusters.length}];\n`
+      shader.vertexShader = `attribute float skylineCluster;\nuniform vec3 skylineOffsets[${clusters.length}];\nvarying float vSkylineFade;\n`
         + shader.vertexShader.replace('#include <begin_vertex>',
-          '#include <begin_vertex>\ntransformed += skylineOffsets[int(skylineCluster)];');
+          `#include <begin_vertex>
+          vec3 skylineOffset = skylineOffsets[int(skylineCluster)];
+          transformed += skylineOffset;
+          vSkylineFade = smoothstep(${(cutoff - wrap).toFixed(1)}, ${(cutoff - wrap + 100).toFixed(1)}, skylineOffset.z)
+            * (1.0 - smoothstep(${(cutoff - 20).toFixed(1)}, ${cutoff.toFixed(1)}, skylineOffset.z));`);
+      // 半透明化による奥行きソートの崩れを避け、画面上の細かな点で被覆率を変える。
+      shader.fragmentShader = 'varying float vSkylineFade;\n' + shader.fragmentShader.replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        float skylineNoise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        if (skylineNoise >= vSkylineFade) discard;`
+      );
     };
-    material.customProgramCacheKey = () => `${previousCacheKey}|skyline-batch-${clusters.length}`;
+    material.customProgramCacheKey = () => `${previousCacheKey}|skyline-fade-${clusters.length}-${wrap}-${cutoff}`;
     material.needsUpdate = true;
     for (const parts of segments.values()) {
       const mesh = new THREE.Mesh(mergeGeos(parts.map(part => part.geometry)), material);
