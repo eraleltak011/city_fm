@@ -44,6 +44,7 @@ export const ferrisWheel = city.ferris.ferrisWheel;
 export const ferrisRotor = city.ferris.ferrisRotor;
 export const tokyoTower = city.tower.tokyoTower;
 export const bayBoats = city.boats.bayBoats;
+export const bayshorePedestrians = city.streets.pedestrians.people;
 
 export { getBayshoreSectionLabel };
 
