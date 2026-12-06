@@ -9,9 +9,9 @@ import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chrom
 import { updateSkyTexture, updateCelestial, waterPlane, roadMat } from './environment.js';
 import { bayshoreGroup } from './bayshore.js';
 import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
-import { atamiGroup, promenadeMat } from './atami.js';
+import { atamiGroup, setAtamiWet } from './atami.js';
 import { radioState, updateRadioHUD, turnRadioOn, turnRadioOff, tuneStation, playStaticNoise } from './radio.js';
-import { rainSystem } from './events.js';
+import { rainSystem, snowSystem } from './events.js';
 
 export function applyMood(moodKey) {
   state.mood = moodKey;
@@ -30,13 +30,14 @@ export function applyMood(moodKey) {
   roadMat.roughness = m.roadRoughness;
   roadMat.metalness = m.roadMetalness;
   sidewalkMat.roughness = m.showRain ? 0.14 : 0.55;
-  promenadeMat.roughness = m.showRain ? 0.12 : 0.55;
+  setAtamiWet(m.showRain);
   waterPlane.material.color.setHex(m.waterColor);
   rainSystem.visible = m.showRain;
+  snowSystem.visible = !!m.showSnow;
 
-  // 新宿の歩行者に雨の傘を自動開閉！
+  // 新宿の歩行者に雨・雪の傘を自動開閉！
   for (let i = 0; i < pedestrians.length; i++) {
-    pedestrians[i].userData.umbrella.visible = m.showRain;
+    pedestrians[i].userData.umbrella.visible = m.showRain || !!m.showSnow;
   }
 
   document.querySelectorAll('.mood-btn').forEach(btn => {

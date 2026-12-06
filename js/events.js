@@ -1,5 +1,5 @@
 // =========================================================================
-// ランダム環境イベント（サーチライトヘリ・夜間航空機・雨・花火）
+// ランダム環境イベント（サーチライトヘリ・夜間航空機・雨・雪・花火）
 // =========================================================================
 
 import * as THREE from 'three';
@@ -64,6 +64,40 @@ export const rainSystem = new THREE.Points(
 rainSystem.visible = false;
 scene.add(rainSystem);
 
+// 雪パーティクル（ふんわり丸い雪片が揺れながら舞い落ちる）
+const snowTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  g.addColorStop(0.35, 'rgba(240, 246, 255, 0.85)');
+  g.addColorStop(1, 'rgba(220, 232, 255, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+})();
+export const snowPositions = new Float32Array(CONFIG.SNOW_COUNT * 3);
+const snowPhase = new Float32Array(CONFIG.SNOW_COUNT);
+const snowFall = new Float32Array(CONFIG.SNOW_COUNT);
+for (let i = 0; i < CONFIG.SNOW_COUNT; i++) {
+  snowPositions[i * 3] = (Math.random() - 0.5) * 110;
+  snowPositions[i * 3 + 1] = Math.random() * 45;
+  snowPositions[i * 3 + 2] = -Math.random() * 170 + 20;
+  snowPhase[i] = Math.random() * Math.PI * 2;
+  snowFall[i] = 3.2 + Math.random() * 3.6;
+}
+export const snowGeo = new THREE.BufferGeometry();
+snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+export const snowSystem = new THREE.Points(
+  snowGeo,
+  new THREE.PointsMaterial({ color: 0xffffff, map: snowTex, size: 0.55, transparent: true, opacity: 0.9, depthWrite: false })
+);
+snowSystem.visible = false;
+scene.add(snowSystem);
+
 // 環境イベント更新
 export function updateEvents(dt, elapsed, dz) {
   const hUd = heliGroup.userData;
@@ -105,5 +139,18 @@ export function updateEvents(dt, elapsed, dz) {
       if (arr[i * 3 + 2] > 24) arr[i * 3 + 2] = -150;
     }
     rainGeo.attributes.position.needsUpdate = true;
+  }
+
+  if (snowSystem.visible) {
+    const arr = snowGeo.attributes.position.array;
+    for (let i = 0; i < CONFIG.SNOW_COUNT; i++) {
+      const ph = snowPhase[i];
+      arr[i * 3] += Math.sin(elapsed * 0.9 + ph) * 1.1 * dt;
+      arr[i * 3 + 1] -= snowFall[i] * dt;
+      arr[i * 3 + 2] += dz * 0.5 + Math.cos(elapsed * 0.7 + ph) * 0.6 * dt;
+      if (arr[i * 3 + 1] < 0) arr[i * 3 + 1] = 44;
+      if (arr[i * 3 + 2] > 24) arr[i * 3 + 2] = -150;
+    }
+    snowGeo.attributes.position.needsUpdate = true;
   }
 }
