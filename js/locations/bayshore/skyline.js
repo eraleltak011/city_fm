@@ -19,11 +19,17 @@ import {
 } from '../../materials.js';
 import { courseUniforms } from '../../curvature.js';
 import { BAYSHORE_SECTIONS } from '../../bayshoreSections.js';
+import { isMobileDevice } from '../../config.js';
+import { batchSkyline, updateSkylineBounds, skylineFadeAt } from './skylineBatches.js';
 
 const BEAM_LEN = 260;
 const CLUSTER_COUNT = 6;
 const CLUSTER_SPAN = 110;                  // 1クラスターの奥行き
 const SKYLINE_WRAP = CLUSTER_COUNT * CLUSTER_SPAN;
+const SKYLINE_CUTOFF = 60;
+// 視差で0.35倍速になるため、短い距離でも表示まで車は約3倍進む。
+const SKYLINE_FADE_IN = isMobileDevice ? 12 : 30;
+const SKYLINE_FADE_OUT = isMobileDevice ? 10 : 20;
 const WATER_Y = -3.4;
 const tunnelSec = BAYSHORE_SECTIONS.find(s => s.key === 'tunnel');
 
@@ -124,7 +130,8 @@ export function buildSkyline() {
     g.userData.beams = [];
     if (c % 2 === 0) {
       for (let b = 0; b < 2; b++) {
-        const beam = new THREE.Mesh(beamGeo, beamMats[(c / 2 + b) % beamMats.length]);
+        // クラスターごとにフェードするため、光芒の材質は個別に持つ。
+        const beam = new THREE.Mesh(beamGeo, beamMats[(c / 2 + b) % beamMats.length].clone());
         beam.position.set(-360 - b * 40, WATER_Y + 30, -30 - b * 50);
         beam.userData.phase = c * 1.3 + b * 2.1;
         g.add(beam);
@@ -137,7 +144,10 @@ export function buildSkyline() {
     skylineClusters.push(g);
   }
 
-  return { group, skylineNoCurveMeshes, skylineClusters, beaconMat };
+  const skylineBatchState = batchSkyline(group, skylineClusters, skylineNoCurveMeshes,
+    SKYLINE_WRAP, SKYLINE_CUTOFF, SKYLINE_FADE_IN, SKYLINE_FADE_OUT);
+  const skylineOffsets = skylineBatchState.offsets;
+  return { group, skylineNoCurveMeshes, skylineClusters, beaconMat, skylineOffsets, skylineBatchState };
 }
 
 // -------------------------------------------------------------------------
@@ -155,19 +165,24 @@ export function updateSkyline(parts, dt, elapsed, dz, lapD) {
     const g = skylineClusters[c];
     // 遠景なので手前の景色よりゆっくり流れる（視差）
     g.position.z += dz * 0.35;
-    if (g.position.z > 60) g.position.z -= SKYLINE_WRAP;
+    if (g.position.z > SKYLINE_CUTOFF) g.position.z -= SKYLINE_WRAP;
     // 曲率シェーダーと同じ式で、クラスター中心の位置だけ横にずらす
     const distAhead = Math.max(0, 12 - (g.position.z - CLUSTER_SPAN / 2));
     g.position.x = curveX * distAhead * distAhead;
+    parts.skylineOffsets[c].copy(g.position);
 
     const beams = g.userData.beams;
+    const fade = skylineFadeAt(g.position.z, SKYLINE_WRAP, SKYLINE_CUTOFF, SKYLINE_FADE_IN, SKYLINE_FADE_OUT);
     for (let b = 0; b < beams.length; b++) {
       const beam = beams[b];
+      beam.material.opacity = 0.16 * fade;
+      beam.visible = fade > 0;
       const ph = beam.userData.phase;
       beam.rotation.z = Math.sin(elapsed * 0.35 + ph) * 0.55 - 0.1;
       beam.rotation.x = Math.cos(elapsed * 0.27 + ph * 1.7) * 0.35;
     }
   }
+  updateSkylineBounds(parts.skylineBatchState);
   // 航空障害灯は近景の共有マテリアルと同調
   beaconMat.color.copy(aviationBeaconMat.color);
 }
