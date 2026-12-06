@@ -93,7 +93,6 @@ let lastTunnelShake = 0;
 let lastFpsTime = performance.now();
 
 function animate() {
-  requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.getElapsedTime();
   const speedMps = updatePlayerDriving(dt);
@@ -301,6 +300,21 @@ function animate() {
   } else {
     renderer.render(scene, camera);
   }
+  requestAnimationFrame(animate);
 }
 
-animate();
+let renderStartPromise = null;
+export function startRendering() {
+  if (!renderStartPromise) renderStartPromise = prepareRendering();
+  return renderStartPromise;
+}
+
+async function prepareRendering() {
+  // 初回シェーダー生成と実際の描画が終わるまではロード画面で覆う。
+  if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
+  else renderer.compile(scene, camera);
+  clock.start();
+  animate();
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  state.isReady = true;
+}

@@ -410,7 +410,7 @@ export function initControls() {
 
   // スタート画面からメインクルーズへ移行
   function startCruise() {
-    if (state.isStarted) return;
+    if (!state.isReady || state.isStarted) return;
     state.isStarted = true;
 
     // 1. タイトル画面をスムーズにフェードアウト・拡大演出
