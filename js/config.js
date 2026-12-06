@@ -100,16 +100,20 @@ export const RADIO_MIRRORS = [
 
 export const BAND_CONFIG = {
   citypop: {
-    label: 'CITYPOP',
+    label: 'JP CITYPOP',
     freqBase: 89.4,
+    // 日本のシティポップを優先（JP局→タグ一致の順に集める）
+    preferCountry: 'JP',
     queries: [
-      '/json/stations/search?tag=citypop&hidebroken=true&order=votes&reverse=true&limit=25',
-      '/json/stations/search?tag=vaporwave&hidebroken=true&order=votes&reverse=true&limit=25',
-      '/json/stations/search?tag=future%20funk&hidebroken=true&order=votes&reverse=true&limit=20'
+      '/json/stations/search?tagList=city%20pop&countrycode=JP&hidebroken=true&order=votes&reverse=true&limit=25',
+      '/json/stations/search?tagList=citypop&countrycode=JP&hidebroken=true&order=votes&reverse=true&limit=25',
+      '/json/stations/search?tagList=japanese,city%20pop&hidebroken=true&order=votes&reverse=true&limit=25',
+      '/json/stations/search?tag=city%20pop&hidebroken=true&order=votes&reverse=true&limit=25',
+      '/json/stations/search?tag=citypop&hidebroken=true&order=votes&reverse=true&limit=25'
     ],
     fallback: [
+      { name: 'J-Pop Sakura Nostalgic', countrycode: 'JP', codec: 'MP3', bitrate: 128, url_resolved: 'https://cast1.torontocast.com:2170/stream' },
       { name: 'Nightwave Plaza', countrycode: 'JP', codec: 'MP3', bitrate: 128, url_resolved: 'https://radio.plaza.one/mp3' },
-      { name: 'SomaFM Groove Salad', countrycode: 'US', codec: 'MP3', bitrate: 128, url_resolved: 'https://ice2.somafm.com/groovesalad-128-mp3' },
       { name: 'SomaFM Vaporwaves', countrycode: 'US', codec: 'MP3', bitrate: 128, url_resolved: 'https://ice2.somafm.com/vaporwaves-128-mp3' }
     ]
   },
