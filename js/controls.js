@@ -466,13 +466,13 @@ export function initControls() {
       }, 750);
     }
 
-    // 2. カメラをハイウェイ（通常ドライブ視点）へ切り替え
-    // main.js の lerp により、俯瞰の上空から自車後方へスーッと吸い込まれるようにダイブイン！
-    state.cameraMode = 'highway';
+    // 2. デフォルトの運転席視点でクルーズを開始
+    state.cameraMode = 'cockpit';
     state.orbitYaw = 0;
     state.orbitPitch = -0.06;
+    document.body.classList.add('cockpit-mode');
     document.querySelectorAll('.cam-btn').forEach(b => {
-      b.classList.toggle('pill-active', b.dataset.cam === 'highway');
+      b.classList.toggle('pill-active', b.dataset.cam === 'cockpit');
     });
 
     // 3. メインHUDを表示＆アクティブ化
