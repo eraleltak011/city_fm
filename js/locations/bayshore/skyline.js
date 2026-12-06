@@ -19,6 +19,7 @@ import {
 } from '../../materials.js';
 import { courseUniforms } from '../../curvature.js';
 import { BAYSHORE_SECTIONS } from '../../bayshoreSections.js';
+import { isMobileDevice } from '../../config.js';
 import { batchSkyline, updateSkylineBounds, skylineFadeAt } from './skylineBatches.js';
 
 const BEAM_LEN = 260;
@@ -26,6 +27,9 @@ const CLUSTER_COUNT = 6;
 const CLUSTER_SPAN = 110;                  // 1クラスターの奥行き
 const SKYLINE_WRAP = CLUSTER_COUNT * CLUSTER_SPAN;
 const SKYLINE_CUTOFF = 60;
+// 視差で0.35倍速になるため、短い距離でも表示まで車は約3倍進む。
+const SKYLINE_FADE_IN = isMobileDevice ? 12 : 30;
+const SKYLINE_FADE_OUT = isMobileDevice ? 10 : 20;
 const WATER_Y = -3.4;
 const tunnelSec = BAYSHORE_SECTIONS.find(s => s.key === 'tunnel');
 
@@ -140,7 +144,8 @@ export function buildSkyline() {
     skylineClusters.push(g);
   }
 
-  const skylineBatchState = batchSkyline(group, skylineClusters, skylineNoCurveMeshes, SKYLINE_WRAP, SKYLINE_CUTOFF);
+  const skylineBatchState = batchSkyline(group, skylineClusters, skylineNoCurveMeshes,
+    SKYLINE_WRAP, SKYLINE_CUTOFF, SKYLINE_FADE_IN, SKYLINE_FADE_OUT);
   const skylineOffsets = skylineBatchState.offsets;
   return { group, skylineNoCurveMeshes, skylineClusters, beaconMat, skylineOffsets, skylineBatchState };
 }
@@ -167,7 +172,7 @@ export function updateSkyline(parts, dt, elapsed, dz, lapD) {
     parts.skylineOffsets[c].copy(g.position);
 
     const beams = g.userData.beams;
-    const fade = skylineFadeAt(g.position.z, SKYLINE_WRAP, SKYLINE_CUTOFF);
+    const fade = skylineFadeAt(g.position.z, SKYLINE_WRAP, SKYLINE_CUTOFF, SKYLINE_FADE_IN, SKYLINE_FADE_OUT);
     for (let b = 0; b < beams.length; b++) {
       const beam = beams[b];
       beam.material.opacity = 0.16 * fade;
