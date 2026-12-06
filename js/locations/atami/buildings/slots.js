@@ -1,5 +1,6 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { mergeStaticGroup } from '../../../modelDetails.js';
 
 export function buildBuildings(ctx) {
   const {
@@ -31,6 +32,7 @@ export function buildBuildings(ctx) {
     }
     obj.userData.kind = 'town';
     atamiGroup.add(obj);
+    mergeStaticGroup(obj);
     atamiBuildings.push(obj);
   }
 
@@ -45,6 +47,7 @@ export function buildBuildings(ctx) {
     obj.position.set(x, hillY(x - w / 2), -i * (CONFIG.LOOP_DEPTH / 9) - 20);
     obj.userData.kind = 'hillside';
     atamiGroup.add(obj);
+    mergeStaticGroup(obj);
     atamiBuildings.push(obj);
   }
 
@@ -71,6 +74,7 @@ export function buildBuildings(ctx) {
     g.position.set(baseX, hillY(baseX), -i * (CONFIG.LOOP_DEPTH / 24) - 4);
     g.userData.kind = 'houses';
     atamiGroup.add(g);
+    mergeStaticGroup(g);
     atamiBuildings.push(g);
   }
 
