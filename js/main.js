@@ -11,7 +11,8 @@ import {
   camera,
   composer,
   chromaEffect,
-  usePostProcessing
+  usePostProcessing,
+  computeOptimalFov
 } from './graphics.js';
 import {
   courseUniforms,
@@ -34,6 +35,14 @@ import { updateTraffic, trafficCars } from './traffic.js';
 import { rainSystem, updateEvents } from './events.js';
 import { radioState } from './radio.js';
 import {
+  initCockpit,
+  isCockpit,
+  placeCockpitCamera,
+  updateCockpit,
+  renderCockpitMirror,
+  leaveCockpit
+} from './cockpit.js';
+import {
   initControls,
   applyMood,
   applyLocation
@@ -45,6 +54,9 @@ applyWorldCurvature(
   [skyDome, starField, retroSun, waterPlane, rainSystem],
   Object.values(signalMats)
 );
+
+// 運転席リグ（曲率シェーダー注入の後にカメラごとシーンへ追加し、車内パーツは曲げない）
+initCockpit();
 
 // UIコントロール・イベント初期化
 initControls();
@@ -255,7 +267,10 @@ function animate() {
   // PC横画面（aspect >= 1.0）では従来の完全等倍（1.0）、スマホ縦画面のみ適正スケール（最大1.18倍）
   const distScale = aspect < 1.0 ? 1.0 + (1.0 - aspect) * 0.32 : 1.0;
 
-  if (state.cameraMode === 'highway') {
+  if (isCockpit()) {
+    // 運転席視点：視点ドラッグは無効、右ハンドルの運転席目線に固定
+    placeCockpitCamera(dt, elapsed, playerZ, aheadCurveShift, aheadSlopeShift);
+  } else if (state.cameraMode === 'highway') {
     const r = 11.2 * distScale;
     _camTargetPos.set(
       state.carX * 0.72 + Math.sin(state.orbitYaw) * r,
@@ -280,12 +295,19 @@ function animate() {
     _camLookAt.set(state.carX + aheadCurveShift * 0.5, 2.2 + aheadSlopeShift * 0.5, -18);
   }
 
-  camera.position.lerp(_camTargetPos, Math.min(1, dt * 6.5));
-  camera.lookAt(_camLookAt);
-  // 俯瞰（aerial）時は車線変更でカメラが揺れないようロール加算を排除
-  if (state.cameraMode !== 'aerial') {
-    camera.rotation.z += state.carRoll * 0.45;
+  if (!isCockpit()) {
+    leaveCockpit(computeOptimalFov(aspect));
+    camera.position.lerp(_camTargetPos, Math.min(1, dt * 6.5));
+    camera.lookAt(_camLookAt);
+    // 俯瞰（aerial）時は車線変更でカメラが揺れないようロール加算を排除
+    if (state.cameraMode !== 'aerial') {
+      camera.rotation.z += state.carRoll * 0.45;
+    }
   }
+
+  // 運転席の計器・オーディオ・ルームミラー
+  updateCockpit(dt, elapsed, dz, playerZ);
+  renderCockpitMirror(playerZ);
 
   // 8. 描画
   if (usePostProcessing && composer) {

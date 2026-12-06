@@ -239,13 +239,15 @@ export function initControls() {
     });
   });
 
+  function setCameraMode(mode) {
+    state.cameraMode = mode;
+    state.orbitYaw = 0;
+    state.orbitPitch = mode === 'highway' ? -0.06 : 0.08;
+    document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('pill-active', b.dataset.cam === state.cameraMode));
+    document.body.classList.toggle('cockpit-mode', mode === 'cockpit');
+  }
   document.querySelectorAll('.cam-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      state.cameraMode = btn.dataset.cam;
-      state.orbitYaw = 0;
-      state.orbitPitch = btn.dataset.cam === 'highway' ? -0.06 : 0.08;
-      document.querySelectorAll('.cam-btn').forEach(b => b.classList.toggle('pill-active', b.dataset.cam === state.cameraMode));
-    });
+    btn.addEventListener('click', () => setCameraMode(btn.dataset.cam));
   });
 
   document.querySelectorAll('.band-btn').forEach(btn => {
@@ -595,6 +597,9 @@ export function initControls() {
     }
     else if (e.key === '[') { playStaticNoise(); if (state.isRadioOn) tuneStation(radioState.index - 1, true); }
     else if (e.key === ']') { playStaticNoise(); if (state.isRadioOn) tuneStation(radioState.index + 1, true); }
+    else if (e.key.toLowerCase() === 'c') {
+      setCameraMode(state.cameraMode === 'cockpit' ? 'highway' : 'cockpit');
+    }
     else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setCruiseSpeed(state.speedKmh + 5, true);
@@ -635,6 +640,8 @@ export function initControls() {
   }
   function onMove(x, y) {
     if (!state.isDragging) return;
+    // 運転席視点では視点変更（ドラッグ回転）を無効化
+    if (state.cameraMode === 'cockpit') { state.lastPointer = { x, y }; return; }
     state.orbitYaw -= (x - state.lastPointer.x) * 0.0055;
     state.orbitPitch = Math.max(-0.18, Math.min(0.62, state.orbitPitch + (y - state.lastPointer.y) * 0.004));
     state.lastPointer = { x, y };
