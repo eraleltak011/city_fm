@@ -21,12 +21,26 @@ export function buildTowers(ctx) {
   // 左右タワー頂部アンテナトラス＆赤色航空障害灯
   [-10.5, 10.5].forEach(tx => {
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.28, 8.0, 8), sharedMat.silverMetal);
-    mast.position.set(tx, 126.4, 0);
+    mast.position.set(tx, 132.6, 0);
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), aviationBeaconMat);
-    beacon.position.set(tx, 130.8, 0);
+    beacon.position.set(tx, 137, 0);
     tocho.add(mast, beacon);
   });
   tocho.add(base, leftT, rightT, neonL, neonR);
+  // 頂部は45°ずらした塔屋を重ね、ゴシック風に細くなる輪郭にする
+  [-10.5, 10.5].forEach(tx => {
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(9, 6, 9), officeTowerMats[0]);
+    crown.rotation.y = Math.PI / 4;
+    crown.position.set(tx, 125.5, 0);
+    const crownTrim = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.5, 9.4), sharedMat.neonWhite);
+    crownTrim.rotation.y = Math.PI / 4;
+    crownTrim.position.set(tx, 128.6, 0);
+    tocho.add(crown, crownTrim);
+  });
+  // 基壇の中層にも帯を回して、巨大な箱の単調さを崩す
+  const band = new THREE.Mesh(new THREE.BoxGeometry(36.4, 0.6, 22.4), sharedMat.neonCyan);
+  band.position.y = 70.3;
+  tocho.add(band);
   tocho.position.set(-46, -2, -330);
   ctx.group.add(tocho);
   return { tocho, cocoon };

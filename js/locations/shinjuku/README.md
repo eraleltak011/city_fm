@@ -11,12 +11,12 @@
 | `streets.js` | 歩道テクスチャ・地盤・街区歩道・交差点（信号・郵便ポスト・電話ボックス・青看板）、ループ配置 `wrapStreetZ` |
 | `pedestrians.js` | 歩道の歩行者（傘は `controls.js` の `applyMood` が開閉） |
 | `buildings/index.js` | 沿道ビルのスロット配置と表示の出し分け（区間・駅・高架・ランドマークの退避） |
-| `buildings/commercial.js` | 手前の雑居ビル（ピロティ・袖看板・屋上設備・屋上広告） |
-| `buildings/office.js` | 中景のオフィスビル |
+| `buildings/commercial.js` | 手前の雑居ビル。5つの形（標準・セットバック・袖看板タワー・低層＋屋上看板・ペンシル）をスロット番号で回し、屋上ネオンも7色から選ぶ |
+| `buildings/office.js` | 中景のオフィスビル。4種の頂部（屋上設備・尖塔・段差・光る枠）と寸法・帯色を変える |
 | `buildings/signCatalog.js` | 袖看板の文言と配色（データのみ） |
 | `landmarks/index.js` | 周回距離に固定配置する区間景観の組み立てと配置更新（旧 `shinjukuLandmarks.js`） |
-| `landmarks/westOffices.js` `park.js` `station.js` `railway.js` `isetan.js` `hanazono.js` `omoide.js` | 区間景観（西新宿オフィス群・中央公園・南口駅舎・大ガードと電車・伊勢丹・花園神社・思い出横丁） |
-| `landmarks/kabukicho.js` `godzilla.js` `vision.js` `towers.js` | 歌舞伎町アーチ・ゴジラ広場（熱線の更新も）・3Dビジョン（描画も）・都庁とコクーン |
+| `landmarks/westOffices.js` `park.js` `station.js` `railway.js` `isetan.js` `hanazono.js` `omoide.js` | 区間景観（西新宿オフィス群・中央公園・南口駅舎・大ガードと電車・伊勢丹・花園神社・思い出横丁）。横丁は電飾ゲート・2階建ての店・提灯・奥の路地・焼き鳥の煙（`updateOmoide`） |
+| `landmarks/kabukicho.js` `godzilla.js` `vision.js` `towers.js` | 歌舞伎町アーチ（電球チェイス）・映画館とゴジラ（10秒周期で顎を開いて熱線、リムライト付きの肌）・角を回り込む3D猫ビジョン（描画も）・都庁とコクーン |
 
 `js/shinjuku.js` と `js/shinjukuLandmarks.js` は互換窓口。既存の export 名を維持しているので、`main.js`・`controls.js` は変更不要。
 
@@ -39,7 +39,8 @@
 - **ループ配置は `wrapStreetZ`**: 加算ではなく、`userData.streetZ` と周回距離から位置を復元する。エリアを出入りしても街区と交差点がずれない。他の街の `wrapZ` とは混ぜない。
 - **周回配置は `placeInShinjuku`**: 非表示の間も `position.z` を書き換える（`makeCourse` の `placeOnCourse` は表示中だけ）。
 - **曲率**は `shinjukuSections.js` の独自実装（120mブレンド・区間ごとの定数）。`makeCourse` とは別。
-- 沿道ビルは「雑居ビル → オフィスビル」をスロットごとに交互に作る。種類ごとにまとめて作らない。
+- 沿道ビルは各スロットで雑居ビルを作り、スロット番号 s が 0・2 のときだけ続けてオフィスビルを作る。種類ごとにまとめて作らない。
+- ゴジラとビジョンの位置も `SHINJUKU_STREET_LANDMARKS` に登録してあり、沿道ビルはそこを空ける（固定の空きスロットは使わない）。
 - 3Dビジョンは65msごとに描き直す。間隔の計測（`lastVisionTime`）は街を切り替えても保持される。
 
 ## 検証
