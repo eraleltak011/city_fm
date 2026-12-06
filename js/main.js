@@ -41,7 +41,8 @@ import {
   buildCockpit,
   updateCockpit,
   updateCockpitLayout,
-  renderCockpitMirrors
+  renderCockpitMirrors,
+  getCockpitFov
 } from './cockpit.js';
 
 // コックピット初期化＆カメラへマウント
@@ -279,7 +280,7 @@ function animate() {
 
   // コックピット視点時は広角化して視界と3面ミラーをワイドに確保
   const targetFov = state.cameraMode === 'cockpit'
-    ? (aspect >= 1.0 ? 66 : 78)
+    ? getCockpitFov(aspect)
     : (aspect >= 1.0 ? 56 : 56 + Math.max(0, Math.min(1, (1.0 - aspect) / 0.55)) * 12);
   if (Math.abs(camera.fov - targetFov) > 0.05) {
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6.0);

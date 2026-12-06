@@ -798,13 +798,12 @@ export function buildCockpit(rendererRef) {
   // ダッシュボードに固定された計器ベゼル。画面をフードへ沈めて縁を残す。
   const meterBezelGeo = new THREE.BoxGeometry(0.62, 0.31, 0.035);
   const meterBezelMesh = new THREE.Mesh(meterBezelGeo, cockpitMats.dashTrim);
-  meterBezelMesh.position.set(0, 0, 0.17);
+  meterBezelMesh.position.set(0, 0, 0.198); // フード上端（回転で前へ出る）より手前
   clusterGroup.add(meterBezelMesh);
 
   const vfdScreenGeo = new THREE.PlaneGeometry(0.54, 0.27);
   const vfdScreenMesh = new THREE.Mesh(vfdScreenGeo, vfdMat);
-  vfdScreenMesh.position.set(0, 0, 0.189); // 周囲に厚いベゼルを残して前面へ固定
-  vfdScreenMesh.rotation.x = -0.06;
+  vfdScreenMesh.position.set(0, 0, 0.222); // フードの上面に速度表示の上端が隠れないよう最前面へ
   clusterGroup.add(vfdScreenMesh);
 
   cockpitInner.add(clusterGroup);
@@ -1138,119 +1137,168 @@ export function buildCockpit(rendererRef) {
 
 // =========================================================================
 // アスペクト比・画面幅に応じた動的アダプティブ・レイアウト補正
+// 各パーツを「画面上の位置（NDC: -1〜+1）」で指定し、カメラ画角から逆算して配置する。
+// HTML UI（上部ヘッダー＆トースト帯／下部メニューバー）と重ならない安全帯にミラー・計器を収める。
 // =========================================================================
+
+// main.js のコックピット画角（横画面66°／縦画面78°）と同期
+export function getCockpitFov(aspect) {
+  return aspect >= 1.0 ? 66 : 78;
+}
+
+// 画面座標（nx, ny）・奥行き z（カメラ前方は負）に配置
+function placeOnScreen(obj, nx, ny, z, scale, tanV, aspect) {
+  const halfH = -z * tanV;
+  obj.position.set(nx * halfH * aspect, ny * halfH, z);
+  obj.scale.set(scale, scale, scale);
+}
+
+// 画面上で狙った横幅（NDC単位）になる倍率
+function scaleForWidth(worldW, targetNdcW, z, tanV, aspect) {
+  return (targetNdcW * -z * tanV * aspect) / worldW;
+}
+
+// カメラ（原点）へ鏡面を向けるヨー角
+function faceEyeYaw(obj, strength = 0.85) {
+  obj.rotation.y = Math.atan2(-obj.position.x, -obj.position.z) * strength;
+}
+
+// HTML HUDの占有帯（上部ヘッダー下端・下部メニューバー上端）を実測してNDCで返す
+const hudBand = { top: 0.78, bottom: -0.80, heightPx: 720 };
+let layoutDirty = true;
+export function markCockpitLayoutDirty() { layoutDirty = true; }
+
+function measureHudBand() {
+  const H = window.innerHeight || 720;
+  hudBand.heightPx = H;
+  const header = document.querySelector('#hud-layer header');
+  const hud = document.getElementById('hud-layer');
+  const tabBar = document.querySelector('#mobile-top-ui > div');
+  if (header) {
+    const r = header.getBoundingClientRect();
+    if (r.height > 0) hudBand.top = 1 - (2 * r.bottom) / H;
+  }
+  if (tabBar && hud) {
+    const padB = parseFloat(getComputedStyle(hud).paddingBottom) || 12;
+    const navH = tabBar.getBoundingClientRect().height || 56;
+    hudBand.bottom = -1 + (2 * (navH + padB)) / H;
+  }
+  // 極端な値の保険
+  hudBand.top = Math.min(0.92, Math.max(0.35, hudBand.top));
+  hudBand.bottom = Math.max(-0.92, Math.min(-0.45, hudBand.bottom));
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('resize', markCockpitLayoutDirty);
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(markCockpitLayoutDirty);
+    window.addEventListener('DOMContentLoaded', () => {
+      const header = document.querySelector('#hud-layer header');
+      const tabBar = document.querySelector('#mobile-top-ui > div');
+      if (header) ro.observe(header);
+      if (tabBar) ro.observe(tabBar);
+    });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(markCockpitLayoutDirty);
+}
+
 export function updateCockpitLayout(aspect) {
   if (!leftMirrorGroup || !rightMirrorGroup || !clusterGroup || !steeringWheel) return;
+  measureHudBand();
+  layoutDirty = false;
 
-  if (aspect >= 1.0) {
-    // ---------------------------------------------------------------------
-    // PC横画面（ワイドパノラマ：右ハンドル実車配置）
-    // ---------------------------------------------------------------------
-    cockpitGroup.scale.set(1.0, 1.0, 1.0);
-    cockpitGroup.position.set(0, 0, 0);
+  const tanV = Math.tan(THREE.MathUtils.degToRad(getCockpitFov(aspect) / 2));
+  const portrait = aspect < 1.0;
+  const gap = 0.035;
 
-    // ステアリング＆メーター
-    clusterGroup.position.set(0.36, -0.22, -0.78);
-    clusterGroup.scale.set(1.0, 1.0, 1.0);
-    steeringWheel.position.set(0.43, -0.43, -0.68);
-    steeringWheel.scale.set(1.0, 1.0, 1.0);
+  // ルートは常に等倍・原点（縦画面でルーフが画面中央へ降りてくる問題の根絶）
+  cockpitGroup.scale.set(1, 1, 1);
+  cockpitGroup.position.set(0, 0, 0);
+  if (dashGroup) dashGroup.position.set(0, 0, 0);
 
-    // センターコンソール＆3連追加メーター＆フロアトンネル
-    if (tripleMeterGroup) {
-      tripleMeterGroup.position.set(-0.55, -0.28, -0.74);
-      tripleMeterGroup.scale.set(1.0, 1.0, 1.0);
-    }
-    if (centerConsoleGroup) {
-      centerConsoleGroup.position.set(0.0, -0.36, -0.90);
-      centerConsoleGroup.scale.set(1.0, 1.0, 1.0);
-    }
-    if (floorConsoleGroup) {
-      floorConsoleGroup.position.set(0.04, -0.72, -0.90);
-      floorConsoleGroup.scale.set(1.0, 1.0, 1.0);
-    }
+  // NDCでの高さ（ワールド高さ h・奥行き z・倍率 s）
+  const ndcH = (h, z, sc) => (h * sc) / (-z * tanV);
 
-    // 3面ミラー＆ピラー
-    leftMirrorGroup.position.set(-0.84, -0.16, -0.92);
-    leftMirrorGroup.scale.set(1.0, 1.0, 1.0);
-    rightMirrorGroup.position.set(0.84, -0.16, -0.92);
-    rightMirrorGroup.scale.set(1.0, 1.0, 1.0);
+  // ---- 1. ルームミラー：HUDヘッダーの直下 ----
+  const rmZ = -0.72;
+  let rmScale = scaleForWidth(0.34, portrait ? 0.80 : 0.40, rmZ, tanV, aspect);
+  rmScale = Math.min(rmScale, (0.20 * -rmZ * tanV) / 0.10); // 高さはNDC0.2まで
+  const rmH = ndcH(0.10, rmZ, rmScale);
+  const rmY = hudBand.top - gap - rmH / 2;
+  placeOnScreen(rearviewMirrorGroup, portrait ? 0.0 : 0.06, rmY, rmZ, rmScale, tanV, aspect);
+  // トーストはミラーの下へ退避（CSS変数でピクセル指定）
+  const mirrorBottomPx = ((1 - (rmY - rmH / 2)) / 2) * hudBand.heightPx;
+  document.documentElement.style.setProperty('--cockpit-toast-top', `${Math.round(mirrorBottomPx + 10)}px`);
 
-    if (rearviewMirrorGroup) {
-      rearviewMirrorGroup.position.set(0.08, 0.34, -0.72);
-      rearviewMirrorGroup.scale.set(1.0, 1.0, 1.0);
-    }
+  // ---- 2. 左右ドアミラー：水平線付近の左右端 ----
+  const smZ = -0.92;
+  const sideScale = scaleForWidth(0.18, portrait ? 0.40 : 0.19, smZ, tanV, aspect);
+  const smX = portrait ? 0.74 : 0.80;
+  placeOnScreen(leftMirrorGroup, -smX, -0.12, smZ, sideScale, tanV, aspect);
+  placeOnScreen(rightMirrorGroup, smX, -0.12, smZ, sideScale, tanV, aspect);
+
+  // ---- 3. 下部計器帯：下部メニューバーの上端〜水平線下 ----
+  const bandBottom = hudBand.bottom + gap;
+  const bandTop = -0.24;
+  const bandH = Math.max(0.2, bandTop - bandBottom);
+
+  // ダッシュ前面（z≈-0.73）より手前に置いて、計器がダッシュに埋もれないようにする
+  const clZ = -0.60;
+  let clScale = scaleForWidth(0.62, portrait ? 0.98 : 0.44, clZ, tanV, aspect);
+  clScale = Math.min(clScale, (bandH * -clZ * tanV) / 0.34);
+  const clH = ndcH(0.34, clZ, clScale);
+  const clY = bandBottom + clH / 2 + Math.max(0, bandH - clH) * 0.35;
+  placeOnScreen(clusterGroup, portrait ? 0.36 : 0.38, clY, clZ, clScale, tanV, aspect);
+
+  // ステアリング：リム上端がメーター下端に触れる位置まで下げ、計器を隠さない
+  const swZ = -0.50;
+  const swScale = portrait ? scaleForWidth(0.40, 0.90, swZ, tanV, aspect) : Math.min(0.92, clScale * 1.25);
+  const swR = ndcH(0.19, swZ, swScale);
+  placeOnScreen(steeringWheel, portrait ? 0.40 : 0.42, (clY - clH / 2) - swR * 1.08, swZ, swScale, tanV, aspect);
+
+  if (centerConsoleGroup) {
+    const ccZ = -0.64;
+    let ccScale = scaleForWidth(0.43, portrait ? 0.62 : 0.30, ccZ, tanV, aspect);
+    ccScale = Math.min(ccScale, (bandH * -ccZ * tanV) / 0.45);
+    const ccH = ndcH(0.45, ccZ, ccScale);
+    centerConsoleGroup.visible = true;
+    placeOnScreen(centerConsoleGroup, portrait ? -0.56 : -0.14, bandBottom + ccH / 2 + Math.max(0, bandH - ccH) * 0.35, ccZ, ccScale, tanV, aspect);
+  }
+  if (floorConsoleGroup) {
+    floorConsoleGroup.visible = !portrait;
+    placeOnScreen(floorConsoleGroup, -0.10, -1.25, -0.90, 0.9, tanV, aspect);
+  }
+  if (tripleMeterGroup) {
+    // 縦画面では3連メーターを省略して前方視界を優先
+    tripleMeterGroup.visible = !portrait;
+    const tmZ = -0.62;
+    let tmScale = scaleForWidth(0.48, 0.36, tmZ, tanV, aspect);
+    tmScale = Math.min(tmScale, (bandH * 0.6 * -tmZ * tanV) / 0.2);
+    placeOnScreen(tripleMeterGroup, -0.58, Math.max(bandBottom + ndcH(0.2, tmZ, tmScale) / 2, -0.46), tmZ, tmScale, tanV, aspect);
+  }
+
+  // ---- 4. ピラー・ドアトリム・ワイパー ----
+  if (portrait) {
+    const halfW = 0.82 * tanV * aspect;
+    if (leftPillarMesh) leftPillarMesh.position.x = -halfW * 1.04;
+    if (rightPillarMesh) rightPillarMesh.position.x = halfW * 1.04;
+    if (leftDoorTrim) leftDoorTrim.visible = false;
+    if (rightDoorTrim) rightDoorTrim.visible = false;
+    if (wiperArmDriver) wiperArmDriver.position.x = 0.12;
+    if (wiperArmPass) wiperArmPass.position.x = -0.16;
+  } else {
     if (leftPillarMesh) leftPillarMesh.position.x = -0.96;
     if (rightPillarMesh) rightPillarMesh.position.x = 0.96;
-    if (leftDoorTrim) leftDoorTrim.position.x = -1.12;
-    if (rightDoorTrim) rightDoorTrim.position.x = 1.12;
-
+    if (leftDoorTrim) { leftDoorTrim.visible = true; leftDoorTrim.position.x = -1.12; }
+    if (rightDoorTrim) { rightDoorTrim.visible = true; rightDoorTrim.position.x = 1.12; }
     if (wiperArmDriver) wiperArmDriver.position.x = 0.24;
     if (wiperArmPass) wiperArmPass.position.x = -0.28;
-  } else {
-    // ---------------------------------------------------------------------
-    // スマホ縦画面（下部領域をスリム＆コンパクトに下げて前方夜景視界を最大化）
-    // ---------------------------------------------------------------------
-    const t = Math.max(0, Math.min(1, (1.0 - aspect) / 0.55));
-
-    // 縦画面ではコックピット全体を画面下半分へ移し、少し奥へ引いて手前の切れを防ぐ。
-    cockpitGroup.scale.set(0.88, 0.88, 0.88);
-    cockpitGroup.position.set(0, -0.30, -0.25);
-
-    // ダッシュボード全体を少し下げてフロントガラスをワイドに開放
-    if (dashGroup) dashGroup.position.y = 0;
-
-    // 1. VFDデジパネ（スピードメーター＆タコメーター：コンパクトに引き締めて下部配置）
-    const clusterX = 0.36 - t * 0.22; // 0.36 -> 0.14: steering position stays right of the console
-    clusterGroup.position.set(clusterX, -0.22, -0.78);
-    const clusterScale = 1.0 - t * 0.24; // 下へ移しても速度表示が読める大きさを保つ
-    clusterGroup.scale.set(clusterScale, clusterScale, clusterScale);
-
-    // 2. ステアリングホイール（画面最下部にすっきり配置）
-    steeringWheel.position.set(clusterX + 0.07, -0.43, -0.68);
-    const wheelScale = 1.0 - t * 0.25; // 0.75倍
-    steeringWheel.scale.set(wheelScale, wheelScale, wheelScale);
-
-    // 3. 3連追加アナログメーター（低めの位置に下げて前方の道路・高層ビルを見通しやすく）
-    const centerGaugeX = 0.0;
-    if (tripleMeterGroup) {
-      tripleMeterGroup.position.set(-0.55 + centerGaugeX, -0.28, -0.74);
-      tripleMeterGroup.scale.set(0.82, 0.82, 0.82);
-    }
-
-    // 4. センターコンソール（CRTナビ＆カセットデッキ）
-    const consoleX = -t * 0.25;
-    if (centerConsoleGroup) {
-      centerConsoleGroup.position.set(consoleX, -0.36, -0.90);
-      centerConsoleGroup.scale.set(0.84, 0.84, 0.84);
-    }
-    if (floorConsoleGroup) {
-      floorConsoleGroup.position.set(consoleX + 0.04, -0.72, -0.90);
-      floorConsoleGroup.scale.set(0.84, 0.84, 0.84);
-    }
-
-    // 5. 左右ドアミラー（スマホ画面両端にジャストフィット）
-    const sideMirrorX = 0.84 - t * 0.58; // 0.84 -> 0.26
-    leftMirrorGroup.position.set(-sideMirrorX, -0.10, -0.74);
-    leftMirrorGroup.scale.set(0.92, 0.92, 0.92);
-    leftMirrorGroup.rotation.y = 0.44;
-    rightMirrorGroup.position.set(sideMirrorX, -0.10, -0.74);
-    rightMirrorGroup.scale.set(0.92, 0.92, 0.92);
-    rightMirrorGroup.rotation.y = -0.44;
-
-    // 6. バックミラー（画面最上部にスッキリ配置）
-    if (rearviewMirrorGroup) {
-      rearviewMirrorGroup.position.set(0.0, 0.68, -0.65);
-      rearviewMirrorGroup.scale.set(0.95, 0.95, 0.95);
-    }
-
-    if (leftPillarMesh) leftPillarMesh.position.x = -(sideMirrorX + 0.08);
-    if (rightPillarMesh) rightPillarMesh.position.x = (sideMirrorX + 0.08);
-    if (leftDoorTrim) leftDoorTrim.position.x = -(sideMirrorX + 0.16);
-    if (rightDoorTrim) rightDoorTrim.position.x = (sideMirrorX + 0.16);
-
-    if (wiperArmDriver) wiperArmDriver.position.x = clusterX;
-    if (wiperArmPass) wiperArmPass.position.x = clusterX - 0.24;
   }
+
+  // ミラーをドライバーの目線へ正対させる
+  faceEyeYaw(leftMirrorGroup);
+  faceEyeYaw(rightMirrorGroup);
+  faceEyeYaw(rearviewMirrorGroup, 0.5);
 }
 
 let lastRecordedAspect = 0;
@@ -1265,7 +1313,7 @@ export function updateCockpit(dt, elapsed, speedMps, aspect = 1.0) {
   }
 
   // アスペクト比変化時またはコックピット再表示時に動的レイアウトを即座に適応
-  if (Math.abs(aspect - lastRecordedAspect) > 0.01 || !cockpitGroup.visible) {
+  if (layoutDirty || Math.abs(aspect - lastRecordedAspect) > 0.01 || !cockpitGroup.visible) {
     updateCockpitLayout(aspect);
     lastRecordedAspect = aspect;
   }

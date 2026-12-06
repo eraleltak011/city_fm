@@ -10,6 +10,7 @@ import { bayshoreGroup } from './bayshore.js';
 import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
 import { radioState, updateRadioHUD, turnRadioOn, turnRadioOff, tuneStation, playStaticNoise } from './radio.js';
 import { rainSystem } from './events.js';
+import { markCockpitLayoutDirty } from './cockpit.js';
 
 export function applyMood(moodKey) {
   state.mood = moodKey;
@@ -194,6 +195,9 @@ export function applyLocation(locKey, withTransition = false) {
 
 export function setCameraMode(mode, showNotification = true) {
   state.cameraMode = mode;
+  // コックピット時はHUD配置（トースト退避・PCメニューバー下部ドック）を切り替え
+  document.body.classList.toggle('cockpit-mode', mode === 'cockpit');
+  markCockpitLayoutDirty();
   state.orbitYaw = 0;
   if (mode === 'highway') {
     state.orbitPitch = -0.06;
