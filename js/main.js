@@ -33,6 +33,7 @@ import { updateBayshore, getBayshoreSectionLabel } from './bayshore.js';
 import { shinjukuSectionAt } from './shinjukuSections.js';
 import { updateShinjuku, updateShinjukuVision } from './shinjuku.js';
 import { updateAtami, getAtamiSectionLabel } from './atami.js';
+import { updateSapporo, getSapporoSectionLabel } from './sapporo.js';
 import { updateTraffic, updatePlayerDriving } from './traffic.js';
 import { rainSystem, snowSystem, updateEvents } from './events.js';
 import { setRadioMuffle } from './radio.js';
@@ -92,7 +93,6 @@ let lastTunnelShake = 0;
 let lastFpsTime = performance.now();
 
 function animate() {
-  requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.getElapsedTime();
   const speedMps = updatePlayerDriving(dt);
@@ -139,7 +139,9 @@ function animate() {
         ? `${pct}% · ${getBayshoreSectionLabel()}`
         : state.location === 'atami'
           ? `${pct}% · ${getAtamiSectionLabel()}`
-          : `${pct}% · ${shinjukuSectionAt(state.lapDistance).label}`;
+          : state.location === 'sapporo'
+            ? `${pct}% · ${getSapporoSectionLabel()}`
+            : `${pct}% · ${shinjukuSectionAt(state.lapDistance).label}`;
     }
     fpsFrames = 0;
     lastFpsTime = now;
@@ -220,6 +222,8 @@ function animate() {
     waterPlane.visible = !(tunnelP >= 0 && tunnelP < 0.6);
   } else if (state.location === 'atami') {
     updateAtami(dt, elapsed, dz);
+  } else if (state.location === 'sapporo') {
+    updateSapporo(dt, elapsed, dz);
   } else {
     updateShinjuku(dt, elapsed, dz, state.beatEnergy, now);
   }
@@ -296,6 +300,21 @@ function animate() {
   } else {
     renderer.render(scene, camera);
   }
+  requestAnimationFrame(animate);
 }
 
-animate();
+let renderStartPromise = null;
+export function startRendering() {
+  if (!renderStartPromise) renderStartPromise = prepareRendering();
+  return renderStartPromise;
+}
+
+async function prepareRendering() {
+  // 初回シェーダー生成と実際の描画が終わるまではロード画面で覆う。
+  if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
+  else renderer.compile(scene, camera);
+  clock.start();
+  animate();
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  state.isReady = true;
+}

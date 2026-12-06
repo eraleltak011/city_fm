@@ -7,6 +7,8 @@ import { CONFIG } from './config.js';
 import { sharedMat, makeHDRNeonMat } from './materials.js';
 import { scene } from './graphics.js';
 import { state } from './state.js';
+import { wheelArchBody, slopedCabin, cabinFrame } from './vehicleGeometry.js';
+import { roundedBox, modelMats, createVehiclePaint, addVehicleCoachwork, batchStaticModelParts } from './modelDetails.js';
 import { PLAYER_Z, canChangeLane, canReturnToCruising, needsToPass,
   updateFollowingSpeed, followingSpeed, leaderInLane, hasClearedPass } from './driving.js';
 
@@ -154,25 +156,40 @@ const numberPlateMat = new THREE.MeshBasicMaterial({ map: createNumberPlateTextu
 const tailRibMat = new THREE.MeshBasicMaterial({ map: createTailRibTexture() });
 const speedMarkerMat = makeHDRNeonMat(0x05ffa1, 2.5); // 80年代特有の3連グリーン速度表示灯
 const busRollsignMat = makeHDRNeonMat(0xffd166, 1.85); // バス方向幕（アンバー発光）
-const containerMat = new THREE.MeshStandardMaterial({ color: 0xc8d2de, roughness: 0.38, metalness: 0.68 });
-const busUpperMat = new THREE.MeshStandardMaterial({ color: 0xf8f9fc, roughness: 0.24, metalness: 0.2 });
+const containerMat = modelMats.cargo;
+const busUpperMat = modelMats.coachPaint;
 const busLowerMat = new THREE.MeshStandardMaterial({ color: 0x164670, roughness: 0.28, metalness: 0.52 });
 const taxiLanternMat = makeHDRNeonMat(0x01cdfe, 2.2); // 東京タクシーの青色行灯
 
 // ホイール追加ヘルパー（アルミリム＋スポークディスク＋センターキャップ）
 function addWheel(group, x, y, z, r = 0.35, w = 0.24) {
   const wg = new THREE.Group();
-  const tire = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 14), wheelTireMat);
-  tire.rotation.z = Math.PI / 2;
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.64, r * 0.64, w + 0.02, 12), wheelRimMat);
-  rim.rotation.z = Math.PI / 2;
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.46, r * 0.46, w + 0.03, 10), wheelDiscMat);
-  disc.rotation.z = Math.PI / 2;
-  const centerCap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.16, r * 0.16, w + 0.04, 8), chromeTrimMat);
-  centerCap.rotation.z = Math.PI / 2;
-
-  wg.add(tire, rim, disc, centerCap);
+  const side = Math.sign(x);
+  const tireGeometry = new THREE.TorusGeometry(r * 0.78, r * 0.22, 8, 20);
+  tireGeometry.scale(1, 1, w / (r * 0.44));
+  tireGeometry.rotateY(Math.PI / 2);
+  wg.add(new THREE.Mesh(tireGeometry, wheelTireMat));
+  const rimGeometry = new THREE.TorusGeometry(r * 0.59, r * 0.055, 6, 20);
+  rimGeometry.rotateY(Math.PI / 2);
+  const rim = new THREE.Mesh(rimGeometry, wheelRimMat);
+  rim.position.x = side * w * 0.52;
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.5, r * 0.5, 0.025, 16), wheelDiscMat);
+  disc.rotation.z = Math.PI / 2; disc.position.x = side * w * 0.25;
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.14, r * 0.14, 0.06, 10), chromeTrimMat);
+  hub.rotation.z = Math.PI / 2; hub.position.x = side * w * 0.55;
+  wg.add(rim, disc, hub);
+  for (let i = 0; i < 6; i++) {
+    const angle = i * Math.PI / 3;
+    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.035, r * 0.47, r * 0.09), wheelRimMat);
+    spoke.rotation.x = angle;
+    spoke.position.set(side * w * 0.52, Math.cos(angle) * r * 0.33, Math.sin(angle) * r * 0.33);
+    wg.add(spoke);
+  }
+  batchStaticModelParts(wg);
   wg.position.set(x, y, z);
+  wg.userData.modelArticulated = true;
+  wg.userData.radius = r;
+  (group.userData.wheels || (group.userData.wheels = [])).push(wg);
   group.add(wg);
 }
 
@@ -214,7 +231,7 @@ export function createTrafficCar(index) {
   const rearZ = -frontZ;
 
   const bodyColor = type === 2 ? 0xf5c828 : carBodyColors[index % carBodyColors.length];
-  const paintMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.22, metalness: 0.65, envMapIntensity: 1.4 });
+  const paintMat = createVehiclePaint(bodyColor);
 
   // -------------------------------------------------------------
   // 車種別モデリング
@@ -222,16 +239,16 @@ export function createTrafficCar(index) {
   if (type === 4) {
     // ==================== 4. 80s 高速・観光バス ====================
     // 下部スカート（濃色ツートン）
-    const lowerSkirt = new THREE.Mesh(new THREE.BoxGeometry(bW, 0.72, bL), busLowerMat);
+    const lowerSkirt = new THREE.Mesh(roundedBox(bW, 0.72, bL, 0.12), busLowerMat);
     lowerSkirt.position.y = 0.58;
     // 上部メインボディ（パールホワイト）
-    const upperBody = new THREE.Mesh(new THREE.BoxGeometry(bW - 0.04, 1.85, bL - 0.08), busUpperMat);
+    const upperBody = new THREE.Mesh(roundedBox(bW - 0.04, 1.85, bL - 0.08, 0.12), busUpperMat);
     upperBody.position.y = 1.84;
     // 側面パノラマ大型ガラス帯
-    const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.04, 0.92, bL * 0.76), sharedMat.darkGlass);
+    const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.04, 0.92, bL * 0.76), modelMats.glass);
     sideGlass.position.set(0, 2.22, dirSign * -0.35);
     // 前面2層ウインドシールド
-    const busWindshield = new THREE.Mesh(new THREE.BoxGeometry(bW - 0.12, 1.3, 0.14), sharedMat.darkGlass);
+    const busWindshield = new THREE.Mesh(new THREE.BoxGeometry(bW - 0.12, 1.3, 0.14), modelMats.glass);
     busWindshield.position.set(0, 2.12, frontZ - dirSign * 0.04);
     // 前部・行灯方向幕（「湾岸線 / TOKYO EXPRESS」）
     const rollSign = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.32, 0.12), busRollsignMat);
@@ -243,9 +260,9 @@ export function createTrafficCar(index) {
       g.add(spd);
     }
     // 屋上エアコンキセ（2基）
-    const ac1 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.32, 1.9), sharedMat.hvacBox);
+    const ac1 = new THREE.Mesh(roundedBox(1.5, 0.32, 1.9, 0.06), sharedMat.hvacBox);
     ac1.position.set(0, 3.16, -1.6);
-    const ac2 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.32, 1.9), sharedMat.hvacBox);
+    const ac2 = new THREE.Mesh(roundedBox(1.5, 0.32, 1.9, 0.06), sharedMat.hvacBox);
     ac2.position.set(0, 3.16, 2.1);
     // 背面エンジンルーバー
     const louver = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.56, 0.06), sharedMat.concrete);
@@ -272,12 +289,12 @@ export function createTrafficCar(index) {
     const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.36, 8.2), sharedMat.steel);
     chassis.position.y = 0.46;
     // 前部キャブ運転台（独立ボディ）
-    const cabLower = new THREE.Mesh(new THREE.BoxGeometry(2.32, 0.95, 2.1), paintMat);
+    const cabLower = new THREE.Mesh(roundedBox(2.32, 0.95, 2.1, 0.08), paintMat);
     cabLower.position.set(0, 0.98, frontZ - dirSign * 1.05);
-    const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.72, 1.8), sharedMat.darkGlass);
+    const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.72, 1.8), modelMats.glass);
     cabGlass.position.set(0, 1.76, frontZ - dirSign * 0.98);
     // キャブ上部・エアロデフレクター（風防）
-    const deflector = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.55, 1.45), paintMat);
+    const deflector = new THREE.Mesh(roundedBox(1.92, 0.55, 1.45, 0.07), paintMat);
     deflector.position.set(0, 2.65, frontZ - dirSign * 0.82);
     // デフレクター上・3連速度表示灯
     for (let s = -1; s <= 1; s++) {
@@ -297,7 +314,7 @@ export function createTrafficCar(index) {
     fuelTank.rotation.z = Math.PI / 2;
     fuelTank.position.set(1.02, 0.46, dirSign * -0.6);
     // 後部アルミバンコンテナ荷台
-    const cargoBox = new THREE.Mesh(new THREE.BoxGeometry(2.38, 2.36, 5.8), containerMat);
+    const cargoBox = new THREE.Mesh(roundedBox(2.38, 2.36, 5.8, 0.07), containerMat);
     cargoBox.position.set(0, 1.96, rearZ + dirSign * 3.0);
     // 荷台コーナーマーカーランプ（前アンバー、後レッド）
     const clrFL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), sharedMat.neonAmber);
@@ -334,27 +351,27 @@ export function createTrafficCar(index) {
     g.add(floorPan);
 
     // 2. メインロワーボディ
-    const mainBody = new THREE.Mesh(new THREE.BoxGeometry(bW, bH * 0.46, bL), paintMat);
+    const mainBody = new THREE.Mesh(wheelArchBody(bW, bH * 0.46, bL), paintMat);
     mainBody.position.y = 0.52;
     g.add(mainBody);
 
     // サイドプロテクトモール（黒帯×クロームライン）
     const sideMouldL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.08, bL * 0.92), blackTrimMat);
-    sideMouldL.position.set(-bW / 2 - 0.01, 0.52, 0);
+    sideMouldL.position.set(-bW / 2 - 0.01, 0.75, 0);
     const sideMouldR = sideMouldL.clone(); sideMouldR.position.x = bW / 2 + 0.01;
     const sideChromeL = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.02, bL * 0.9), chromeTrimMat);
-    sideChromeL.position.set(-bW / 2 - 0.012, 0.52, 0);
+    sideChromeL.position.set(-bW / 2 - 0.012, 0.77, 0);
     const sideChromeR = sideChromeL.clone(); sideChromeR.position.x = bW / 2 + 0.012;
     g.add(sideMouldL, sideMouldR, sideChromeL, sideChromeR);
 
     // 3. ボンネット＆フロントノーズ
     const hoodL = type === 3 ? bL * 0.18 : (type === 1 ? bL * 0.36 : bL * 0.32);
     const hoodZ = frontZ - dirSign * (hoodL / 2 + 0.08);
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(bW * 0.94, 0.12, hoodL), paintMat);
+    const hood = new THREE.Mesh(roundedBox(bW * 0.94, 0.12, hoodL, 0.035), paintMat);
     hood.position.set(0, 0.68, hoodZ);
     // フロント大型ウレタンバンパー＆リップスポイラー
     const isChromeBumper = (type === 0 || type === 2);
-    const fBump = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.04, 0.24, 0.28), isChromeBumper ? chromeTrimMat : blackTrimMat);
+    const fBump = new THREE.Mesh(roundedBox(bW + 0.04, 0.24, 0.28, 0.04), isChromeBumper ? chromeTrimMat : blackTrimMat);
     fBump.position.set(0, 0.44, frontZ + dirSign * 0.1);
     const fLip = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.02, 0.08, 0.24), blackTrimMat);
     fLip.position.set(0, 0.3, frontZ + dirSign * 0.12);
@@ -367,11 +384,11 @@ export function createTrafficCar(index) {
     const trunkL = type === 3 ? 0.08 : (type === 1 ? bL * 0.18 : bL * 0.22);
     const trunkZ = rearZ + dirSign * (trunkL / 2 + 0.06);
     if (type !== 3) {
-      const trunk = new THREE.Mesh(new THREE.BoxGeometry(bW * 0.92, 0.12, trunkL), paintMat);
+      const trunk = new THREE.Mesh(roundedBox(bW * 0.92, 0.12, trunkL, 0.035), paintMat);
       trunk.position.set(0, 0.68, trunkZ);
       g.add(trunk);
     }
-    const rBump = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.04, 0.24, 0.26), isChromeBumper ? chromeTrimMat : blackTrimMat);
+    const rBump = new THREE.Mesh(roundedBox(bW + 0.04, 0.24, 0.26, 0.04), isChromeBumper ? chromeTrimMat : blackTrimMat);
     rBump.position.set(0, 0.44, rearZ - dirSign * 0.08);
     g.add(rBump);
 
@@ -380,46 +397,27 @@ export function createTrafficCar(index) {
     const cabinZ = type === 3 ? -dirSign * 0.15 : (type === 1 ? dirSign * 0.12 : 0);
     const cabinH = bH * 0.54;
 
-    if (type === 1) {
-      // ==================== クーペ：丸みを帯びた流線型キャノピー ====================
-      const archR = bW * 0.44;
-      // 丸みを帯びたルーフアーチ
-      const archGeom = new THREE.CylinderGeometry(archR, archR, cabinL * 0.94, 16, 1, false, 0, Math.PI);
-      const roundRoof = new THREE.Mesh(archGeom, paintMat);
-      roundRoof.rotation.z = Math.PI / 2;
-      roundRoof.rotation.y = Math.PI / 2;
-      roundRoof.position.set(0, 0.76, cabinZ);
-      roundRoof.scale.set(1.0, 0.62, 1.0);
-
-      // スモークキャノピーガラス
-      const glassArchGeom = new THREE.CylinderGeometry(archR * 0.98, archR * 0.98, cabinL, 16, 1, false, 0, Math.PI);
-      const roundGlass = new THREE.Mesh(glassArchGeom, sharedMat.darkGlass);
-      roundGlass.rotation.z = Math.PI / 2;
-      roundGlass.rotation.y = Math.PI / 2;
-      roundGlass.position.set(0, 0.74, cabinZ);
-      roundGlass.scale.set(1.02, 0.58, 1.0);
-
-      // 先端が丸く絞られたウェッジスラントノーズ
-      const noseCap = new THREE.Mesh(new THREE.CylinderGeometry(bW * 0.44, bW * 0.44, 0.28, 14, 1, false, 0, Math.PI), paintMat);
-      noseCap.rotation.z = Math.PI / 2;
-      noseCap.rotation.y = Math.PI / 2;
-      noseCap.position.set(0, 0.52, frontZ);
-      noseCap.scale.set(1.0, 0.46, 0.55);
-
-      g.add(roundRoof, roundGlass, noseCap);
-    } else {
-      // セダン・タクシー・1BOX：正統派キャビン＆ピラー
-      const cabinGlass = new THREE.Mesh(new THREE.BoxGeometry(bW * 0.88, cabinH, cabinL), sharedMat.darkGlass);
-      cabinGlass.position.set(0, 0.66 + cabinH / 2, cabinZ);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(bW * 0.86, 0.06, cabinL * 0.88), paintMat);
-      roof.position.set(0, 0.66 + cabinH + 0.02, cabinZ);
-      const bPillarL = new THREE.Mesh(new THREE.BoxGeometry(0.04, cabinH, 0.14), blackTrimMat);
-      bPillarL.position.set(-bW * 0.88 / 2 - 0.01, 0.66 + cabinH / 2, cabinZ);
-      const bPillarR = bPillarL.clone(); bPillarR.position.x = bW * 0.88 / 2 + 0.01;
-      const cPillarL = new THREE.Mesh(new THREE.BoxGeometry(0.08, cabinH * 0.92, 0.22), paintMat);
-      cPillarL.position.set(-bW * 0.86 / 2, 0.66 + cabinH / 2, cabinZ - dirSign * (cabinL * 0.38));
-      const cPillarR = cPillarL.clone(); cPillarR.position.x = bW * 0.86 / 2;
-      g.add(cabinGlass, roof, bPillarL, bPillarR, cPillarL, cPillarR);
+    const cabinGlass = new THREE.Mesh(slopedCabin(bW * 0.88, cabinH, cabinL, dirSign, type === 3), modelMats.glass);
+    cabinGlass.position.set(0, 0.66, cabinZ);
+    const roofLength = cabinL * (type === 3 ? 0.87 : 0.62);
+    const roof = new THREE.Mesh(roundedBox(bW * 0.8, 0.065, roofLength, 0.025), paintMat);
+    roof.position.set(0, 0.66 + cabinH + 0.02, cabinZ - dirSign * cabinL * (type === 3 ? 0.01 : 0.03));
+    const pillars = new THREE.Mesh(cabinFrame(bW * 0.88, cabinH, cabinL, dirSign, type === 3), paintMat);
+    pillars.position.set(0, 0.66, cabinZ);
+    g.add(cabinGlass, roof, pillars);
+    // Bピラーは窓の平面に沿って内側に傾ける。
+    for (const side of [-1, 1]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.045, cabinH, 0.09), blackTrimMat);
+      pillar.position.set(side * bW * 0.418, 0.66 + cabinH / 2, cabinZ);
+      pillar.rotation.z = side * 0.09;
+      g.add(pillar);
+      for (const axle of [frontZ - dirSign * 1.1, rearZ + dirSign * 1.1]) {
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(0.405, 0.024, 4, 20, Math.PI * 1.15), paintMat);
+        arch.rotation.z = -Math.PI * 0.075;
+        arch.rotation.y = Math.PI / 2;
+        arch.position.set(side * (bW / 2 - 0.01), 0.34, axle);
+        g.add(arch);
+      }
     }
 
     // 6. サイドミラー
@@ -565,9 +563,12 @@ export function createTrafficCar(index) {
     baseSpeed = isOncoming ? (16 + (index % 2) * 2) : (17.5 + (index % 2) * 2);
   }
 
+  addVehicleCoachwork(g, bW, bL, type, dirSign, chromeTrimMat, blackTrimMat);
+  batchStaticModelParts(g);
   g.position.set(CONFIG.LANE_X[laneIdx], 0.02, -index * 35 - 45);
   g.userData = {
     index,
+    wheels: g.userData.wheels,
     type,
     length: bL,
     width: bW,
@@ -772,6 +773,10 @@ export function updateTraffic(dt, elapsed, speedMps, playerZ = PLAYER_Z) {
       car.rotation.z = 0;
     }
 
+    if (data.wheels) for (let w = 0; w < data.wheels.length; w++) {
+      const wheel = data.wheels[w];
+      wheel.rotation.x = (wheel.rotation.x + (data.isOncoming ? -1 : 1) * data.speed * dt / wheel.userData.radius) % (Math.PI * 2);
+    }
     data.signalTimer = Math.max(0, data.signalTimer - dt);
     const signalling = data.signalTimer > 0 || data.laneIdx !== data.targetLaneIdx;
     // 横移動完了直前でも、保存した方向を使って点滅方向を維持する。

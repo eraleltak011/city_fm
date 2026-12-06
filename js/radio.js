@@ -80,7 +80,7 @@ export function updateRadioHUD(station, statusText) {
     document.querySelectorAll('.vfd-station-sub').forEach(el => {
       el.textContent = 'STANDBY · 4 BANDS READY';
     });
-    if (labelEl) labelEl.textContent = `FM STANDBY · ${state.location === 'bayshore' ? 'BAYSIDE' : 'SHINJUKU'}`;
+    if (labelEl) labelEl.textContent = `FM STANDBY · ${({ bayshore: 'BAYSIDE', shinjuku: 'SHINJUKU', atami: 'ATAMI', sapporo: 'SAPPORO' })[state.location] || 'TOKYO'}`;
     if (metaEl) metaEl.textContent = 'RADIO BROWSER API';
     if (dotEl) { dotEl.className = 'inline-block w-1.5 h-1.5 rounded-full bg-slate-500 shrink-0'; }
     if (pwrBtn) pwrBtn.classList.remove('pill-active');

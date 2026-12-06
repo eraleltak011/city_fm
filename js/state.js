@@ -6,6 +6,7 @@ import { CONFIG } from './config.js';
 
 export const state = {
   isStarted: false,
+  isReady: false,
   location: 'bayshore',
   mood: 'midnight',
   screenFilter: 'tokyo_static',
