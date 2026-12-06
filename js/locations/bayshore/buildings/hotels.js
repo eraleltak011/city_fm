@@ -13,6 +13,7 @@ import { BAYSHORE_SECTIONS, LANDMARK_COURSE_POS, sectionIndexAt, wrapLap } from 
 import { wrapZ } from '../common.js';
 import { CONFIG } from '../../../config.js';
 import { buildBayshoreRooftop } from './rooftop.js';
+import { STREETSCAPE_STOPS } from '../streetscape/index.js';
 
 const baySignTexts = ['お台場', '東京湾', 'FM89.4', 'BAYSIDE', '夢幻都市'];
 
@@ -153,6 +154,7 @@ const HOTEL_CLEARANCE = [
   [LANDMARK_COURSE_POS.fuji, 42],
   [LANDMARK_COURSE_POS.decks, 88],
   [LANDMARK_COURSE_POS.venus, 80],
+  ...STREETSCAPE_STOPS.filter(stop => stop.clearance > 0).map(stop => [stop.coursePos, stop.clearance]),
   [LANDMARK_COURSE_POS.warehouse - 5, 48],
   [LANDMARK_COURSE_POS.convention, 52]
 ];

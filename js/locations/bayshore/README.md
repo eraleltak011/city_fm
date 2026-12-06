@@ -21,6 +21,8 @@
 | `landmarks/waterfront.js` `waterfrontCommon.js` | 追加ウォーターフロントの組み立て・周回配置・専用材質・帆のプロムナード |
 | `landmarks/decks.js` `maritime.js` `venus.js` `telecom.js` | 段々デッキ・船形博物館・アーケード街・門型タワー |
 | `landmarks/lighthouse.js` | 芝浦ループ沖の小さな灯台 |
+| `streetscape/index.js` | 運転席から見える芝浦・台場・青海・有明・湾岸線の沿道施設 |
+| `streetscape/buoys.js` | 左の海に点在する航路標識（2種類のInstancedMesh） |
 | `landmarks/index.js` | 区間専用ランドマークの組み立てと配置更新（旧 `bayshoreLandmarks.js`） |
 | `landmarks/tunnel.js` | 東京港トンネル（`TUNNEL_START` などの定数・`tunnelFx` への登録・ペースメーカーライト） |
 | `landmarks/warehouseDisco.js` `conventionHall.js` `containerTerminal.js` | 芝浦の倉庫ディスコ（レーザー）・有明のコンベンションホール・湾岸線のコンテナターミナル |
@@ -45,6 +47,15 @@
 の順に組み立てる。互換窓口は、依存モジュールの評価順を変えないよう元の import を残している。
 
 ## 建物・ランドマークを足す手順
+
+### 運転席向けの沿道風景
+
+目線の高さは約1m。高層ランドマークの間を、進行方向を向いた看板と低い建物でつなぐ。
+芝浦120mはマリーナの桟橋、台場2055mは海浜公園の案内所、青海2220mは店舗の並び、
+有明2790mは交通結節点のキャノピー、湾岸線3990mは港の管制所。看板は車の接近方向から読める。
+施設はすべて道路右側の外に置き、左側の海・船・対岸ビルへの眺めを確保する。
+左の水面には航路の外に小さな浮標を点在させ、目線に近い距離感を加える。
+既存ホテルは `STREETSCAPE_STOPS` の退避幅で避け、静的部品は施設ごとに材質別で結合する。
 
 ### 追加したウォーターフロント
 
