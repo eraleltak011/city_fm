@@ -12,7 +12,7 @@ import { bayshoreGroup } from './bayshore.js';
 import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
 import { atamiGroup, setAtamiWet, setAtamiDaylight, atamiMoonRoad } from './atami.js';
 import { sapporoGroup } from './sapporo.js';
-import { radioState, updateRadioHUD, turnRadioOn, turnRadioOff, tuneStation, playStaticNoise } from './radio.js';
+import { radioState, updateRadioHUD, turnRadioOn, turnRadioOff, tuneStation, playStaticNoise, loadStationList, selectStationFromList } from './radio.js';
 import { rainSystem, snowSystem } from './events.js';
 
 // エリアごとの空気感（ムードの色に上書きで重ねる）
@@ -274,9 +274,24 @@ export function initControls() {
       state.radioBand = band;
       document.querySelectorAll('.band-btn').forEach(b => b.classList.toggle('pill-active', b.dataset.band === band));
       if (state.isRadioOn) turnRadioOn(band);
-      else showToast(`📻 バンド選択: ${BAND_CONFIG[band].label}（FM ONで再生）`);
+      else {
+        showToast(`📻 バンド選択: ${BAND_CONFIG[band].label}（一覧から局を選ぶかFM ONで再生）`);
+        loadStationList(band);
+      }
     });
   });
+
+  // 局リスト（一覧）からの選局
+  document.querySelectorAll('.station-list').forEach(list => {
+    list.addEventListener('click', (e) => {
+      const item = e.target.closest('.station-item');
+      if (!item) return;
+      e.stopPropagation();
+      selectStationFromList(Number(item.dataset.index));
+    });
+  });
+  // 起動直後は描画を優先し、少し待ってからデフォルト（JPシティポップ）の局一覧を先読み
+  setTimeout(() => { if (!state.isRadioOn) loadStationList(state.radioBand); }, 2500);
 
   document.querySelectorAll('.filter-btn').forEach(btn => {
     btn.addEventListener('click', () => {
