@@ -10,6 +10,7 @@ import { sharedMat, createSignTexture, signalMats, mergeGeos, addBoxToGeoList } 
 import { state } from '../../state.js';
 import { shinjukuSectionAt, SHINJUKU_SECTIONS } from '../../shinjukuSections.js';
 import { buildStreetMaterials } from './materials.js';
+import { markDetail, updateDetail } from './mobileLod.js';
 
 // 新宿のループ配置：streetZ と周回距離から位置を復元する（他の街の加算方式とは別物）。
 // 距離から復元するためエリア再入場時も街区と交差点が同期する。
@@ -283,6 +284,8 @@ export function buildIntersections(ctx, sidewalkMat) {
     ]);
     g.position.z = -i * 120 - 30;
     g.userData = { lights: [{ lG, lY, lR }], pedLights: [{ pedR, pedG }], phaseOffset: i * 2.5, districtSign };
+    // スマホで遠いときは路面・横断歩道・信号の灯りだけ残す
+    markDetail(g, [crossRoadMat, crossCenterLineMat, sharedMat.neonWhite, sidewalkMat], [lG, lY, lR]);
     // 信号の色を濡れた路面に映す（点いている灯の色を毎フレーム読む）
     const signalColor = (out) => {
       if (lG.material !== signalMats.off) out.setHex(0x00ffaa);
@@ -308,6 +311,7 @@ export function updateIntersections(streets, elapsed, dz, wrapLimit) {
   for (let i = 0; i < intersections.length; i++) {
     const inter = intersections[i];
     wrapStreetZ(inter, dz, CONFIG.LOOP_DEPTH, wrapLimit);
+    updateDetail(inter, -inter.position.z);
     const section = shinjukuSectionAt(state.lapDistance - inter.position.z);
     inter.userData.districtSign.material = districtSignMats[SHINJUKU_SECTIONS.indexOf(section)];
     const cyc = (elapsed + inter.userData.phaseOffset) % 10;

@@ -8,11 +8,16 @@ import {
   addBoxToGeoList
 } from '../../../materials.js';
 import { mergeStaticGroup, addRooftopSilhouette } from '../../../modelDetails.js';
+import { markDetail } from '../mobileLod.js';
 
 // スロット (b, s, side) のオフィスビルを1棟作る。i = b * 4 + s、z はスロットの位置。
 export function buildOfficeBuilding(ctx, { i, side, z }) {
   const bg = new THREE.Group();
-  const bw = 15, bh = 26 + (i % 4) * 4.5, bd = 16;
+  // 幅・奥行き・高さ・頂部の形をビルごとに変え、同じ塔が並ばないようにする
+  const variant = (i * 3 + (side > 0 ? 1 : 0)) % 4;
+  const bw = 13 + ((i * 7 + (side > 0 ? 2 : 0)) % 4) * 1.6;
+  const bd = 14 + (i % 3) * 1.8;
+  const bh = 24 + ((i * 5 + (side > 0 ? 3 : 0)) % 6) * 4 + (variant === 2 ? 10 : 0);
   const oMat = officeTowerMats[i % officeTowerMats.length];
   const officeConcGeos = [];
   const officeFrameGeos = [];
@@ -27,7 +32,9 @@ export function buildOfficeBuilding(ctx, { i, side, z }) {
   const bMidH = (bh - bPodH) * 0.68;
   const bMidMesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bMidH, bd), oMat);
   bMidMesh.position.y = bPodH + bMidH / 2;
-  const bMidTrim = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.35, 0.4, bd + 0.35), sharedMat.neonCyan);
+  const trimA = [sharedMat.neonCyan, sharedMat.neonWhite, sharedMat.neonBlue, sharedMat.neonMint][variant];
+  const trimB = [sharedMat.neonPink, sharedMat.neonAmber, sharedMat.neonWhite, sharedMat.neonCyan][(variant + i) % 4];
+  const bMidTrim = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.35, 0.4, bd + 0.35), trimA);
   bMidTrim.position.y = bPodH + bMidH;
   bg.add(bMidMesh, bMidTrim);
 
@@ -37,7 +44,7 @@ export function buildOfficeBuilding(ctx, { i, side, z }) {
   const bTopD = bd * 0.82;
   const bTopMesh = new THREE.Mesh(new THREE.BoxGeometry(bTopW, bTopH, bTopD), oMat);
   bTopMesh.position.y = bPodH + bMidH + bTopH / 2;
-  const bTopTrim = new THREE.Mesh(new THREE.BoxGeometry(bTopW + 0.35, 0.4, bTopD + 0.35), sharedMat.neonPink);
+  const bTopTrim = new THREE.Mesh(new THREE.BoxGeometry(bTopW + 0.35, 0.4, bTopD + 0.35), trimB);
   bTopTrim.position.y = bPodH + bMidH + bTopH;
   bg.add(bTopMesh, bTopTrim);
 
@@ -82,12 +89,36 @@ export function buildOfficeBuilding(ctx, { i, side, z }) {
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), aviationBeaconMat);
   beacon.position.set(bTopW * 0.12, bRoofY + phH + mastH + 0.22, 0);
   bg.add(cooling, mast, beacon);
+  if (variant === 1) {
+    // 80年代ポストモダンの切妻クラウン（ネオンで縁取った三角屋根）
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(Math.min(bTopW, bTopD) * 0.62, 5.5, 4), oMat);
+    crown.rotation.y = Math.PI / 4;
+    crown.position.set(0, bRoofY + 0.9 + 2.75, 0);
+    bg.add(crown);
+    mast.position.set(0, bRoofY + 0.9 + 5.2 + mastH / 2, 0);
+    beacon.position.set(0, bRoofY + 0.9 + 5.2 + mastH + 0.22, 0);
+  } else if (variant === 3) {
+    // 頂部の発光する王冠フレーム（夜空に浮かぶ輪郭）
+    const frame = [];
+    const fw2 = bTopW * 0.9, fd2 = bTopD * 0.9;
+    for (const y of [bRoofY + 2.0, bRoofY + 3.4]) {
+      for (const s2 of [-1, 1]) {
+        addBoxToGeoList(frame, fw2, 0.2, 0.2, 0, y, s2 * fd2 / 2);
+        addBoxToGeoList(frame, 0.2, 0.2, fd2, s2 * fw2 / 2, y, 0);
+      }
+    }
+    for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      addBoxToGeoList(frame, 0.2, 2.6, 0.2, cx * fw2 / 2, bRoofY + 2.1, cz * fd2 / 2);
+    }
+    bg.add(new THREE.Mesh(mergeGeos(frame), trimA));
+  }
   // 室外機・アンテナで屋上の輪郭を崩す（材質ごとの結合で既存メッシュにまとまる）
   const roofKit = [];
   addRooftopSilhouette(roofKit, bTopW - 1.2, bTopD - 1.2, bRoofY + 0.25, i * 2 + (side > 0 ? 1 : 0));
   bg.add(new THREE.Mesh(mergeGeos(roofKit), sharedMat.hvacBox));
 
   mergeStaticGroup(bg);
+  markDetail(bg, officeTowerMats);
   bg.position.set(side * 38, 0, z - 3);
   ctx.group.add(bg);
   ctx.buildings.push(bg);

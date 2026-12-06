@@ -5,8 +5,11 @@ export const SHINJUKU_LAP = CONFIG.LAP_DISTANCE_BY_LOCATION.shinjuku;
 // 実際の地理より走行中の見え方を優先。交差道路の間の街区に収める。
 export const SHINJUKU_STREET_LANDMARKS = {
   isetan: { distance: 2610, side: 1, halfDepth: 38 },
+  // 3Dビジョン・ゴジラ広場は index.js の PLACE と同じ周回位置。沿道ビルを退かせて見通しを確保する。
+  vision: { distance: 3000, side: 1, halfDepth: 12 },
   hanazono: { distance: 3210, side: -1, halfDepth: 38 },
-  omoide: { distance: 4650, side: -1, halfDepth: 38 }
+  godzilla: { distance: 3960, side: -1, halfDepth: 24 },
+  omoide: { distance: 4650, side: -1, halfDepth: 52 }
 };
 
 export function shinjukuLandmarkOccupies(distance, x) {

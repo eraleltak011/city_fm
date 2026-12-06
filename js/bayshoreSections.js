@@ -78,9 +78,14 @@ export const LANDMARK_COURSE_POS = {
   loopWall: 510,
   bridge: 1180,
   liberty: 1640,
+  decks: 1765,
   fuji: 1920,
+  maritime: 410,
+  lighthouse: 735,
   ferris: 2380,
-  mecha: 2580
+  venus: 2465,
+  mecha: 2580,
+  telecom: 4050
 };
 
 export function wrapLap(d) {

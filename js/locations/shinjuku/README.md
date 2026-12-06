@@ -11,12 +11,16 @@
 | `streets.js` | 歩道テクスチャ・地盤・街区歩道・交差点（信号・郵便ポスト・電話ボックス・青看板）、ループ配置 `wrapStreetZ` |
 | `pedestrians.js` | 歩道の歩行者（傘は `controls.js` の `applyMood` が開閉） |
 | `buildings/index.js` | 沿道ビルのスロット配置と表示の出し分け（区間・駅・高架・ランドマークの退避） |
-| `buildings/commercial.js` | 手前の雑居ビル（ピロティ・袖看板・屋上設備・屋上広告） |
-| `buildings/office.js` | 中景のオフィスビル |
+| `buildings/commercial.js` | 手前の雑居ビル。5つの形（標準・セットバック・袖看板タワー・低層＋屋上看板・ペンシル）をスロット番号で回し、屋上ネオンも7色から選ぶ |
+| `buildings/office.js` | 中景のオフィスビル。4種の頂部（屋上設備・尖塔・段差・光る枠）と寸法・帯色を変える |
+| `sideStreets.js` | 交差点の横道の谷間（奥へ続く雑居ビル・本線を向く袖看板・頭上の電球の列・突き当たりの大看板）。交差点と同じ streetZ でループし、区間・ランドマークで片側ずつ出し分ける |
+| `footbridges.js` | 本線をまたぐ歩道橋（行き先の青看板・階段・桁下の照明）。周回距離の固定配置 |
+| `mobileLod.js` | スマホ向けの詳細度。遠いビル・交差点は本体と灯りだけを描き、遠い横道は省く（PCは常に全部描く） |
 | `buildings/signCatalog.js` | 袖看板の文言と配色（データのみ） |
 | `landmarks/index.js` | 周回距離に固定配置する区間景観の組み立てと配置更新（旧 `shinjukuLandmarks.js`） |
-| `landmarks/westOffices.js` `park.js` `station.js` `railway.js` `isetan.js` `hanazono.js` `omoide.js` | 区間景観（西新宿オフィス群・中央公園・南口駅舎・大ガードと電車・伊勢丹・花園神社・思い出横丁） |
-| `landmarks/kabukicho.js` `godzilla.js` `vision.js` `towers.js` | 歌舞伎町アーチ・ゴジラ広場（熱線の更新も）・3Dビジョン（描画も）・都庁とコクーン |
+| `landmarks/westOffices.js` `park.js` `station.js` `railway.js` `isetan.js` `hanazono.js` `omoide.js` | 区間景観（西新宿オフィス群・中央公園・南口駅舎・大ガードと電車・伊勢丹・花園神社・思い出横丁）。横丁は3本の路地（電飾ゲートの大路地＋小路2本）・2階建ての店・奥の雑居ビル・道路をまたぐ提灯・焼き鳥の煙（`updateOmoide`） |
+| `landmarks/signAtlas.js` | 看板の文字アトラス（横丁・横道で共有する仕組み。材質1つで何十枚も描く） |
+| `landmarks/kabukicho.js` `godzilla.js` `vision.js` `towers.js` | 歌舞伎町アーチ（電球チェイス）・映画館とゴジラ（運転席へ斜めに振り向く向き、10秒周期で顎を開いて熱線、リムライト付きの肌）・角を回り込む3D猫ビジョン（描画も）・都庁とコクーン |
 
 `js/shinjuku.js` と `js/shinjukuLandmarks.js` は互換窓口。既存の export 名を維持しているので、`main.js`・`controls.js` は変更不要。
 
@@ -39,8 +43,22 @@
 - **ループ配置は `wrapStreetZ`**: 加算ではなく、`userData.streetZ` と周回距離から位置を復元する。エリアを出入りしても街区と交差点がずれない。他の街の `wrapZ` とは混ぜない。
 - **周回配置は `placeInShinjuku`**: 非表示の間も `position.z` を書き換える（`makeCourse` の `placeOnCourse` は表示中だけ）。
 - **曲率**は `shinjukuSections.js` の独自実装（120mブレンド・区間ごとの定数）。`makeCourse` とは別。
-- 沿道ビルは「雑居ビル → オフィスビル」をスロットごとに交互に作る。種類ごとにまとめて作らない。
+- 沿道ビルは各スロットで雑居ビルを作り、スロット番号 s が 0・2 のときだけ続けてオフィスビルを作る。種類ごとにまとめて作らない。
+- ゴジラとビジョンの位置も `SHINJUKU_STREET_LANDMARKS` に登録してあり、沿道ビルはそこを空ける（固定の空きスロットは使わない）。
 - 3Dビジョンは65msごとに描き直す。間隔の計測（`lastVisionTime`）は街を切り替えても保持される。
+
+## スマホ最適化
+
+`feat/odaiba-landmarks` と同じく、スマホでは見えにくい距離の描画を減らす（モバイル判定は `config.js` の `isMobileDevice`）。
+
+- 描画コールの大半は沿道ビル1棟ごとの看板・屋上設備・手すり（材質が棟ごとに違い、結合しきれない）。
+- `markDetail(group, 本体の材質, 残すメッシュ)` で結合後の子メッシュに「細部」の印を付け、`updateDetail(group, 前方距離)` が
+  `MOBILE_DETAIL_DIST`（180m）より先で細部を隠す。状態が変わったときだけ `visible` を書き換える。
+  - 雑居ビル：窓の材質と屋上の縁のネオンを残す。オフィスビル：窓の材質を残す。
+  - 交差点：路面・横断歩道・歩道・信号の灯りを残す（信号機の柱・電話ボックスなどを隠す）。
+- 横道の谷間は `MOBILE_SIDE_STREET_DIST`（200m）より近いときだけ描く。
+- 3Dビジョンの描き直しはスマホで100ms間隔（PCは65ms）。
+- 縦長の運転席カメラ（390×844）で、東口の描画コールは約740 → 約540、ゴジラ手前は約740 → 約490。
 
 ## 検証
 
