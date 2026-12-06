@@ -1,6 +1,6 @@
 // 新宿・手前の商業雑居ビル（1F奥まりピロティ＋ピロティ柱3本＋上下窓分離＋袖看板＋ジオメトリマージ）
 import * as THREE from 'three';
-import { addFacadeRelief, addShopShowcase } from '../../../modelDetails.js';
+import { addFacadeRelief, addShopShowcase, mergeStaticGroup } from '../../../modelDetails.js';
 import {
   sharedMat,
   createSignTexture,
@@ -190,6 +190,7 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
     fg.add(billboard);
   }
 
+  mergeStaticGroup(fg);
   fg.position.set(side * (17.2 + fw / 2), 0, z);
   ctx.group.add(fg);
   fg.userData.commercial = true;

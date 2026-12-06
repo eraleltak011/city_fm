@@ -43,7 +43,10 @@ async function installRoutes(page) {
   const THREE_URL = 'https://esm.sh/three@0.170.0';
   const rewrite = (body) => body
     .replace(/from\s*["']three["']/g, `from "${THREE_URL}"`)
-    .replace(/from\s*["']\.\/three\.core\.js["']/g, `from "${THREE_URL}/build/three.core.js"`);
+    .replace(/from\s*["']\.\/three\.core\.js["']/g, `from "${THREE_URL}/build/three.core.js"`)
+    // UUID 生成（MathUtils.generateUUID）は景観用とは別の乱数列を使う。
+    // オブジェクトの数が変わる変更（結合・インスタンス化）でも、後続の景観の乱数（窓の点灯など）がずれないようにする。
+    .replace(/(const d[0-3] = )Math\.random\(\)/g, '$1__uuidRandom()');
 
   await page.route('https://esm.sh/**', route => {
     const u = new URL(route.request().url());
