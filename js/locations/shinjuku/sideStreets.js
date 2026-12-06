@@ -172,7 +172,7 @@ export function updateSideStreets(canyons, dz, wrapLimit) {
     const d = wrapShinjuku(state.lapDistance - g.position.z);
     const sx = g.userData.side;
     const key = shinjukuSectionAt(d).key;
-    let visible = key !== 'west' && !(key === 'park' && sx < 0);
+    let visible = key !== 'west';
     // 駅舎・シネマ・大ガードの付近と、沿道ランドマークの前は空ける
     if (sx > 0 && d > 2060 && d < 2260) visible = false;
     if (sx < 0 && d > 3860 && d < 4070) visible = false;

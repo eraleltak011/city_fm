@@ -112,6 +112,15 @@ export function buildOmoide(ctx) {
     }
     // 店先のビールケース
     if (k % 2 === 0) addBoxToGeoList(crates, 0.6, 0.9, 0.9, FRONT_X + 0.9, 0.45, cz - (w / 2 - 0.9));
+    // 店先の丸椅子と樽、配管。奥行きを出しつつ既存の材質にまとめる。
+    for (const dz of [-1.1, 1.1]) {
+      addCylinderToGeoList(crates, 0.28, 0.28, 0.12, 8, FRONT_X + 1.2, 0.72, cz + dz);
+      addCylinderToGeoList(steel, 0.06, 0.09, 0.65, 6, FRONT_X + 1.2, 0.35, cz + dz);
+    }
+    if (k % 3 === 1) addCylinderToGeoList(crates, 0.42, 0.46, 0.95, 10, FRONT_X + 0.65, 0.5, cz + w * 0.35);
+    addBoxToGeoList(steel, 0.12, groundH + upperH - 0.2, 0.12, FRONT_X + 0.12,
+      (groundH + upperH) / 2, cz - w * 0.43);
+    addQuad(text, atlas.board(boardText, bg, fg, border), 1.4, 0.9, FRONT_X + 1.0, 1.15, cz + w * 0.34, 'ahead');
     if (k % 3 === 0) smokeSources.push(new THREE.Vector3(FRONT_X + 1.0, 2.4, cz));
     lightSpots.push([FRONT_X + 1.55, groundH - 0.75, cz]);
     shopIndex++;
