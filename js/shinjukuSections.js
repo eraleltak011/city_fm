@@ -2,6 +2,22 @@
 import { CONFIG } from './config.js';
 
 export const SHINJUKU_LAP = CONFIG.LAP_DISTANCE_BY_LOCATION.shinjuku;
+// 実際の地理より走行中の見え方を優先。交差道路の間の街区に収める。
+export const SHINJUKU_STREET_LANDMARKS = {
+  isetan: { distance: 2610, side: 1, halfDepth: 38 },
+  hanazono: { distance: 3210, side: -1, halfDepth: 38 },
+  omoide: { distance: 4650, side: -1, halfDepth: 38 }
+};
+
+export function shinjukuLandmarkOccupies(distance, x) {
+  for (const key in SHINJUKU_STREET_LANDMARKS) {
+    const site = SHINJUKU_STREET_LANDMARKS[key];
+    const delta = wrapShinjuku(distance - site.distance + SHINJUKU_LAP / 2) - SHINJUKU_LAP / 2;
+    // 一般ビルの半奥行きと看板の張り出しも空け、低層景観を遮らない。
+    if (x * site.side > 0 && Math.abs(delta) < site.halfDepth + 20) return true;
+  }
+  return false;
+}
 export const SHINJUKU_SECTIONS = [
   { key: 'west', label: 'NISHI-SHINJUKU', name: '西新宿・高層ビル街', start: 0, end: 960, curve: -0.00024, slope: 0.000025 },
   { key: 'park', label: 'CHUO PARK', name: '新宿中央公園', start: 960, end: 1920, curve: 0.00038, slope: 0.000045 },

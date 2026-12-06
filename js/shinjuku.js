@@ -21,7 +21,7 @@ import {
   addCylinderToGeoList
 } from './materials.js';
 import { state } from './state.js';
-import { shinjukuSectionAt, placeInShinjuku, wrapShinjuku, SHINJUKU_SECTIONS } from './shinjukuSections.js';
+import { shinjukuSectionAt, placeInShinjuku, wrapShinjuku, shinjukuLandmarkOccupies, SHINJUKU_SECTIONS } from './shinjukuSections.js';
 import { shinjukuLandmarks, updateShinjukuLandmarks } from './shinjukuLandmarks.js';
 import { scene } from './graphics.js';
 
@@ -970,6 +970,7 @@ export function updateShinjuku(dt, elapsed, dz, beatEnergy, now) {
       || (courseD > 2940 && courseD < 3070))) building.visible = false;
     if (building.position.x < 0 && courseD > 3880 && courseD < 4050) building.visible = false;
     if (courseD > 4490 && courseD < 4570) building.visible = false;
+    if (shinjukuLandmarkOccupies(courseD, building.position.x)) building.visible = false;
   }
   for (let i = 0; i < shinjukuIntersections.length; i++) {
     const inter = shinjukuIntersections[i];
