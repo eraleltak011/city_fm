@@ -9,7 +9,7 @@ import { CONFIG } from './config.js';
 import {
   sharedMat,
   createSignTexture,
-  createBayshoreBuildingMaterial,
+  createOnsenHotelMaterial,
   makeHDRNeonMat,
   aviationBeaconMat,
   buildRooftopBillboard,
@@ -18,6 +18,7 @@ import {
   addCylinderToGeoList
 } from './materials.js';
 import { scene, camera } from './graphics.js';
+import { retroSun } from './environment.js';
 import { state, showToast } from './state.js';
 import { atamiCourse, ATAMI_SECTIONS, ATAMI_LANDMARK_POS } from './atamiSections.js';
 import { atamiTerrainGroup, updateAtamiTerrain, surfFoamMat, setAtamiWet } from './atamiTerrain.js';
@@ -70,10 +71,11 @@ const lighthouseRedMat = makeHDRNeonMat(0xff2840, 3.0);
 const lighthouseGreenMat = makeHDRNeonMat(0x20ff8a, 3.0);
 const islandBeaconMat = makeHDRNeonMat(0xffffff, 3.0);
 
+// 温泉ホテルの外壁（お台場のガラス張りとは違う、タイル壁＋障子の灯りの昭和ホテル）
 const atamiHotelMats = [
-  createBayshoreBuildingMaterial('#ffb36b'),
-  createBayshoreBuildingMaterial('#ff7aa8'),
-  createBayshoreBuildingMaterial('#7ae7ff')
+  createOnsenHotelMaterial('#ff4a2a'),
+  createOnsenHotelMaterial('#ffb35a'),
+  createOnsenHotelMaterial('#7ae7ff')
 ];
 
 // 山の稜線プロファイル（道路右側：x=13から山頂へ向けて段々に上る熱海の斜面）
@@ -746,6 +748,102 @@ export let hatsushimaBeacon = null;
 })();
 
 // -------------------------------------------------------------------------
+// 9. 沖の漁火（いさりび：集魚灯を連ねた漁船の灯りが水平線に並ぶ）
+// -------------------------------------------------------------------------
+const isaribiMat = makeHDRNeonMat(0xe8fff0, 3.0);
+const isaribiGlowTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(220,255,235,0.9)');
+  g.addColorStop(0.4, 'rgba(160,255,210,0.25)');
+  g.addColorStop(1, 'rgba(120,255,200,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+const isaribiGlowMat = new THREE.SpriteMaterial({ map: isaribiGlowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+export const atamiIsaribi = [];
+for (let i = 0; i < 12; i++) {
+  const g = new THREE.Group();
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.2, 9), atamiMat.houseDark);
+  g.add(hull);
+  // 船上に張った電球の列
+  const bulbGeos = [];
+  for (let k = 0; k < 7; k++) addBoxToGeoList(bulbGeos, 0.5, 0.5, 0.5, 0, 3.2 + Math.sin((k / 6) * Math.PI) * 0.9, -3.6 + k * 1.2);
+  addBoxToGeoList(bulbGeos, 0.12, 4.4, 0.12, 0, 2.2, 0);
+  g.add(new THREE.Mesh(mergeGeos(bulbGeos), isaribiMat));
+  const glow = new THREE.Sprite(isaribiGlowMat);
+  glow.scale.set(22, 12, 1);
+  glow.position.y = 3.6;
+  g.add(glow);
+  g.position.set(-150 - (i % 4) * 38 - (i % 3) * 9, -3.2, -i * (CONFIG.LOOP_DEPTH / 12) - 10);
+  g.userData.phase = i * 1.7;
+  atamiGroup.add(g);
+  atamiIsaribi.push(g);
+}
+
+// -------------------------------------------------------------------------
+// 10. 月の道（海面に映る月光のきらめき：月の真下から手前へ伸びる光の帯）
+//     月と水面は曲率変形の対象外なので、この帯も対象外（main.js で除外）にして月の位置に合わせる
+// -------------------------------------------------------------------------
+const moonRoadTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 512;
+  const ctx = c.getContext('2d');
+  // 帯の芯（中央ほど明るい柔らかな光の帯：水平線側が明るい）
+  for (let y = 0; y < 512; y++) {
+    const v = 1 - y / 512;                         // 0=手前 → 1=水平線
+    const g = ctx.createLinearGradient(0, 0, 256, 0);
+    const a = 0.10 + 0.30 * v;
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.5, `rgba(255,255,255,${a})`);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, y, 256, 1);
+  }
+  // 波頭のきらめき（横長の光の粒：中央に集まる）
+  for (let i = 0; i < 2600; i++) {
+    const y = Math.random() * 512;
+    const v = 1 - y / 512;
+    const x = 128 + (Math.random() + Math.random() + Math.random() - 1.5) * 150;
+    const len = 6 + Math.random() * 26 * (1 - v * 0.6);
+    const center = 1 - Math.min(1, Math.abs(x - 128) / 128);
+    ctx.fillStyle = `rgba(255, 255, 255, ${(0.35 + Math.random() * 0.65) * (0.3 + 0.7 * center)})`;
+    ctx.fillRect(x - len / 2, y, len, 2 + Math.random() * 3);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+})();
+const MOON_ROAD_LEN = 360;
+export const atamiMoonRoad = (() => {
+  // 手前が細く奥が広い台形（-z 方向へ伸びる）
+  const geo = new THREE.BufferGeometry();
+  const nearW = 8, farW = 70;
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([
+    -nearW / 2, 0, 0, nearW / 2, 0, 0, farW / 2, 0, -MOON_ROAD_LEN, -farW / 2, 0, -MOON_ROAD_LEN
+  ], 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  const mat = new THREE.MeshBasicMaterial({
+    map: moonRoadTex, color: 0xffd98a, transparent: true, opacity: 0.9,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false
+  });
+  const m = new THREE.Mesh(geo, mat);
+  m.visible = false;
+  m.renderOrder = 2;
+  scene.add(m);
+  return m;
+})();
+
+// -------------------------------------------------------------------------
 // 毎フレーム更新（Zero-Allocation）
 // -------------------------------------------------------------------------
 let currentSectionIndex = -1;
@@ -846,6 +944,27 @@ export function updateAtami(dt, elapsed, dz) {
     y.rotation.z = Math.sin(elapsed * 1.2 + i) * 0.05;
     y.rotation.x = Math.cos(elapsed * 0.9 + i * 0.7) * 0.02;
   }
+
+  // 漁火：沖をゆっくり流れながら波に揺れる
+  for (let i = 0; i < atamiIsaribi.length; i++) {
+    const b = atamiIsaribi[i];
+    b.position.z += dz * 0.9 + 0.6 * dt;
+    if (b.position.z > 80) b.position.z -= CONFIG.LOOP_DEPTH;
+    b.position.y = -3.2 + Math.sin(elapsed * 1.1 + b.userData.phase) * 0.25;
+    b.rotation.z = Math.sin(elapsed * 0.8 + b.userData.phase) * 0.06;
+  }
+
+  // 月の道：カメラから月（夕焼けは太陽）へ向かう方向に、海面の上へ光の帯を敷く
+  const road = atamiMoonRoad;
+  const camX = camera.position.x;
+  const dx = retroSun.position.x - camX;
+  const dzSun = -retroSun.position.z;
+  const t0 = 0.16;
+  road.position.set(camX + dx * t0, -3.32, retroSun.position.z * t0);
+  road.rotation.y = -Math.atan2(dx, dzSun);
+  road.scale.z = (Math.hypot(dx, dzSun) * (1 - t0)) / MOON_ROAD_LEN;
+  moonRoadTex.offset.y = (elapsed * 0.02) % 1;
+  road.material.opacity = 0.75 + 0.15 * Math.sin(elapsed * 2.3) + 0.08 * Math.sin(elapsed * 5.1);
 
   // 波打ち際の白波の明滅
   surfFoamMat.opacity = 0.22 + 0.16 * (0.5 + 0.5 * Math.sin(elapsed * 1.4));
