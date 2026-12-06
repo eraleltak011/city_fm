@@ -14,6 +14,7 @@ import { shinjukuSectionAt, wrapShinjuku, shinjukuLandmarkOccupies } from '../..
 import { addRoadLight } from '../../roadGlow.js';
 import { wrapStreetZ } from './streets.js';
 import { createSignAtlas, addAtlasQuad } from './landmarks/signAtlas.js';
+import { MOBILE_LOD, MOBILE_SIDE_STREET_DIST } from './mobileLod.js';
 
 const BANK = 13.2;        // 交差道路の端（車道10m＋歩道3m）。ここから外がビルの面
 const DEPTH = 8;          // 横道のビルの奥行き（z）
@@ -177,6 +178,8 @@ export function updateSideStreets(canyons, dz, wrapLimit) {
     if (sx < 0 && d > 3860 && d < 4070) visible = false;
     if (d > 4470 && d < 4590) visible = false;
     if (shinjukuLandmarkOccupies(d - 20, sx) || shinjukuLandmarkOccupies(d + 20, sx)) visible = false;
+    // スマホでは遠い横道を省く（横道の奥が見えるのは交差点に近づいてから）
+    if (MOBILE_LOD && -g.position.z > MOBILE_SIDE_STREET_DIST) visible = false;
     g.visible = visible;
   }
 }
