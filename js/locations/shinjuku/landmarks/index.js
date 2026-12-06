@@ -14,6 +14,8 @@ import { buildRailway, updateRailway } from './railway.js';
 import { buildIsetan } from './isetan.js';
 import { buildHanazono } from './hanazono.js';
 import { buildOmoide, updateOmoide } from './omoide.js';
+import { buildStationExits } from './stationExits.js';
+import { buildGoldenGai } from './goldenGai.js';
 
 export function buildStreetLandmarks() {
   const group = new THREE.Group();
@@ -30,8 +32,10 @@ export function buildStreetLandmarks() {
   const isetan = buildIsetan(ctx);
   const hanazono = buildHanazono(ctx);
   const omoide = buildOmoide(ctx);
+  const stationExits = buildStationExits(ctx);
+  const goldenGai = buildGoldenGai(ctx);
 
-  return { group, fixtures, station, railway, isetan, hanazono, omoide };
+  return { group, fixtures, station, railway, isetan, hanazono, omoide, stationExits, goldenGai };
 }
 
 export function updateStreetLandmarks(landmarks, distance, elapsed) {
