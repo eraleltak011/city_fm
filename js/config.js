@@ -29,6 +29,17 @@ export const CONFIG = {
 };
 
 export const MOODS = {
+  daylight: {
+    name: 'Seaside Daylight', daylight: true,
+    // コバルトの空・シアンの水平線・白い日差しの、夏のシティポップ配色。
+    skyTop: '#0866c5', skyMid: '#289ddd', skyHorizon: '#a8dfef', skyGround: '#9bcbdc',
+    fogColor: 0x9bcfe4, fogDensity: 0.00095,
+    hemiSky: 0xc3e7ff, hemiGround: 0x739da7, hemiIntensity: 1.75,
+    keyColor: 0xfff9ec, keyIntensity: 3.2,
+    rimColor: 0xbceaff, rimIntensity: 0.75,
+    roadRoughness: 0.72, roadMetalness: 0.12, waterColor: 0x078cb4,
+    showRain: false, showSnow: false
+  },
   sunset: {
     name: 'Sunset Magic Hour',
     skyTop: '#160936', skyMid: '#7c2569', skyHorizon: '#ff7b54',

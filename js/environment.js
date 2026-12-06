@@ -19,11 +19,12 @@ export function updateSkyTexture(moodKey) {
   g.addColorStop(0.0, m.skyTop);
   g.addColorStop(0.45, m.skyMid);
   g.addColorStop(0.62, m.skyHorizon);
-  g.addColorStop(0.75, '#090418');
-  g.addColorStop(1.0, '#04020c');
+  g.addColorStop(0.75, m.skyGround || '#090418');
+  g.addColorStop(1.0, m.skyGround || '#04020c');
   skyCtx.fillStyle = g;
   skyCtx.fillRect(0, 0, 32, 256);
   skyTexture.needsUpdate = true;
+  starField.visible = !m.daylight;
 }
 
 export const skyDome = new THREE.Mesh(
@@ -68,7 +69,21 @@ export function updateCelestial(moodKey) {
   const ctx = sunCanvas.getContext('2d');
   ctx.clearRect(0, 0, 512, 512);
 
-  if (moodKey === 'sunset') {
+  if (moodKey === 'daylight') {
+    state.celestialBaseX = -70;
+    state.celestialBaseY = 210;
+    retroSun.scale.set(0.22, 0.22, 0.22);
+    const halo = ctx.createRadialGradient(256, 256, 45, 256, 256, 245);
+    halo.addColorStop(0, 'rgba(255, 250, 221, 0.85)');
+    halo.addColorStop(0.3, 'rgba(255, 248, 213, 0.3)');
+    halo.addColorStop(1, 'rgba(255, 248, 213, 0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.fillStyle = '#fff9df';
+    ctx.beginPath();
+    ctx.arc(256, 256, 75, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (moodKey === 'sunset') {
     state.celestialBaseX = 0;
     state.celestialBaseY = 64;
     retroSun.scale.set(1.0, 1.0, 1.0);
