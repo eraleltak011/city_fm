@@ -3,109 +3,30 @@
 //   遠くからでも賑わいが分かるようにする。中央の光るゲートの奥へ提灯の連なる路地が続き、
 //   焼き鳥の煙が立ちのぼる。文字は1枚のアトラスにまとめ、材質ごとに結合して描画コールを抑える。
 import * as THREE from 'three';
-import { sharedMat, makeHDRNeonMat, addBoxToGeoList, addCylinderToGeoList } from '../../../materials.js';
+import { sharedMat, shinjukuShopMats, makeHDRNeonMat, addBoxToGeoList, addCylinderToGeoList } from '../../../materials.js';
 import { SHINJUKU_STREET_LANDMARKS } from '../../../shinjukuSections.js';
 import { addRoadLight } from '../../../roadGlow.js';
 import { merged, fixture } from './helpers.js';
+import { createSignAtlas, addAtlasQuad as addQuad } from './signAtlas.js';
 
 const FRONT_X = -17.2;  // 店先の面（道路は +x 側）
 const GATE_HALF = 4.4;  // ゲートの半幅
 const ALLEY_END = -60;  // 路地の奥
+const FRONTAGE = 50;    // 沿道の店が並ぶ範囲（±z）
+// 奥へ続く路地。中央がゲートの大路地、左右に小路（inner は歩ける幅の半分）
+const ALLEYS = [
+  { z: -27, inner: 1.6, name: '焼鳥小路', bg: '#3a1208', border: '#ff8a3d' },
+  { z: 0, inner: 2.2, gate: true },
+  { z: 27, inner: 1.6, name: '思い出小路', bg: '#14324a', border: '#7fd7ff' }
+];
+// 道路をまたぐ提灯の列（z）と、右側の歩道の電柱の位置
+const ROAD_LANTERN_Z = [-44, -22, 13, 38];
+const ROAD_POLE_X = 12.6;
 
-// ---- 文字アトラス：横長セル（看板・暖簾）と縦長セル（袖看板） ----
-const ATLAS_W = 1024, ATLAS_H = 2048;
-const H_CELL = { w: 256, h: 96, cols: 4, rows: 12 };
-const V_CELL = { w: 102, h: 440, y: 1160, cols: 10 };
-
-function createAtlas() {
-  const c = document.createElement('canvas');
-  c.width = ATLAS_W; c.height = ATLAS_H;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, ATLAS_W, ATLAS_H);
-  let nextH = 0, nextV = 0;
-  const cache = new Map(); // 同じ文字・配色のセルは使い回す
-  const uvRect = (x, y, w, h) => ({ u0: x / ATLAS_W, u1: (x + w) / ATLAS_W, v0: 1 - (y + h) / ATLAS_H, v1: 1 - y / ATLAS_H });
-  const atlas = {
-    texture: null,
-    // 看板（地色・文字色・縁の色）。noren=true は布の暖簾（切れ込み入り）
-    board(text, bg, fg, border, noren = false) {
-      const key = ['b', text, bg, fg, border, noren].join('|');
-      if (cache.has(key)) return cache.get(key);
-      if (nextH >= H_CELL.cols * H_CELL.rows) throw new Error('omoide atlas: 横長セルが足りない');
-      const col = nextH % H_CELL.cols, row = Math.floor(nextH / H_CELL.cols);
-      nextH++;
-      const x = col * H_CELL.w + 2, y = row * H_CELL.h + 2, w = H_CELL.w - 4, h = H_CELL.h - 4;
-      ctx.fillStyle = bg;
-      ctx.fillRect(x, y, w, h);
-      if (noren) {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-        for (let k = 1; k < 4; k++) ctx.fillRect(x + (w * k) / 4 - 2, y + h * 0.3, 4, h * 0.7);
-      } else {
-        ctx.strokeStyle = border;
-        ctx.lineWidth = 6;
-        ctx.strokeRect(x + 5, y + 5, w - 10, h - 10);
-      }
-      ctx.fillStyle = fg;
-      ctx.shadowColor = border;
-      ctx.shadowBlur = noren ? 0 : 14;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = `900 ${Math.min(58, Math.floor((w - 24) / Math.max(1, text.length) * 1.05))}px sans-serif`;
-      ctx.fillText(text, x + w / 2, y + h / 2 + (noren ? -6 : 2));
-      ctx.shadowBlur = 0;
-      const rect = uvRect(x, y, w, h);
-      cache.set(key, rect);
-      return rect;
-    },
-    // 縦書きの袖看板
-    vertical(text, bg, fg, border) {
-      const key = ['v', text, bg, fg, border].join('|');
-      if (cache.has(key)) return cache.get(key);
-      if (nextV >= V_CELL.cols * 2) throw new Error('omoide atlas: 縦長セルが足りない');
-      const x = (nextV % V_CELL.cols) * V_CELL.w + 2, y = V_CELL.y + Math.floor(nextV / V_CELL.cols) * V_CELL.h + 2;
-      const w = V_CELL.w - 4, h = V_CELL.h - 4;
-      nextV++;
-      ctx.fillStyle = bg;
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = border;
-      ctx.lineWidth = 6;
-      ctx.strokeRect(x + 5, y + 5, w - 10, h - 10);
-      ctx.fillStyle = fg;
-      ctx.shadowColor = border;
-      ctx.shadowBlur = 12;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      const chars = Array.from(text);
-      const step = (h - 40) / chars.length;
-      ctx.font = `900 ${Math.min(76, Math.floor(step * 0.86))}px sans-serif`;
-      chars.forEach((ch, k) => ctx.fillText(ch, x + w / 2, y + 20 + step * (k + 0.5)));
-      ctx.shadowBlur = 0;
-      const rect = uvRect(x, y, w, h);
-      cache.set(key, rect);
-      return rect;
-    },
-    finish() {
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 8;
-      atlas.texture = tex;
-      return tex;
-    }
-  };
-  return atlas;
-}
-
-// アトラスの一部を貼った板。facing: 'road'（+x を向く）/ 'ahead'（+z）/ 'alleyL' / 'alleyR'
-function addQuad(list, rect, width, height, x, y, z, facing) {
-  const geo = new THREE.PlaneGeometry(width, height);
-  const uv = geo.attributes.uv;
-  for (let i = 0; i < uv.count; i++) {
-    uv.setXY(i, uv.getX(i) ? rect.u1 : rect.u0, uv.getY(i) ? rect.v1 : rect.v0);
-  }
-  if (facing === 'road') geo.rotateY(Math.PI / 2);
-  else if (facing === 'alleyL') geo.rotateY(0);
-  else if (facing === 'alleyR') geo.rotateY(Math.PI);
+// 提灯：縦長の楕円球（円柱だと正面から四角い板に見える）
+function addLantern(list, r, h, x, y, z) {
+  const geo = new THREE.SphereGeometry(1, 10, 8);
+  geo.scale(r, h / 2, r);
   geo.translate(x, y, z);
   list.push(geo);
 }
@@ -127,84 +48,136 @@ export function buildOmoide(ctx) {
   const interiorMat = makeHDRNeonMat(0xff9447, 0.95);
   const whiteLanternMat = makeHDRNeonMat(0xfff0d0, 1.5);
   const bulbMat = makeHDRNeonMat(0xffe7a0, 2.4);
-  const atlas = createAtlas();
+  const atlas = createSignAtlas();
 
   const alley = new THREE.Group();
   alley.name = 'omoide';
-  const walls = [], roofs = [], steel = [], interiors = [], windows = [], lanterns = [], whites = [],
+  const backMat = shinjukuShopMats[2 % shinjukuShopMats.length];
+  const walls = [], backWalls = [], roofs = [], steel = [], interiors = [], windows = [], lanterns = [], whites = [],
     caps = [], text = [], bulbs = [], crates = [];
   const smokeSources = [];
   const lightSpots = [];
 
-  // 歩道より一段低い、濡れた路地の地面
-  addBoxToGeoList(steel, -ALLEY_END + FRONT_X + 2, 0.12, GATE_HALF * 2, (ALLEY_END + FRONT_X) / 2, 0.06, 0);
-
-  // ---- 1. 沿道の店（ゲートの左右に軒を連ねる） ----
+  // ---- 1. 沿道の店：路地の入口のあいだを2階建ての飲み屋が埋める ----
   const widths = [6, 5.2, 6.8, 5.6, 6.2, 5.0, 6.6, 5.8];
   let shopIndex = 0;
-  for (const side of [-1, 1]) {
-    let z = side * (GATE_HALF + 0.6);
-    for (let k = 0; k < 7; k++) {
-      const w = widths[(k * 3 + (side > 0 ? 1 : 0)) % widths.length];
-      const cz = z + side * w / 2;
-      z += side * (w + 0.25);
-      const [boardText, norenText, sideText, bg, fg, border] = SHOPS[shopIndex % SHOPS.length];
-      const depth = 8.5;
-      const groundH = 3.2, upperH = 2.4 + (k % 3 === 1 ? 0.6 : 0);
-      const backX = FRONT_X - depth / 2;
-      // 1F：両側の柱・奥の壁、明るい店内（カウンターと客の気配）
-      addBoxToGeoList(walls, depth, groundH, 0.3, backX, groundH / 2, cz - w / 2 + 0.15);
-      addBoxToGeoList(walls, depth, groundH, 0.3, backX, groundH / 2, cz + w / 2 - 0.15);
-      addBoxToGeoList(interiors, 0.1, groundH - 0.5, w - 0.7, FRONT_X - 1.2, (groundH - 0.5) / 2 + 0.1, cz);
-      addBoxToGeoList(walls, 0.6, 1.0, w - 0.8, FRONT_X - 0.7, 0.5, cz); // カウンター
-      // 2F：外壁と小窓（灯りの点く窓・消えた窓）
-      addBoxToGeoList(walls, depth, upperH, w, backX, groundH + upperH / 2, cz);
-      for (let wz = -1; wz <= 1; wz += 2) {
-        const lit = (shopIndex + wz) % 3 !== 0;
-        addBoxToGeoList(lit ? windows : roofs, 0.08, 0.9, w * 0.3, FRONT_X + 0.03, groundH + upperH * 0.55, cz + wz * w * 0.22);
+  const norenFor = (k) => atlas.board(SHOPS[k % SHOPS.length][1], NOREN_COLORS[k % NOREN_COLORS.length], '#ffffff', '#ffffff', true);
+  const frontShop = (cz, w, k) => {
+    const [boardText, , sideText, bg, fg, border] = SHOPS[shopIndex % SHOPS.length];
+    const depth = 8.5;
+    const groundH = 3.2, upperH = 2.4 + (k % 3 === 1 ? 0.6 : 0);
+    const backX = FRONT_X - depth / 2;
+    // 1F：両側の柱・奥の壁、明るい店内（カウンターと客の気配）
+    addBoxToGeoList(walls, depth, groundH, 0.3, backX, groundH / 2, cz - w / 2 + 0.15);
+    addBoxToGeoList(walls, depth, groundH, 0.3, backX, groundH / 2, cz + w / 2 - 0.15);
+    addBoxToGeoList(interiors, 0.1, groundH - 0.5, w - 0.7, FRONT_X - 1.2, (groundH - 0.5) / 2 + 0.1, cz);
+    addBoxToGeoList(walls, 0.6, 1.0, w - 0.8, FRONT_X - 0.7, 0.5, cz); // カウンター
+    // 2F：外壁と小窓（灯りの点く窓・消えた窓）
+    addBoxToGeoList(walls, depth, upperH, w, backX, groundH + upperH / 2, cz);
+    for (let wz = -1; wz <= 1; wz += 2) {
+      const lit = (shopIndex + wz) % 3 !== 0;
+      addBoxToGeoList(lit ? windows : roofs, 0.08, 0.9, w * 0.3, FRONT_X + 0.03, groundH + upperH * 0.55, cz + wz * w * 0.22);
+    }
+    // 軒先のトタン庇と、2Fの屋根
+    addBoxToGeoList(roofs, 1.9, 0.1, w + 0.2, FRONT_X + 0.85, groundH + 0.05, cz, 0, 0, -0.22);
+    addBoxToGeoList(roofs, depth + 0.6, 0.18, w + 0.2, backX + 0.3, groundH + upperH + 0.15, cz, 0, 0, 0.05);
+    // 屋根上の看板（道路を向く）と骨組み
+    const bw = Math.min(w * 0.92, 6.2), bh = bw * 0.36;
+    const by = groundH + upperH + 0.5 + bh / 2;
+    addQuad(text, atlas.board(boardText, bg, fg, border), bw, bh, FRONT_X + 0.25, by, cz, 'road');
+    addBoxToGeoList(steel, 0.12, bh + 0.4, 0.12, FRONT_X + 0.1, by - 0.1, cz - bw * 0.4);
+    addBoxToGeoList(steel, 0.12, bh + 0.4, 0.12, FRONT_X + 0.1, by - 0.1, cz + bw * 0.4);
+    // 看板の縁を回る電球（遠くからも横丁の賑わいとして光る）
+    for (let b = 0; b < 8; b++) {
+      const t = (b + 0.5) / 8;
+      addBoxToGeoList(bulbs, 0.12, 0.12, 0.12, FRONT_X + 0.32, by + bh / 2 + 0.12, cz - bw / 2 + bw * t);
+      addBoxToGeoList(bulbs, 0.12, 0.12, 0.12, FRONT_X + 0.32, by - bh / 2 - 0.12, cz - bw / 2 + bw * t);
+    }
+    // 暖簾（道路を向く）
+    addQuad(text, norenFor(shopIndex), w * 0.72, 0.95, FRONT_X + 0.08, groundH - 0.55, cz, 'road');
+    // 進行方向（手前から来る車）へ向いた袖看板。歩道の上へ大きく張り出す
+    const sz = cz + (w / 2 - 0.4);
+    addQuad(text, atlas.vertical(sideText, bg, fg, border), 0.95, 3.4, FRONT_X + 2.0, groundH + 1.5, sz, 'ahead');
+    addBoxToGeoList(steel, 2.0, 0.08, 0.08, FRONT_X + 1.0, groundH + 2.9, sz);
+    addBoxToGeoList(steel, 2.0, 0.08, 0.08, FRONT_X + 1.0, groundH + 0.1, sz);
+    // 軒先の提灯（赤2つ＋ときどき白の大提灯）
+    for (const off of [-0.32, 0.32]) {
+      const lz = cz + off * w;
+      const big = shopIndex % 3 === 2 && off > 0;
+      addLantern(big ? whites : lanterns, big ? 0.5 : 0.36, big ? 1.25 : 0.9,
+        FRONT_X + 1.55, groundH - 0.75, lz);
+      for (const y of [-1, 1]) {
+        addCylinderToGeoList(caps, 0.24, 0.24, 0.1, 8, FRONT_X + 1.55, groundH - 0.75 + y * (big ? 0.62 : 0.46), lz);
       }
-      // 軒先のトタン庇と、2Fの屋根
-      addBoxToGeoList(roofs, 1.9, 0.1, w + 0.2, FRONT_X + 0.85, groundH + 0.05, cz, 0, 0, -0.22);
-      addBoxToGeoList(roofs, depth + 0.6, 0.18, w + 0.2, backX + 0.3, groundH + upperH + 0.15, cz, 0, 0, 0.05);
-      // 屋根上の看板（道路を向く）と骨組み
-      const bw = Math.min(w * 0.92, 6.2), bh = bw * 0.36;
-      const by = groundH + upperH + 0.5 + bh / 2;
-      addQuad(text, atlas.board(boardText, bg, fg, border), bw, bh, FRONT_X + 0.25, by, cz, 'road');
-      addBoxToGeoList(steel, 0.12, bh + 0.4, 0.12, FRONT_X + 0.1, by - 0.1, cz - bw * 0.4);
-      addBoxToGeoList(steel, 0.12, bh + 0.4, 0.12, FRONT_X + 0.1, by - 0.1, cz + bw * 0.4);
-      // 看板の縁を回る電球（遠くからも横丁の賑わいとして光る）
-      for (let b = 0; b < 8; b++) {
-        const t = (b + 0.5) / 8;
-        addBoxToGeoList(bulbs, 0.12, 0.12, 0.12, FRONT_X + 0.32, by + bh / 2 + 0.12, cz - bw / 2 + bw * t);
-        addBoxToGeoList(bulbs, 0.12, 0.12, 0.12, FRONT_X + 0.32, by - bh / 2 - 0.12, cz - bw / 2 + bw * t);
-      }
-      // 暖簾（道路を向く）
-      addQuad(text, atlas.board(norenText, NOREN_COLORS[shopIndex % NOREN_COLORS.length], '#ffffff', '#ffffff', true),
-        w * 0.72, 0.95, FRONT_X + 0.08, groundH - 0.55, cz, 'road');
-      // 進行方向（手前から来る車）へ向いた袖看板
-      addQuad(text, atlas.vertical(sideText, bg, fg, border), 0.95, 3.4, FRONT_X + 1.6, groundH + 1.5,
-        cz + side * (w / 2 - 0.4), 'ahead');
-      addBoxToGeoList(steel, 1.6, 0.08, 0.08, FRONT_X + 0.8, groundH + 2.9, cz + side * (w / 2 - 0.4));
-      addBoxToGeoList(steel, 1.6, 0.08, 0.08, FRONT_X + 0.8, groundH + 0.1, cz + side * (w / 2 - 0.4));
-      // 軒先の提灯（赤2つ＋ときどき白の大提灯）
-      for (const off of [-0.32, 0.32]) {
-        const lz = cz + off * w;
-        const big = shopIndex % 3 === 2 && off > 0;
-        addCylinderToGeoList(big ? whites : lanterns, big ? 0.48 : 0.34, big ? 0.48 : 0.34, big ? 1.2 : 0.85, 10,
-          FRONT_X + 1.55, groundH - 0.75, lz);
-        for (const y of [-1, 1]) {
-          addCylinderToGeoList(caps, 0.24, 0.24, 0.1, 8, FRONT_X + 1.55, groundH - 0.75 + y * (big ? 0.62 : 0.46), lz);
-        }
-      }
-      // 店先のビールケース
-      if (k % 2 === 0) addBoxToGeoList(crates, 0.6, 0.9, 0.9, FRONT_X + 0.9, 0.45, cz + side * (w / 2 - 0.9));
-      if (k % 3 === 0) smokeSources.push(new THREE.Vector3(FRONT_X + 1.0, 2.4, cz));
-      lightSpots.push([FRONT_X + 1.55, groundH - 0.75, cz]);
-      shopIndex++;
+    }
+    // 店先のビールケース
+    if (k % 2 === 0) addBoxToGeoList(crates, 0.6, 0.9, 0.9, FRONT_X + 0.9, 0.45, cz - (w / 2 - 0.9));
+    if (k % 3 === 0) smokeSources.push(new THREE.Vector3(FRONT_X + 1.0, 2.4, cz));
+    lightSpots.push([FRONT_X + 1.55, groundH - 0.75, cz]);
+    shopIndex++;
+  };
+  // 路地の入口（中央がゲートの大路地）。路地の両側の店は奥行き3m
+  const shopSpan = (a) => a.inner + 3.3;
+  for (let si = 0; si <= ALLEYS.length; si++) {
+    const z0 = si === 0 ? -FRONTAGE : ALLEYS[si - 1].z + shopSpan(ALLEYS[si - 1]);
+    const z1 = si === ALLEYS.length ? FRONTAGE : ALLEYS[si].z - shopSpan(ALLEYS[si]);
+    let z = z0, k = 0;
+    while (z < z1 - 3.5) {
+      let w = widths[(shopIndex * 3 + k) % widths.length];
+      if (z + w > z1 || z1 - (z + w) < 3.5) w = z1 - z; // 最後の店で端をそろえる
+      frontShop(z + w / 2, w, k);
+      z += w + 0.25;
+      k++;
     }
   }
 
-  // ---- 2. 入口ゲート：電球で縁取った大看板＋進行方向へ向く縦看板 ----
+  // ---- 2. 奥へ続く路地（x方向）：両側の小さな店、頭上の提灯、突き当たりの灯り ----
+  ALLEYS.forEach((A, ai) => {
+    const { z: zc, inner } = A;
+    addBoxToGeoList(steel, -ALLEY_END + FRONT_X + 2, 0.12, inner * 2 + 1, (ALLEY_END + FRONT_X) / 2, 0.06, zc);
+    let n = 0;
+    for (let x = FRONT_X - 2; x > ALLEY_END + 2; x -= 4.6, n++) {
+      for (const s of [-1, 1]) {
+        const zf = zc + s * inner;
+        const h = 4.6 + ((n + ai + (s > 0 ? 1 : 0)) % 3) * 0.9;
+        addBoxToGeoList(walls, 4.4, h, 3, x - 2.3, h / 2, zf + s * 1.5);
+        addBoxToGeoList(interiors, 3.4, 2.4, 0.1, x - 2.3, 1.4, zf + s * 0.02);
+        addBoxToGeoList(roofs, 4.6, 0.1, 1.2, x - 2.3, 3.0, zf - s * 0.45, s * 0.25, 0, 0);
+        addQuad(text, norenFor(Math.round(-x / 4.6) + (s > 0 ? 3 : 0) + ai), 3.0, 0.8, x - 2.3, 2.35, zf - s * 0.06,
+          s < 0 ? 'alleyL' : 'alleyR');
+        // 路地の2階の灯る窓（奥まで点々と続く）
+        if ((n + s + ai) % 2 === 0) addBoxToGeoList(windows, 1.6, 0.8, 0.08, x - 2.3, h - 1.2, zf + s * 0.01);
+      }
+      // 路地を横切る提灯の列（たるんだ電線に吊る）
+      const across = inner * 2;
+      for (let k = 0; k < 3; k++) {
+        const t = (k + 0.5) / 3;
+        const zz = zc - inner + t * across;
+        const sag = Math.sin(t * Math.PI) * 0.35;
+        addLantern((k + n) % 2 ? whites : lanterns, 0.24, 0.6, x - 1.2, 4.2 - sag, zz);
+      }
+      addBoxToGeoList(steel, 0.04, 0.04, across, x - 1.2, 4.6, zc);
+    }
+    // 突き当たりの灯り
+    addBoxToGeoList(interiors, 0.1, 3.4, inner * 2 - 0.2, ALLEY_END + 0.2, 2.0, zc);
+    if (A.gate) return;
+    // 小路の入口：電球で縁取った小さなアーチ看板（道路向き）と、手前へ向く縦看板
+    const aw = inner * 2 + 1.6, ah = 1.3, ay = 5.0;
+    addBoxToGeoList(steel, 0.25, ay + 0.8, 0.25, FRONT_X + 0.2, (ay + 0.8) / 2, zc - aw / 2);
+    addBoxToGeoList(steel, 0.25, ay + 0.8, 0.25, FRONT_X + 0.2, (ay + 0.8) / 2, zc + aw / 2);
+    addQuad(text, atlas.board(A.name, A.bg, '#fff6d8', A.border), aw, ah, FRONT_X + 0.4, ay, zc, 'road');
+    for (let b = 0; b <= 10; b++) {
+      const t = b / 10;
+      addBoxToGeoList(bulbs, 0.13, 0.13, 0.13, FRONT_X + 0.5, ay + ah / 2 + 0.15, zc - aw / 2 + aw * t);
+      addBoxToGeoList(bulbs, 0.13, 0.13, 0.13, FRONT_X + 0.5, ay - ah / 2 - 0.15, zc - aw / 2 + aw * t);
+    }
+    addQuad(text, atlas.vertical(A.name, A.bg, '#fff4d4', A.border), 1.1, 4.4, FRONT_X + 2.2, 5.6, zc + aw / 2 + 0.3, 'ahead');
+    addBoxToGeoList(steel, 2.2, 0.1, 0.1, FRONT_X + 1.1, 7.5, zc + aw / 2 + 0.3);
+    addBoxToGeoList(steel, 2.2, 0.1, 0.1, FRONT_X + 1.1, 3.7, zc + aw / 2 + 0.3);
+    addRoadLight(alley, FRONT_X + 0.4, ay, zc, new THREE.Color(A.border), { edge: true, strength: 0.8 });
+  });
+
+  // ---- 3. 入口ゲート：電球で縁取った大看板＋進行方向へ向く縦看板 ----
   const gateY = 6.9;
   addBoxToGeoList(steel, 0.4, gateY + 1.3, 0.4, FRONT_X + 0.3, (gateY + 1.3) / 2, -GATE_HALF);
   addBoxToGeoList(steel, 0.4, gateY + 1.3, 0.4, FRONT_X + 0.3, (gateY + 1.3) / 2, GATE_HALF);
@@ -221,38 +194,66 @@ export function buildOmoide(ctx) {
   addBoxToGeoList(steel, 2.4, 0.12, 0.12, FRONT_X + 1.2, 8.2, GATE_HALF + 0.5);
   addBoxToGeoList(steel, 2.4, 0.12, 0.12, FRONT_X + 1.2, 2.3, GATE_HALF + 0.5);
 
-  // ---- 3. ゲート奥の路地：両側の小さな店と、頭上に連なる提灯 ----
-  for (let x = FRONT_X - 2; x > ALLEY_END + 2; x -= 4.6) {
-    for (const s of [-1, 1]) {
-      const zf = s * (GATE_HALF - 2.2); // 路地の幅は約4.4m
-      addBoxToGeoList(walls, 4.4, 5.2, 3, x - 2.3, 2.6, zf + s * 1.5);
-      addBoxToGeoList(interiors, 3.4, 2.4, 0.1, x - 2.3, 1.4, zf + s * 0.02);
-      addBoxToGeoList(roofs, 4.6, 0.1, 1.2, x - 2.3, 3.0, zf - s * 0.45, s * 0.25, 0, 0);
-      addQuad(text, atlas.board(SHOPS[(Math.round(-x) + (s > 0 ? 3 : 0)) % SHOPS.length][1],
-        NOREN_COLORS[Math.round(-x / 4.6 + s) & 3], '#ffffff', '#ffffff', true),
-      3.0, 0.8, x - 2.3, 2.35, zf - s * 0.06, s < 0 ? 'alleyL' : 'alleyR');
+  // ---- 4. 路地のあいだの街区：低い屋根の重なりと、奥に立つ古い雑居ビル（屋上看板が道路向き） ----
+  //   手前2階建て → 屋根の海 → 奥の4〜5階建て、と奥へ段々に高くなり、横方向の奥行きが見える
+  const blocks = [];
+  let prev = -FRONTAGE;
+  ALLEYS.forEach(A => { blocks.push([prev, A.z - shopSpan(A)]); prev = A.z + shopSpan(A); });
+  blocks.push([prev, FRONTAGE]);
+  blocks.forEach(([b0, b1], bi) => {
+    const mid = (b0 + b1) / 2, span = b1 - b0;
+    addBoxToGeoList(walls, 14, 4.2, span - 0.6, FRONT_X - 8.5 - 7, 2.1, mid);
+    addBoxToGeoList(roofs, 14.6, 0.2, span, FRONT_X - 8.5 - 7, 4.35, mid, 0, 0, 0.06);
+    // 奥の雑居ビルを2棟（高さ違い）
+    for (let q = 0; q < 2; q++) {
+      const bz = b0 + span * (q ? 0.7 : 0.28), bwz = Math.min(span * 0.4, 9);
+      const bh = 9 + ((bi * 2 + q) % 3) * 2.2;
+      const bx = FRONT_X - 30 - q * 6;
+      addBoxToGeoList(backWalls, 9, bh, bwz, bx, bh / 2, bz);
+      // 道路向きの窓（灯り）を段ごとに
+      for (let fy = 4.5; fy < bh - 1; fy += 2.6) {
+        addBoxToGeoList((bi + q + Math.round(fy)) % 3 ? windows : roofs, 0.08, 1.0, bwz * 0.7, bx + 4.55, fy, bz);
+      }
+      const [bt, , , bg, fg, border] = SHOPS[(bi * 3 + q + 2) % SHOPS.length];
+      const sw = Math.min(bwz, 7), sh = sw * 0.34;
+      addQuad(text, atlas.board(bt, bg, fg, border), sw, sh, bx + 4.6, bh + 0.4 + sh / 2, bz, 'road');
+      addBoxToGeoList(steel, 0.1, sh + 0.5, 0.1, bx + 4.5, bh + sh / 2 + 0.2, bz - sw * 0.4);
+      addBoxToGeoList(steel, 0.1, sh + 0.5, 0.1, bx + 4.5, bh + sh / 2 + 0.2, bz + sw * 0.4);
     }
-    // 路地を横切る提灯の列（たるんだ電線に吊る）
-    for (let k = 0; k < 4; k++) {
-      const t = (k + 0.5) / 4;
-      const zz = -GATE_HALF + 2.4 + t * (GATE_HALF * 2 - 4.8);
-      const sag = Math.sin(t * Math.PI) * 0.45;
-      addCylinderToGeoList(k % 2 ? whites : lanterns, 0.22, 0.22, 0.55, 8, x - 1.2, 4.4 - sag, zz);
-    }
-    addBoxToGeoList(steel, 0.04, 0.04, GATE_HALF * 2 - 4.4, x - 1.2, 4.85, 0);
-  }
-  // 路地の突き当たりの灯り
-  addBoxToGeoList(interiors, 0.1, 3.4, GATE_HALF * 2 - 4.6, ALLEY_END + 0.2, 2.0, 0);
+  });
 
-  // ---- 4. 歩道の電柱と、店先へ垂れる電線 ----
-  for (const pz of [-36, -14, 14, 36]) {
-    addCylinderToGeoList(steel, 0.16, 0.2, 10, 8, FRONT_X + 2.6, 5, pz);
-    addBoxToGeoList(steel, 0.1, 0.1, 2.2, FRONT_X + 2.6, 9.2, pz);
-    addBoxToGeoList(steel, 0.05, 0.05, 22, FRONT_X + 2.6, 8.9, pz > 0 ? pz - 11 : pz + 11);
-    addBoxToGeoList(crates, 0.4, 0.5, 0.4, FRONT_X + 2.6, 7.2, pz); // 柱上トランス
+  // ---- 5. 歩道の電柱と、道路をまたいで吊られた提灯の列（運転席から頭上を流れる） ----
+  for (const pz of ROAD_LANTERN_Z) {
+    for (const px of [FRONT_X + 2.6, ROAD_POLE_X]) {
+      addCylinderToGeoList(steel, 0.16, 0.2, 10, 8, px, 5, pz);
+      addBoxToGeoList(steel, 0.1, 0.1, 2.2, px, 9.2, pz);
+      addBoxToGeoList(crates, 0.4, 0.5, 0.4, px, 7.2, pz); // 柱上トランス
+    }
+    const x0 = FRONT_X + 2.6, x1 = ROAD_POLE_X, N = 14;
+    for (let k = 0; k <= N; k++) {
+      const t = k / N;
+      const sag = Math.sin(t * Math.PI) * 1.1;
+      const x = x0 + (x1 - x0) * t;
+      const y = 7.6 - sag;
+      // 電線は短い区間の箱でたるみを描く
+      if (k < N) {
+        const xn = x0 + (x1 - x0) * (k + 1) / N, yn = 7.6 - Math.sin((k + 1) / N * Math.PI) * 1.1;
+        addBoxToGeoList(steel, Math.hypot(xn - x, yn - y), 0.04, 0.04, (x + xn) / 2, (y + yn) / 2, pz, 0, 0, Math.atan2(yn - y, xn - x));
+      }
+      if (k === 0 || k === N) continue;
+      addLantern(k % 3 === 0 ? whites : lanterns, 0.32, 0.8, x, y - 0.55, pz);
+      addCylinderToGeoList(caps, 0.2, 0.2, 0.08, 8, x, y - 0.13, pz);
+    }
+    addRoadLight(alley, 0, 6.6, pz, 0xff5a30, { strength: 0.55 });
+  }
+  // 沿道の電柱どうしをつなぐ電線
+  for (let k = 0; k < ROAD_LANTERN_Z.length - 1; k++) {
+    const za = ROAD_LANTERN_Z[k], zb = ROAD_LANTERN_Z[k + 1];
+    addBoxToGeoList(steel, 0.05, 0.05, zb - za, FRONT_X + 2.6, 8.9, (za + zb) / 2);
   }
 
   merged(alley, walls, woodMat);
+  merged(alley, backWalls, backMat);
   merged(alley, roofs, roofMat);
   merged(alley, steel, sharedMat.steel);
   merged(alley, interiors, interiorMat);

@@ -16,6 +16,8 @@ import { buildRoadsideBuildings, updateRoadsideBuildings } from './buildings/ind
 import { buildGodzilla, updateGodzilla } from './landmarks/godzilla.js';
 import { buildVision, drawVision } from './landmarks/vision.js';
 import { buildTowers } from './landmarks/towers.js';
+import { buildSideStreets, updateSideStreets } from './sideStreets.js';
+import { buildFootbridges, updateFootbridges } from './footbridges.js';
 
 // 周回距離上の固定位置（m）と、後方へ抜けてから消すまでの距離
 const PLACE = {
@@ -51,7 +53,12 @@ export function buildShinjuku() {
   const vision = buildVision(ctx);
   const towers = buildTowers(ctx);
 
-  return { group, landmarks, sidewalks, streets, kabukiArch, pedestrians, buildings, godzilla, vision, towers };
+  // 6. 運転席から見える奥行き：交差点の横道の谷間と、本線をまたぐ歩道橋
+  const sideStreets = buildSideStreets(ctx);
+  const footbridges = buildFootbridges(ctx);
+
+  return { group, landmarks, sidewalks, streets, kabukiArch, pedestrians, buildings, godzilla, vision, towers,
+    sideStreets, footbridges };
 }
 
 // 3Dビジョンの描き直し（エリア切替・起動時にも外から呼ばれる）
@@ -72,6 +79,7 @@ export function updateShinjuku(city, dt, elapsed, dz, beatEnergy, now) {
   updateSidewalks(city.sidewalks.blocks, dz, WRAP_LIMIT);
   updateRoadsideBuildings(city.buildings, dz, WRAP_LIMIT);
   updateIntersections(city.streets, elapsed, dz, WRAP_LIMIT);
+  updateSideStreets(city.sideStreets, dz, WRAP_LIMIT);
 
   placeInShinjuku(city.towers.tocho, PLACE.tocho[0], lapD, PLACE.tocho[1]);
   placeInShinjuku(city.towers.cocoon, PLACE.cocoon[0], lapD, PLACE.cocoon[1]);
@@ -79,6 +87,7 @@ export function updateShinjuku(city, dt, elapsed, dz, beatEnergy, now) {
   placeInShinjuku(city.kabukiArch, PLACE.kabukiArch[0], lapD, PLACE.kabukiArch[1]);
   placeInShinjuku(city.godzilla.godzillaPlaza, PLACE.godzilla[0], lapD, PLACE.godzilla[1]);
   updateStreetLandmarks(city.landmarks, lapD, elapsed);
+  updateFootbridges(city.footbridges, lapD);
 
   updatePedestrians(city.pedestrians, elapsed);
   updateGodzilla(city.godzilla, elapsed);
