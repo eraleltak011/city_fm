@@ -8,6 +8,7 @@ import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chrom
 import { updateSkyTexture, updateCelestial, waterPlane, roadMat } from './environment.js';
 import { bayshoreGroup } from './bayshore.js';
 import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
+import { atamiGroup, promenadeMat } from './atami.js';
 import { radioState, updateRadioHUD, turnRadioOn, turnRadioOff, tuneStation, playStaticNoise } from './radio.js';
 import { rainSystem } from './events.js';
 
@@ -28,6 +29,7 @@ export function applyMood(moodKey) {
   roadMat.roughness = m.roadRoughness;
   roadMat.metalness = m.roadMetalness;
   sidewalkMat.roughness = m.showRain ? 0.14 : 0.55;
+  promenadeMat.roughness = m.showRain ? 0.12 : 0.55;
   waterPlane.material.color.setHex(m.waterColor);
   rainSystem.visible = m.showRain;
 
@@ -116,12 +118,41 @@ export function applyFilter(filterKey) {
   });
 }
 
+// エリア定義（切替順：お台場 → 新宿 → 熱海 → お台場）
+export const LOCATION_META = {
+  bayshore: {
+    icon: '🌉', short: 'お台場',
+    title: 'BAYSIDE ODAIBA 1989', sub: '湾岸線・レインボーブリッジ＆お台場へ移動中...',
+    toast: '🌉 湾岸お台場ルートに到着',
+    btnClasses: ['border-cyan-400/50', 'shadow-cyan-500/20']
+  },
+  shinjuku: {
+    icon: '🏢', short: '新宿',
+    title: 'SHINJUKU MIDNIGHT', sub: '新宿・歌舞伎町＆都庁ルートへ移動中...',
+    toast: '🏙️ 新宿ナイトクルーズに到着',
+    btnClasses: ['border-pink-400/60', 'shadow-pink-500/20']
+  },
+  atami: {
+    icon: '♨️', short: '熱海',
+    title: 'ATAMI RESORT 1989', sub: '国道135号・熱海サンビーチ＆温泉街へ移動中...',
+    toast: '♨️ 熱海オーシャンクルーズに到着',
+    btnClasses: ['border-amber-400/60', 'shadow-amber-500/20']
+  }
+};
+export const LOCATION_ORDER = ['bayshore', 'shinjuku', 'atami'];
+export function nextLocation(current) {
+  const idx = LOCATION_ORDER.indexOf(current);
+  return LOCATION_ORDER[(idx + 1) % LOCATION_ORDER.length];
+}
+
 export function commitLocation(locKey) {
-  if (locKey !== 'bayshore' && locKey !== 'shinjuku') return;
+  const meta = LOCATION_META[locKey];
+  if (!meta) return;
   state.location = locKey;
   bayshoreGroup.visible = locKey === 'bayshore';
   shinjukuGroup.visible = locKey === 'shinjuku';
-  waterPlane.visible = locKey === 'bayshore';
+  atamiGroup.visible = locKey === 'atami';
+  waterPlane.visible = locKey === 'bayshore' || locKey === 'atami';
   state.lapDistance = 0;
   state.lapCount = 1;
 
@@ -134,20 +165,19 @@ export function commitLocation(locKey) {
   const qLocIcon = document.getElementById('quick-loc-icon');
   const qLocName = document.getElementById('quick-loc-name');
   const qLocBtn = document.getElementById('quick-location-btn');
-  if (qLocIcon) qLocIcon.textContent = locKey === 'bayshore' ? '🌉' : '🏢';
-  if (qLocName) qLocName.textContent = locKey === 'bayshore' ? 'お台場' : '新宿';
+  if (qLocIcon) qLocIcon.textContent = meta.icon;
+  if (qLocName) qLocName.textContent = meta.short;
   if (qLocBtn) {
-    qLocBtn.classList.toggle('border-cyan-400/50', locKey === 'bayshore');
-    qLocBtn.classList.toggle('border-pink-400/60', locKey === 'shinjuku');
-    qLocBtn.classList.toggle('shadow-cyan-500/20', locKey === 'bayshore');
-    qLocBtn.classList.toggle('shadow-pink-500/20', locKey === 'shinjuku');
+    LOCATION_ORDER.forEach(key => {
+      LOCATION_META[key].btnClasses.forEach(cls => qLocBtn.classList.toggle(cls, key === locKey));
+    });
   }
 
   // 上部メニューバーのエリアタブ表示同期
   const tabLocIcon = document.getElementById('mobile-loc-tab-icon');
   const tabLocLabel = document.getElementById('mobile-loc-tab-label');
-  if (tabLocIcon) tabLocIcon.textContent = locKey === 'bayshore' ? '🌉' : '🏢';
-  if (tabLocLabel) tabLocLabel.textContent = locKey === 'bayshore' ? 'お台場' : '新宿';
+  if (tabLocIcon) tabLocIcon.textContent = meta.icon;
+  if (tabLocLabel) tabLocLabel.textContent = meta.short;
 
   document.querySelectorAll('.loc-btn').forEach(btn => {
     btn.classList.toggle('pill-active', btn.dataset.location === locKey);
@@ -157,7 +187,8 @@ export function commitLocation(locKey) {
 }
 
 export function applyLocation(locKey, withTransition = false) {
-  if (locKey !== 'bayshore' && locKey !== 'shinjuku') return;
+  const meta = LOCATION_META[locKey];
+  if (!meta) return;
   if (!withTransition) {
     commitLocation(locKey);
     return;
@@ -170,8 +201,8 @@ export function applyLocation(locKey, withTransition = false) {
   const title = document.getElementById('loader-title');
   const sub = document.getElementById('loader-sub');
 
-  if (title) title.textContent = locKey === 'bayshore' ? 'BAYSIDE ODAIBA 1989' : 'SHINJUKU MIDNIGHT';
-  if (sub) sub.textContent = locKey === 'bayshore' ? '湾岸線・レインボーブリッジ＆お台場へ移動中...' : '新宿・歌舞伎町＆都庁ルートへ移動中...';
+  if (title) title.textContent = meta.title;
+  if (sub) sub.textContent = meta.sub;
   if (bar) bar.style.width = '18%';
   if (loader) { loader.classList.remove('opacity-0', 'pointer-events-none'); loader.classList.add('opacity-100'); }
 
@@ -188,7 +219,7 @@ export function applyLocation(locKey, withTransition = false) {
     if (loader) { loader.classList.remove('opacity-100'); loader.classList.add('opacity-0', 'pointer-events-none'); }
     if (bar) bar.style.width = '0%';
     state.isSwitchingLocation = false;
-    showToast(locKey === 'bayshore' ? '🌉 湾岸お台場ルートに到着' : '🏙️ 新宿ナイトクルーズに到着');
+    showToast(meta.toast);
   }, 650);
 }
 
@@ -340,7 +371,7 @@ export function initControls() {
       // エリアタブは直接押下でワンタップ切り替え
       if (tab.dataset.mobileMenu === 'location') {
         closeMobileMenu();
-        const nextLoc = state.location === 'bayshore' ? 'shinjuku' : 'bayshore';
+        const nextLoc = nextLocation(state.location);
         applyLocation(nextLoc, true);
         return;
       }
@@ -353,7 +384,7 @@ export function initControls() {
   if (quickLocBtn) {
     quickLocBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const nextLoc = state.location === 'bayshore' ? 'shinjuku' : 'bayshore';
+      const nextLoc = nextLocation(state.location);
       applyLocation(nextLoc, true);
     });
   }
@@ -553,7 +584,7 @@ export function initControls() {
       }
       return;
     }
-    if (e.key.toLowerCase() === 'l') applyLocation(state.location === 'bayshore' ? 'shinjuku' : 'bayshore', true);
+    if (e.key.toLowerCase() === 'l') applyLocation(nextLocation(state.location), true);
     else if (e.key.toLowerCase() === 'm') { state.isRadioOn ? turnRadioOff() : turnRadioOn(state.radioBand); }
     else if (e.key.toLowerCase() === 'f') {
       const keys = ['cyber', 'vhs', 'static', 'glitch', 'nostalgia', 'arcade', 'tokyo_static', 'glitch_arcade', 'none'];
