@@ -536,6 +536,17 @@ for (let b = 0; b < 4; b++) {
       // 4. 屋上ディテール（パラペット・設備をジオメトリリストに追加）
       buildCommercialRooftop(fg, fw, fd, fh + 0.4, side, concGeos, steelGeos);
 
+      // Street-facing mullions and floor rails give the shopfront a real facade profile.
+      const facadeX = -side * (fw / 2 + 0.045);
+      const facadeFloors = Math.max(2, Math.floor(bodyH / 3.1));
+      for (let floor = 1; floor < facadeFloors; floor++) {
+        const y = podH + (bodyH / facadeFloors) * floor;
+        addBoxToGeoList(steelGeos, 0.09, 0.08, fd * 0.96, facadeX, y, 0);
+      }
+      for (let mullion = -2; mullion <= 2; mullion++) {
+        addBoxToGeoList(steelGeos, 0.08, bodyH * 0.96, 0.1, facadeX, podH + bodyH / 2, mullion * fd * 0.19);
+      }
+
       // 看板支持アーム（スチールアーム・ブラケット）をマージ対象steelGeosに追加してDraw call圧縮
       const bSeed = (i * 7 + (side > 0 ? 13 : 5)) % 97;
       const wallEdgeX = -side * (fw / 2);
@@ -631,6 +642,7 @@ for (let b = 0; b < 4; b++) {
         const bw = 15, bh = 26 + (i % 4) * 4.5, bd = 16;
         const oMat = officeTowerMats[i % officeTowerMats.length];
         const officeConcGeos = [];
+        const officeFrameGeos = [];
 
         // 1. 基壇部ポディウム
         const bPodH = 6.0;
@@ -662,7 +674,12 @@ for (let b = 0; b < 4; b++) {
         const finX = -side * (bw / 2 + 0.14);
         for (let f = 0; f < finCount; f++) {
           const fz = -bd / 2 + 1.0 + f * finSpacing;
-          addBoxToGeoList(officeConcGeos, 0.28, bMidH + bTopH, 0.14, finX, bPodH + (bMidH + bTopH) / 2, fz);
+          addBoxToGeoList(officeFrameGeos, 0.18, bMidH + bTopH, 0.12, finX, bPodH + (bMidH + bTopH) / 2, fz);
+        }
+        const floorCount = Math.floor((bMidH + bTopH) / 3.4);
+        for (let floor = 1; floor < floorCount; floor++) {
+          const y = bPodH + ((bMidH + bTopH) / floorCount) * floor;
+          addBoxToGeoList(officeFrameGeos, bw * 0.94, 0.075, 0.10, -side * (bw / 2 + 0.06), y, 0, 0, Math.PI / 2, 0);
         }
 
         // 5. 屋上設備（機械室・パラペット）をジオメトリリストに追加
@@ -680,6 +697,8 @@ for (let b = 0; b < 4; b++) {
         // マージしてコンクリートメッシュ追加！
         const mergedOfficeConc = mergeGeos(officeConcGeos);
         if (mergedOfficeConc) bg.add(new THREE.Mesh(mergedOfficeConc, sharedMat.concrete));
+        const mergedOfficeFrame = mergeGeos(officeFrameGeos);
+        if (mergedOfficeFrame) bg.add(new THREE.Mesh(mergedOfficeFrame, sharedMat.silverMetal));
 
         // クーリングタワー ＆ アンテナ＋航空障害灯
         const cooling = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 2.0, 12), sharedMat.hvacBox);

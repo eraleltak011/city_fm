@@ -314,6 +314,22 @@ for (let i = 0; i < 16; i++) {
   topTrim.position.y = podH - 2 + midH + topH;
   g.add(topMesh, topTrim);
 
+  // Recessed curtain-wall lines make the hotel facade read as floors and bays,
+  // while keeping the added geometry in one shared-material batch.
+  const facadeX = -w / 2 - 0.09;
+  const facadeHeight = midH + topH;
+  const facadeCenterY = podH - 2 + facadeHeight / 2;
+  const mullionCount = Math.max(4, Math.floor(d / 2.8));
+  for (let mullion = 0; mullion <= mullionCount; mullion++) {
+    const z = -d / 2 + (d / mullionCount) * mullion;
+    addBoxToGeoList(steelGeos, 0.12, facadeHeight, 0.10, facadeX, facadeCenterY, z);
+  }
+  const facadeFloorCount = Math.floor(facadeHeight / floorHeight);
+  for (let floor = 1; floor < facadeFloorCount; floor++) {
+    const y = podH - 2 + (facadeHeight / facadeFloorCount) * floor;
+    addBoxToGeoList(steelGeos, d * 0.94, 0.075, 0.10, facadeX, y, 0, 0, Math.PI / 2, 0);
+  }
+
   // 上層セットバック階のスカイテラスバルコニー張り出し
   const numTopFloors = Math.floor(topH / floorHeight);
   const topSlabX = -topW / 2 - slabSlabWidth / 2;
