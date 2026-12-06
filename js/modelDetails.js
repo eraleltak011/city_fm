@@ -275,3 +275,38 @@ function flipWinding(geometry) {
     }
   }
 }
+
+// 屋上の輪郭を崩す設備（アンテナ・室外機の列・ダクト）。道路から空を背にして見える
+// シルエットを増やす。既存の材質別リストへ足すので、メッシュ（描画コール）は増えない。
+// 景観の乱数列（窓の点灯など）をずらさないよう Math.random は使わず seed から決める。
+export function addRooftopSilhouette(list, width, depth, roofY, seed = 0, offsetX = 0) {
+  const rnd = k => {
+    const v = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  // 室外機の列（上面にファン）
+  const units = 2 + Math.floor(rnd(1) * 3);
+  const rowX = offsetX + (rnd(2) > 0.5 ? 1 : -1) * width * 0.3;
+  const rowZ0 = -depth * 0.32;
+  for (let k = 0; k < units; k++) {
+    const z = rowZ0 + k * 1.5;
+    if (z > depth * 0.4) break;
+    addBoxToGeoList(list, 1.1, 0.85, 1.2, rowX, roofY + 0.43, z);
+    addCylinderToGeoList(list, 0.38, 0.38, 0.08, 10, rowX, roofY + 0.9, z);
+  }
+  // 室外機からペントハウスへ這うダクト
+  addBoxToGeoList(list, 0.45, 0.45, depth * 0.38, (rowX + offsetX) * 0.5, roofY + 0.3, depth * 0.05);
+  // アンテナ（1〜2本）：細いマストに八木アンテナの横棒
+  const masts = rnd(3) > 0.45 ? 2 : 1;
+  for (let m = 0; m < masts; m++) {
+    const mx = offsetX + (rnd(4 + m) - 0.5) * width * 0.6;
+    const mz = (rnd(6 + m) - 0.5) * depth * 0.6;
+    const mh = 3.2 + rnd(8 + m) * 3.2;
+    addCylinderToGeoList(list, 0.05, 0.08, mh, 6, mx, roofY + mh / 2, mz);
+    for (let b = 0; b < 3; b++) {
+      const by = roofY + mh * (0.62 + b * 0.14);
+      const len = 1.2 - b * 0.25;
+      addBoxToGeoList(list, len, 0.05, 0.05, mx, by, mz, 0, rnd(10 + m) * Math.PI, 0);
+    }
+  }
+}
