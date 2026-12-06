@@ -5,6 +5,8 @@
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
+import { createPedestrian, animatePedestrian } from './pedestrianModels.js';
+import { roundedBox, modelMats, addFacadeRelief, addShopShowcase, treeCrownGeometry } from './modelDetails.js';
 import {
   sharedMat,
   createSignTexture,
@@ -115,7 +117,7 @@ const phoneMat = makeHDRNeonMat(0x05ffa1, 2.2);
 
 function createMailbox() {
   const mg = new THREE.Group();
-  const box = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.95, 0.45), mailboxMat);
+  const box = new THREE.Mesh(roundedBox(0.55, 0.95, 0.45, 0.035), mailboxMat);
   box.position.y = 0.58;
   const slot = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.06), sharedMat.concrete);
   slot.position.set(0, 0.88, 0.23);
@@ -127,14 +129,33 @@ function createMailbox() {
 
 function createPhoneBooth() {
   const pg = new THREE.Group();
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.3, 1.05), phoneBoothMat);
-  frame.position.y = 1.15;
-  const glass = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.85, 1.08), sharedMat.darkGlass);
-  glass.position.y = 1.15;
-  const phone = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.25), phoneMat);
-  phone.position.set(0, 1.18, 0.2);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.16, 1.15), phoneBoothMat);
-  roof.position.y = 2.36;
+  const frameGeos = [], glassGeos = [], phoneGeos = [];
+  for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) {
+    addBoxToGeoList(frameGeos, 0.07, 2.3, 0.07, x, 1.15, z);
+  }
+  for (const y of [0.12, 0.8, 2.2]) {
+    for (const z of [-0.5, 0.5]) addBoxToGeoList(frameGeos, 1.05, 0.07, 0.07, 0, y, z);
+    for (const x of [-0.5, 0.5]) addBoxToGeoList(frameGeos, 0.07, 0.07, 1.05, x, y, 0);
+  }
+  // 三方のガラス＋入口ドア。フレームと中の電話機を実際に見通せる。
+  for (const x of [-0.5, 0.5]) {
+    const pane = new THREE.PlaneGeometry(0.92, 2.04);
+    pane.rotateY(Math.PI / 2); pane.translate(x, 1.16, 0); glassGeos.push(pane);
+  }
+  for (const z of [-0.5, 0.5]) {
+    const pane = new THREE.PlaneGeometry(0.92, 2.04);
+    pane.translate(0, 1.16, z); glassGeos.push(pane);
+  }
+  addBoxToGeoList(frameGeos, 0.05, 1.9, 0.05, 0.16, 1.18, 0.51);
+  addBoxToGeoList(frameGeos, 0.04, 0.32, 0.07, 0.27, 1.15, 0.55);
+  addBoxToGeoList(phoneGeos, 0.32, 0.44, 0.22, 0, 1.2, -0.24);
+  addBoxToGeoList(frameGeos, 0.36, 0.045, 0.3, 0, 0.95, -0.24);
+  addBoxToGeoList(frameGeos, 0.08, 0.3, 0.08, -0.14, 1.22, -0.09);
+  const frame = new THREE.Mesh(mergeGeos(frameGeos), phoneBoothMat);
+  const glass = new THREE.Mesh(mergeGeos(glassGeos), modelMats.boothGlass);
+  const phone = new THREE.Mesh(mergeGeos(phoneGeos), phoneMat);
+  const roof = new THREE.Mesh(roundedBox(1.16, 0.2, 1.16, 0.045), phoneBoothMat);
+  roof.position.y = 2.35;
   pg.add(frame, glass, phone, roof);
   return pg;
 }
@@ -253,10 +274,11 @@ for (let i = 0; i < 4; i++) {
     pedLights.push(ped);
 
     // 街路樹
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 2.8, 6), sharedMat.concrete);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 2.8, 6), modelMats.bark);
     trunk.position.set(s * 11.2, 1.4, 7.5);
-    const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(1.55, 0), new THREE.MeshStandardMaterial({ color: 0x165e46, roughness: 0.8 }));
+    const foliage = new THREE.Mesh(treeCrownGeometry, modelMats.foliage);
     foliage.position.set(s * 11.2, 3.6, 7.5);
+    foliage.scale.set(1.3, 1.4, 1.3);
     g.add(trunk, foliage);
   });
 
@@ -296,116 +318,11 @@ export const kabukiArch = new THREE.Group();
 
 // 新宿・歩道の歩行者たち（80sスタイリッシュモデリング＆Rain傘連動）
 export const pedestrians = [];
-const pedSkinMat = new THREE.MeshStandardMaterial({ color: 0xf4d3bf, roughness: 0.65 });
-const pedHairMat = new THREE.MeshStandardMaterial({ color: 0x181420, roughness: 0.85 });
-const pedPantMat = new THREE.MeshStandardMaterial({ color: 0x1c2438, roughness: 0.7 });
-const pedShoeMat = new THREE.MeshStandardMaterial({ color: 0x111116, roughness: 0.5 });
-const pedCoatMats = [
-  new THREE.MeshStandardMaterial({ color: 0xc89e6e, roughness: 0.6 }), // キャメルトレンチ
-  new THREE.MeshStandardMaterial({ color: 0xff2a75, roughness: 0.55 }), // マゼンタボディコン
-  new THREE.MeshStandardMaterial({ color: 0x00d2d3, roughness: 0.55 }), // ターコイズジャケット
-  new THREE.MeshStandardMaterial({ color: 0x845ec2, roughness: 0.6 }), // パープルジャケット
-  new THREE.MeshStandardMaterial({ color: 0x2d3436, roughness: 0.65 }), // ブラックモードコート
-  new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.6 }) // アンバーゴールド
-];
-
 for (let i = 0; i < 24; i++) {
-  const p = new THREE.Group();
+  const p = createPedestrian(i);
   const side = i % 2 === 0 ? -1 : 1;
-  const dir = i % 3 === 0 ? 1 : -1;
-  const coatMat = pedCoatMats[i % pedCoatMats.length];
-
-  // 1. 頭部（顔＋80sボリュームヘア＋サングラス）
-  const headGroup = new THREE.Group();
-  const face = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.22), pedSkinMat);
-  face.position.y = 1.54;
-  const hair = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.26), pedHairMat);
-  hair.position.set(0, 1.64, -0.02);
-  headGroup.add(face, hair);
-  if (i % 2 === 0) {
-    const glasses = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.06), sharedMat.darkGlass);
-    glasses.position.set(0, 1.55, 0.11);
-    headGroup.add(glasses);
-  }
-  p.add(headGroup);
-
-  // 2. 胴体（80sパワーショルダーコート/ジャケット）
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.28), coatMat);
-  torso.position.y = 1.10;
-  const waist = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.30, 0.25), pedPantMat);
-  waist.position.y = 0.78;
-  p.add(torso, waist);
-
-  // 3. 左右の脚（股関節ピボットで歩行スイング）
-  const legL = new THREE.Group();
-  legL.position.set(-0.12, 0.65, 0);
-  const legMeshL = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.62, 0.15), pedPantMat);
-  legMeshL.position.y = -0.31;
-  const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.22), pedShoeMat);
-  shoeL.position.set(0, -0.62, 0.04);
-  legL.add(legMeshL, shoeL);
-
-  const legR = new THREE.Group();
-  legR.position.set(0.12, 0.65, 0);
-  const legMeshR = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.62, 0.15), pedPantMat);
-  legMeshR.position.y = -0.31;
-  const shoeR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.22), pedShoeMat);
-  shoeR.position.set(0, -0.62, 0.04);
-  legR.add(legMeshR, shoeR);
-  p.add(legL, legR);
-
-  // 4. 左右の腕（肩ピボットで歩行スイング＋アタッシュケース）
-  const armL = new THREE.Group();
-  armL.position.set(-0.32, 1.30, 0);
-  const armMeshL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 0.13), coatMat);
-  armMeshL.position.y = -0.24;
-  const handL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 0.08), pedSkinMat);
-  handL.position.y = -0.52;
-  armL.add(armMeshL, handL);
-
-  const armR = new THREE.Group();
-  armR.position.set(0.32, 1.30, 0);
-  const armMeshR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 0.13), coatMat);
-  armMeshR.position.y = -0.24;
-  const handR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.09, 0.08), pedSkinMat);
-  handR.position.y = -0.52;
-  armR.add(armMeshR, handR);
-
-  if (i % 3 !== 1) {
-    const bag = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.24, 0.32), sharedMat.steel);
-    bag.position.set(0.05, -0.60, 0.02);
-    armR.add(bag);
-  }
-  p.add(armL, armR);
-
-  // 5. 傘（Rain時のみ表示）
-  const umbrella = new THREE.Group();
-  const canopy = new THREE.Mesh(
-    new THREE.ConeGeometry(0.92, 0.44, 10),
-    makeHDRNeonMat(pedCoatMats[(i + 2) % pedCoatMats.length].color.getHex(), 1.25)
-  );
-  canopy.position.y = 2.22;
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.95, 6), sharedMat.silverMetal);
-  handle.position.y = 1.75;
-  umbrella.add(canopy, handle);
-  umbrella.position.set(0.25, 0, 0.12);
-  umbrella.visible = false;
-  p.add(umbrella);
-
-  // 向き（進行方向に向ける）
-  p.rotation.y = dir > 0 ? Math.PI : 0;
-  p.position.set(side * (12.2 + (i % 3) * 1.45), 0.28, -i * 19 - 5);
-
-  p.userData = {
-    dir,
-    walkSpeed: 1.8 + (i % 4) * 0.55,
-    phase: Math.random() * Math.PI * 2,
-    umbrella,
-    legL,
-    legR,
-    armL,
-    armR
-  };
+  p.rotation.y = p.userData.dir > 0 ? 0 : Math.PI;
+  p.position.set(side * (12.2 + (i % 3) * 1.45), 0.31, -i * 19 - 5);
   shinjukuGroup.add(p);
   pedestrians.push(p);
 }
@@ -542,6 +459,8 @@ for (let b = 0; b < 4; b++) {
 
       // 4. 屋上ディテール（パラペット・設備をジオメトリリストに追加）
       buildCommercialRooftop(fg, fw, fd, fh + 0.4, side, concGeos, steelGeos);
+      if (s === 0 || s === 2) addFacadeRelief(concGeos, steelGeos, fw, fd, fh, side, i);
+      if (s === 0) addShopShowcase(fg, fw, fd, side, i);
 
       // Street-facing mullions and floor rails give the shopfront a real facade profile.
       const facadeX = -side * (fw / 2 + 0.045);
@@ -1086,18 +1005,7 @@ export function updateShinjuku(dt, elapsed, dz, beatEnergy, now) {
       - p.userData.dir * p.userData.walkSpeed * elapsed) % CONFIG.LOOP_DEPTH + CONFIG.LOOP_DEPTH) % CONFIG.LOOP_DEPTH;
     const district = shinjukuSectionAt(state.lapDistance - p.position.z);
     p.visible = district.key !== 'park' || p.position.x > 0;
-    const walkPhase = elapsed * p.userData.walkSpeed * 3.8 + p.userData.phase;
-    const swing = Math.sin(walkPhase);
-
-    // 手足の交互スイング
-    p.userData.legL.rotation.x = swing * 0.48;
-    p.userData.legR.rotation.x = -swing * 0.48;
-    p.userData.armL.rotation.x = -swing * 0.42;
-    p.userData.armR.rotation.x = swing * 0.42;
-
-    // 自然な上下バウンス＆腰の微小スウェイ
-    p.position.y = 0.25 + Math.abs(swing) * 0.06;
-    p.rotation.z = (p.userData.dir > 0 ? -1 : 1) * Math.sin(walkPhase) * 0.02;
+    animatePedestrian(p, elapsed);
 
     if (p.position.z > 60) p.position.z -= CONFIG.LOOP_DEPTH;
     if (p.position.z < -420) p.position.z += CONFIG.LOOP_DEPTH;

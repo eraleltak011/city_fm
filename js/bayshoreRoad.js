@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import { sharedMat, makeHDRNeonMat, mergeGeos, addBoxToGeoList } from './materials.js';
+import { modelMats, treeCrownGeometry, treeTrunkGeometry } from './modelDetails.js';
 import { BAYSHORE_SECTIONS, LANDMARK_COURSE_POS, placeOnCourse, wrapLap } from './bayshoreSections.js';
 
 export const bayshoreRoadGroup = new THREE.Group();
@@ -33,8 +34,8 @@ function collectRuns(roadType) {
 const landMat = new THREE.MeshStandardMaterial({ color: 0x1a1c25, roughness: 0.92, metalness: 0.05 });
 const walkMat = new THREE.MeshStandardMaterial({ color: 0x3b3e4c, roughness: 0.7, metalness: 0.1 });
 const seawallMat = sharedMat.concrete;
-const leafMat = new THREE.MeshStandardMaterial({ color: 0x173b2a, roughness: 0.85, metalness: 0.0, emissive: 0x04140c });
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0x2a1d14, roughness: 0.9 });
+const leafMat = modelMats.foliage;
+const trunkMat = modelMats.bark;
 const streetLampMat = makeHDRNeonMat(0xffe2a8, 2.2);
 
 const RAMP_LEN = 46;
@@ -101,14 +102,14 @@ function buildGroundRun(run) {
   }
   const treeStep = 12.5;
   const treeN = Math.floor(len / treeStep);
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.22, 2.4, 6), trunkMat, treeN);
-  const leaves = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.6, 0), leafMat, treeN);
+  const trunks = new THREE.InstancedMesh(treeTrunkGeometry, trunkMat, treeN);
+  const leaves = new THREE.InstancedMesh(treeCrownGeometry, leafMat, treeN);
   for (let i = 0; i < treeN; i++) {
     const z = -i * treeStep - 12;
     const s = 0.85 + ((i * 37) % 10) * 0.04;
     dm.position.set(11.6, 1.0, z); dm.rotation.set(0, 0, 0); dm.scale.set(1, 1, 1); dm.updateMatrix();
     trunks.setMatrixAt(i, dm.matrix);
-    dm.position.set(11.6, 2.9 * s, z); dm.rotation.set(0, i * 0.7, 0); dm.scale.set(s, s * 1.15, s); dm.updateMatrix();
+    dm.position.set(11.6, 2.9 * s, z); dm.rotation.set(0, i * 0.7, 0); dm.scale.set(s * 1.6, s * 1.7, s * 1.6); dm.updateMatrix();
     leaves.setMatrixAt(i, dm.matrix);
   }
   dm.scale.set(1, 1, 1);

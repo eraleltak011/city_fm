@@ -9,6 +9,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>TOKYO // MIDNIGHT CITYPOP 1989</title>
 
+  <link rel="stylesheet" href="css/boot.css" />
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
 
@@ -43,7 +45,17 @@
 
   <link rel="stylesheet" href="css/style.css" />
 </head>
-<body class="font-sans antialiased">
+<body class="font-sans antialiased" aria-busy="true">
+  <div id="boot-screen" role="status" aria-live="polite">
+    <div class="boot-card">
+      <p class="boot-kicker">NIGHT DRIVE // FM 89.4</p>
+      <h1 class="boot-title">MIDNIGHT CITYPOP</h1>
+      <div class="boot-orbit" aria-hidden="true"></div>
+      <p id="boot-status">出発の準備をしています…</p>
+      <progress id="boot-progress" max="3" value="0" aria-label="出発の準備"></progress>
+      <button id="boot-retry" type="button" hidden>再読み込み</button>
+    </div>
+  </div>
 
   <canvas id="city-canvas"></canvas>
   <div class="retro-vignette"></div>
@@ -97,7 +109,7 @@
 
     <!-- 画面中央 点滅する PLEASE START -->
     <div class="flex flex-col items-center justify-center my-auto">
-      <button id="start-btn" type="button" class="arcade-start-btn rounded-2xl sm:rounded-3xl px-8 py-4 sm:px-12 sm:py-5 flex flex-col items-center cursor-pointer group">
+      <button id="start-btn" type="button" disabled aria-disabled="true" class="arcade-start-btn rounded-2xl sm:rounded-3xl px-8 py-4 sm:px-12 sm:py-5 flex flex-col items-center cursor-pointer group">
         <span class="arcade-blink-text font-display text-2xl sm:text-4xl font-black text-amber-300 tracking-[0.2em] uppercase">
           PLEASE START
         </span>
@@ -264,10 +276,11 @@
             <span class="text-[10px] font-bold tracking-widest uppercase text-amber-300">Location / 走行ルート</span>
             <button type="button" class="close-mobile-panel-btn text-[11px] text-slate-400 hover:text-white px-2 py-0.5 rounded-lg hover:bg-white/10 active:scale-95 cursor-pointer">✕ 閉じる</button>
           </div>
-          <div class="grid grid-cols-3 gap-1.5 bg-black/40 p-1 rounded-xl border border-white/10">
+          <div class="grid grid-cols-2 gap-1.5 bg-black/40 p-1 rounded-xl border border-white/10">
             <button type="button" data-location="bayshore" class="loc-btn pill-active py-2 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌉 湾岸お台場</button>
             <button type="button" data-location="shinjuku" class="loc-btn py-2 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🏙️ 新宿</button>
             <button type="button" data-location="atami" class="loc-btn py-2 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">♨️ 熱海</button>
+            <button type="button" data-location="sapporo" class="loc-btn py-2 px-2 rounded-lg text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">❄️ 札幌</button>
           </div>
         </div>
 
@@ -504,10 +517,11 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
           <div class="flex flex-col gap-1">
             <span class="text-[10px] font-bold tracking-widest uppercase text-amber-300/90 px-1">Location / Area</span>
-            <div class="grid grid-cols-3 gap-1.5 bg-black/35 p-1 rounded-2xl border border-white/10">
+            <div class="grid grid-cols-2 gap-1.5 bg-black/35 p-1 rounded-2xl border border-white/10">
               <button type="button" data-location="bayshore" class="loc-btn pill-active py-1.5 sm:py-2 px-2 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🌉 湾岸お台場</button>
               <button type="button" data-location="shinjuku" class="loc-btn py-1.5 sm:py-2 px-2 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">🏙️ 新宿</button>
               <button type="button" data-location="atami" class="loc-btn py-1.5 sm:py-2 px-2 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">♨️ 熱海</button>
+              <button type="button" data-location="sapporo" class="loc-btn py-1.5 sm:py-2 px-2 rounded-xl text-[11px] sm:text-xs font-bold text-slate-300 hover:text-white border border-transparent transition-all cursor-pointer whitespace-nowrap">❄️ 札幌</button>
             </div>
           </div>
 
@@ -571,6 +585,9 @@
     👁️ HUDを表示する
   </button>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module">
+    import { boot } from './js/bootstrap.js';
+    boot();
+  </script>
 </body>
 </html>
