@@ -3,7 +3,8 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { CONFIG, MOODS } from './config.js';
+import { CONFIG, MOODS, getLapDistance } from './config.js';
+import { FILTER_CONFIG } from './filters.js';
 import { state, showToast } from './state.js';
 import {
   renderer,
@@ -28,11 +29,14 @@ import {
   roadTexture,
   updateWater
 } from './environment.js';
-import { updateBayshore } from './bayshore.js';
+import { updateBayshore, getBayshoreSectionLabel } from './bayshore.js';
+import { shinjukuSectionAt } from './shinjukuSections.js';
 import { updateShinjuku, updateShinjukuVision } from './shinjuku.js';
-import { updateAtami } from './atami.js';
-import { updateTraffic, trafficCars } from './traffic.js';
-import { rainSystem, updateEvents } from './events.js';
+import { updateAtami, getAtamiSectionLabel } from './atami.js';
+import { updateTraffic, updatePlayerDriving } from './traffic.js';
+import { rainSystem, snowSystem, updateEvents } from './events.js';
+import { setRadioMuffle } from './radio.js';
+import { updateTunnelFx, getTunnelProgress } from './tunnelFx.js';
 import { radioState } from './radio.js';
 import {
   initCockpit,
@@ -51,7 +55,7 @@ import {
 // 空間曲率シェーダーの注入
 applyWorldCurvature(
   scene,
-  [skyDome, starField, retroSun, waterPlane, rainSystem],
+  [skyDome, starField, retroSun, waterPlane, rainSystem, snowSystem],
   Object.values(signalMats)
 );
 
@@ -74,27 +78,47 @@ const _camTargetPos = new THREE.Vector3();
 const _camLookAt = new THREE.Vector3();
 const eqBars = document.querySelectorAll('.eq-bar');
 const perfBadge = document.getElementById('perf-badge');
+const actualSpeedReadouts = document.querySelectorAll('.actual-speed-readout');
+const drivingModeReadouts = document.querySelectorAll('.driving-mode-readout');
+const drivingModeLabels = { cruise: '左車線巡航', passing: '追越加速', returning: '左車線へ復帰', following: '前車に追従' };
+let lastSpeedTime = 0;
+let lastShownSpeed = -1;
+let lastDrivingMode = '';
 const lapReadout = document.getElementById('lap-readout');
 const lapPctReadout = document.getElementById('lap-pct-readout');
 
 let fpsFrames = 0;
+let lastTunnelShake = 0;
 let lastFpsTime = performance.now();
 
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.getElapsedTime();
-  const speedMps = state.speedKmh * 0.42;
+  const speedMps = updatePlayerDriving(dt);
   const dz = speedMps * dt;
   const now = performance.now();
+  if (now - lastSpeedTime >= 100) {
+    const shownSpeed = Math.round(speedMps / CONFIG.WORLD_SPEED_PER_KMH);
+    if (shownSpeed !== lastShownSpeed) {
+      for (let i = 0; i < actualSpeedReadouts.length; i++) actualSpeedReadouts[i].textContent = String(shownSpeed);
+      lastShownSpeed = shownSpeed;
+    }
+    if (state.drivingMode !== lastDrivingMode) {
+      for (let i = 0; i < drivingModeReadouts.length; i++) drivingModeReadouts[i].textContent = drivingModeLabels[state.drivingMode];
+      lastDrivingMode = state.drivingMode;
+    }
+    lastSpeedTime = now;
+  }
 
   // 1. 周回サーキット進行＆空間曲率（カーブ＆起伏）更新
+  const lapLength = getLapDistance(state.location);
   state.lapDistance += dz;
-  if (state.lapDistance >= CONFIG.LAP_DISTANCE) {
-    state.lapDistance -= CONFIG.LAP_DISTANCE;
+  if (state.lapDistance >= lapLength) {
+    state.lapDistance -= lapLength;
     state.lapCount++;
   }
-  const lapProgress = state.lapDistance / CONFIG.LAP_DISTANCE;
+  const lapProgress = state.lapDistance / lapLength;
   const targetCurve = computeCourseCurvature(lapProgress, state.location);
   state.courseCurveX += (targetCurve.curveX - state.courseCurveX) * Math.min(1, dt * 2.2);
   state.courseSlopeY += (targetCurve.slopeY - state.courseSlopeY) * Math.min(1, dt * 2.2);
@@ -109,7 +133,14 @@ function animate() {
   if (now - lastFpsTime >= 1000) {
     if (perfBadge) perfBadge.textContent = `${fpsFrames} FPS · ${renderer.info.render.calls} CALLS`;
     if (lapReadout) lapReadout.textContent = `LAP ${state.lapCount}`;
-    if (lapPctReadout) lapPctReadout.textContent = `${Math.floor(lapProgress * 100)}% LOOP`;
+    if (lapPctReadout) {
+      const pct = Math.floor(lapProgress * 100);
+      lapPctReadout.textContent = state.location === 'bayshore'
+        ? `${pct}% · ${getBayshoreSectionLabel()}`
+        : state.location === 'atami'
+          ? `${pct}% · ${getAtamiSectionLabel()}`
+          : `${pct}% · ${shinjukuSectionAt(state.lapDistance).label}`;
+    }
     fpsFrames = 0;
     lastFpsTime = now;
   }
@@ -137,86 +168,23 @@ function animate() {
   state.beatEnergy += (beat - state.beatEnergy) * Math.min(1, dt * 10);
 
   if (chromaEffect) {
-    const cOff = 0.00045 + state.beatEnergy * 0.00055;
-    chromaEffect.offset.set(cOff, cOff * 0.5);
+    if (state.screenFilter === 'tokyo_static') {
+      // デフォルトの見た目は従来のビート連動量を維持。
+      const cOff = 0.00045 + state.beatEnergy * 0.00055;
+      chromaEffect.offset.set(cOff, cOff * 0.5);
+    } else {
+      const filter = FILTER_CONFIG[state.screenFilter] || FILTER_CONFIG.none;
+      const gain = 1 + state.beatEnergy * 0.25;
+      chromaEffect.offset.set(filter.chromaOffset[0] * gain, filter.chromaOffset[1] * gain);
+    }
   }
 
-  // 3. 自車走行レーン（日本規格：自車が能動的に前方の他車を避けて車線変更・追越）
+  // 3. 自車の横移動（判断・追従速度はフレーム冒頭で更新）
   const playerZ = 5.2;
-
-  // 自車線（現在のstate.laneIndex）の前方にいる車を探す
-  let carAheadCurrentLane = null;
-  let minAheadDist = 999;
-  for (let i = 0; i < trafficCars.length; i++) {
-    const car = trafficCars[i];
-    if (car.userData.isOncoming) continue;
-    if (car.userData.laneIdx === state.laneIndex || car.userData.targetLaneIdx === state.laneIndex) {
-      const dz = playerZ - car.position.z;
-      if (dz > 2 && dz < minAheadDist) {
-        minAheadDist = dz;
-        carAheadCurrentLane = car;
-      }
-    }
-  }
-
-  if (state.laneIndex === 0) {
-    // 左側走行車線（レーン0）を走行中：前方に車（距離46m以内）がいる場合、自車が右側ファストレーン（レーン1）へ車線変更！
-    if (carAheadCurrentLane && minAheadDist < 46) {
-      let lane1Safe = true;
-      for (let i = 0; i < trafficCars.length; i++) {
-        const car = trafficCars[i];
-        if (car.userData.isOncoming) continue;
-        if (car.userData.laneIdx === 1 || car.userData.targetLaneIdx === 1) {
-          if (Math.abs(playerZ - car.position.z) < 24) {
-            lane1Safe = false;
-            break;
-          }
-        }
-      }
-      if (lane1Safe) {
-        state.laneIndex = 1;
-      }
-    }
-  } else if (state.laneIndex === 1) {
-    // ファストレーン（レーン1）で追越中：左側走行車線（レーン0）がクリアなら左車線へ復帰
-    let hasCarNearLane0 = false;
-    for (let i = 0; i < trafficCars.length; i++) {
-      const car = trafficCars[i];
-      if (car.userData.isOncoming) continue;
-      if (car.userData.laneIdx === 0 || car.userData.targetLaneIdx === 0) {
-        const dz = playerZ - car.position.z;
-        if (dz > -12 && dz < 22) {
-          hasCarNearLane0 = true;
-          break;
-        }
-      }
-    }
-
-    if (!hasCarNearLane0) {
-      state.laneIndex = 0;
-    } else if (carAheadCurrentLane && minAheadDist < 40) {
-      // ファストレーン前方にも車がいる場合、左車線が空いていれば左へ避ける
-      let lane0Safe = true;
-      for (let i = 0; i < trafficCars.length; i++) {
-        const car = trafficCars[i];
-        if (car.userData.isOncoming) continue;
-        if (car.userData.laneIdx === 0 || car.userData.targetLaneIdx === 0) {
-          if (Math.abs(playerZ - car.position.z) < 22) {
-            lane0Safe = false;
-            break;
-          }
-        }
-      }
-      if (lane0Safe) {
-        state.laneIndex = 0;
-      }
-    }
-  }
 
   // 道路テクスチャ1タイル = 580m / repeat12 ≈ 48.3m
   roadTexture.offset.y += dz * 0.0207;
   if (waterPlane.visible) updateWater(elapsed);
-  if (state.autoEvadeCooldown > 0) state.autoEvadeCooldown -= dt;
   const targetX = CONFIG.LANE_X[state.laneIndex];
   const dxCar = targetX - state.carX;
   state.carX += dxCar * Math.min(1, dt * 1.85); // 緩やかで自然な車線変更（約2秒かけて移行）
@@ -245,8 +213,11 @@ function animate() {
   }
 
   // 5. ロケーション別オブジェクト更新
+  const tunnelP = getTunnelProgress();
   if (state.location === 'bayshore') {
     updateBayshore(dt, elapsed, dz);
+    // 東京港トンネル：V字の下り区間は水面を隠す（雨・ラジオはエリア共通で下で処理）
+    waterPlane.visible = !(tunnelP >= 0 && tunnelP < 0.6);
   } else if (state.location === 'atami') {
     updateAtami(dt, elapsed, dz);
   } else {
@@ -254,9 +225,15 @@ function animate() {
   }
 
   // 6. ランダムヘリ＆航空機＆雨＆花火
+  const inTunnel = tunnelP >= 0;
+  rainSystem.visible = MOODS[state.mood].showRain && !inTunnel;
+  snowSystem.visible = !!MOODS[state.mood].showSnow && !inTunnel;
+  setRadioMuffle(inTunnel ? Math.min(1, tunnelP * 12, (1 - tunnelP) * 12) * 0.85 : 0);
   updateEvents(dt, elapsed, dz);
 
   // 7. カメラ追従（カーブ先読み＆バンク角連動＆スマホ画角最適化）
+  // 前フレームのトンネル振動を戻してから追従計算
+  camera.position.y -= lastTunnelShake;
   if (!state.isStarted && !state.isDragging) {
     state.orbitYaw += dt * 0.045;
   }
@@ -304,6 +281,10 @@ function animate() {
       camera.rotation.z += state.carRoll * 0.45;
     }
   }
+
+  // トンネル走行演出（画面の滲み・照明通過・ライティング・反響音・継ぎ目の振動）
+  lastTunnelShake = updateTunnelFx(dt, elapsed);
+  camera.position.y += lastTunnelShake;
 
   // 運転席の計器・オーディオ・ルームミラー
   updateCockpit(dt, elapsed, dz, playerZ);

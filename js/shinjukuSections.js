@@ -1,0 +1,45 @@
+// 新宿ナイトクルーズ：1周4.8km。区間境界は街区周期480mに合わせる。
+import { CONFIG } from './config.js';
+
+export const SHINJUKU_LAP = CONFIG.LAP_DISTANCE_BY_LOCATION.shinjuku;
+export const SHINJUKU_SECTIONS = [
+  { key: 'west', label: 'NISHI-SHINJUKU', name: '西新宿・高層ビル街', start: 0, end: 960, curve: -0.00024, slope: 0.000025 },
+  { key: 'park', label: 'CHUO PARK', name: '新宿中央公園', start: 960, end: 1920, curve: 0.00038, slope: 0.000045 },
+  { key: 'south', label: 'SOUTH EXIT', name: '新宿駅南口', start: 1920, end: 2400, curve: -0.00020, slope: -0.000015 },
+  { key: 'east', label: 'EAST EXIT', name: '新宿駅東口', start: 2400, end: 3360, curve: 0.00012, slope: 0.00001 },
+  { key: 'kabuki', label: 'KABUKICHO', name: '歌舞伎町', start: 3360, end: 4320, curve: 0, slope: 0 },
+  { key: 'guard', label: 'SHINJUKU O-GUARD', name: '新宿大ガード', start: 4320, end: 4800, curve: -0.00038, slope: -0.00002 }
+];
+
+export function wrapShinjuku(d) {
+  return ((d % SHINJUKU_LAP) + SHINJUKU_LAP) % SHINJUKU_LAP;
+}
+
+export function shinjukuSectionAt(d) {
+  const distance = wrapShinjuku(d);
+  for (let i = 0; i < SHINJUKU_SECTIONS.length; i++) {
+    if (distance < SHINJUKU_SECTIONS[i].end) return SHINJUKU_SECTIONS[i];
+  }
+  return SHINJUKU_SECTIONS[0];
+}
+
+const curvature = { curveX: 0, slopeY: 0 };
+export function computeShinjukuCurvature(d) {
+  const distance = wrapShinjuku(d);
+  const section = shinjukuSectionAt(distance);
+  const index = SHINJUKU_SECTIONS.indexOf(section);
+  const prev = SHINJUKU_SECTIONS[(index + SHINJUKU_SECTIONS.length - 1) % SHINJUKU_SECTIONS.length];
+  const t = Math.min(1, (distance - section.start) / 120);
+  const blend = t * t * (3 - 2 * t);
+  curvature.curveX = prev.curve + (section.curve - prev.curve) * blend;
+  curvature.slopeY = prev.slope + (section.slope - prev.slope) * blend;
+  return curvature;
+}
+
+// 建物の奥行きを含めて後方へ抜けてから非表示にする。
+export function placeInShinjuku(object, coursePosition, distance, behind = 100) {
+  let relative = wrapShinjuku(coursePosition - distance);
+  if (relative > SHINJUKU_LAP - behind) relative -= SHINJUKU_LAP;
+  object.visible = relative < 720;
+  object.position.z = -relative;
+}

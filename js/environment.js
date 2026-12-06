@@ -138,7 +138,7 @@ export function updateCelestial(moodKey) {
     ctx.arc(256, 256, 139, 0, Math.PI * 2);
     ctx.stroke();
   } else {
-    // rain: 雨雲に霞むペールイエローの月
+    // rain / snow: 雲に霞むペールイエローの月
     state.celestialBaseX = 85;
     state.celestialBaseY = 116;
     retroSun.scale.set(0.16, 0.16, 0.16);

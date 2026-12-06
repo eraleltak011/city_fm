@@ -7,6 +7,8 @@ import { CONFIG } from './config.js';
 import { sharedMat, makeHDRNeonMat } from './materials.js';
 import { scene } from './graphics.js';
 import { state } from './state.js';
+import { PLAYER_Z, canChangeLane, canReturnToCruising, needsToPass,
+  updateFollowingSpeed, followingSpeed, leaderInLane, hasClearedPass } from './driving.js';
 
 // -------------------------------------------------------------
 // 路面ライトプール（全車共有テクスチャ＆マテリアル）
@@ -177,7 +179,7 @@ function addWheel(group, x, y, z, r = 0.35, w = 0.24) {
 export function createTrafficCar(index) {
   // 0: セダン, 1: クーペ, 2: タクシー, 3: ボックスバン, 4: 高速バス, 5: 大型トラック
   const type = index % 6;
-  let laneIdx = index % 4;
+  let laneIdx = index % 4 >= 2 ? 3 : 0;
   let isOncoming = laneIdx >= 2;
 
   // 日本仕様（左側通行）：
@@ -563,19 +565,29 @@ export function createTrafficCar(index) {
     baseSpeed = isOncoming ? (16 + (index % 2) * 2) : (17.5 + (index % 2) * 2);
   }
 
-  g.position.set(CONFIG.LANE_X[laneIdx], 0.02, -index * 26 - 25);
+  g.position.set(CONFIG.LANE_X[laneIdx], 0.02, -index * 35 - 45);
   g.userData = {
     index,
     type,
+    length: bL,
+    width: bW,
     laneIdx,
     targetLaneIdx: laneIdx,
     isOncoming,
     baseSpeed,
     speed: baseSpeed,
+    desiredSpeed: baseSpeed,
+    plannedSpeed: baseSpeed,
+    spawnId: 0,
+    passTarget: null,
+    passTargetSpawnId: 0,
+    passElapsed: 0,
     tailMat,
     blinkLMat,
     blinkRMat,
     signalTimer: 0,
+    signalDirection: 0,
+    signalLead: 0,
     laneChangeTimer: 6 + Math.random() * 14,
     isBraking: false
   };
@@ -589,207 +601,183 @@ for (let i = 0; i < CONFIG.TRAFFIC_COUNT; i++) {
   trafficCars.push(createTrafficCar(i));
 }
 
-// =========================================================================
-// トラフィック更新ループ（自律車線変更・前方低速車追越・スマート譲り）
-// =========================================================================
-export function updateTraffic(dt, elapsed, speedMps, playerZ = 5.2) {
-  const blinkOn = Math.floor(elapsed * 7.5) % 2 === 0;
+// 自車も他車と同じ安全基準で判断する。毎フレームの一時オブジェクト生成を避ける。
+const playerVehicle = {
+  position: { x: CONFIG.LANE_X[0], z: PLAYER_Z },
+  userData: { laneIdx: 0, targetLaneIdx: 0, speed: 0, baseSpeed: 0,
+    length: 4.8, width: 2, isOncoming: false, isBraking: false }
+};
+
+function syncPlayer(speed) {
+  playerVehicle.position.x = state.carX;
+  playerVehicle.userData.laneIdx = state.drivingLaneIndex;
+  playerVehicle.userData.targetLaneIdx = state.laneIndex;
+  playerVehicle.userData.speed = speed;
+  playerVehicle.userData.baseSpeed = state.speedKmh * CONFIG.WORLD_SPEED_PER_KMH;
+}
+
+export function updatePlayerDriving(dt) {
+  const cruiseSpeed = state.speedKmh * CONFIG.WORLD_SPEED_PER_KMH;
+  const speed = state.actualSpeedMps === null ? cruiseSpeed : state.actualSpeedMps;
+  if (Math.abs(state.carX - CONFIG.LANE_X[state.laneIndex]) < 0.06) {
+    state.drivingLaneIndex = state.laneIndex;
+  }
+  syncPlayer(speed);
+  state.autoEvadeCooldown = Math.max(0, state.autoEvadeCooldown - dt);
+  if (state.laneIndex === 1) state.passElapsed += dt;
+  // 左を巡航し、追い越す相手を抜き切るまでは復帰しない。
+  if (state.drivingLaneIndex === state.laneIndex && state.autoEvadeCooldown === 0) {
+    let target = state.laneIndex;
+    if (target === 0 && needsToPass(playerVehicle, 0, trafficCars)
+      && canChangeLane(playerVehicle, 1, trafficCars)) {
+      target = 1;
+      state.passTarget = leaderInLane(playerVehicle, 0, trafficCars);
+      state.passTargetSpawnId = state.passTarget.userData.spawnId;
+      state.passElapsed = 0;
+    } else if (target === 1
+      && (hasClearedPass(playerVehicle, state.passTarget, state.passTargetSpawnId) || state.passElapsed > 18)
+      && canReturnToCruising(playerVehicle, 0, trafficCars)) target = 0;
+    if (target !== state.laneIndex) {
+      state.laneIndex = target;
+      state.autoEvadeCooldown = 3;
+      playerVehicle.userData.targetLaneIdx = target;
+    }
+  }
+  playerVehicle.userData.desiredSpeed = cruiseSpeed
+    + (state.laneIndex === 1 ? CONFIG.PASS_BOOST_KMH * CONFIG.WORLD_SPEED_PER_KMH : 0);
+  updateFollowingSpeed(playerVehicle, trafficCars, null, dt);
+  state.actualSpeedMps = playerVehicle.userData.speed;
+  state.drivingMode = state.actualSpeedMps < cruiseSpeed - 0.5 ? 'following'
+    : state.laneIndex === 1 ? 'passing'
+    : state.drivingLaneIndex === 1 ? 'returning' : 'cruise';
+  if (state.drivingLaneIndex === 0 && state.laneIndex === 0) state.passTarget = null;
+  return state.actualSpeedMps;
+}
+
+function beginLaneChange(data, target, passTarget = null) {
+  data.passTarget = passTarget;
+  data.passTargetSpawnId = passTarget ? passTarget.userData.spawnId : 0;
+  data.passElapsed = 0;
+  data.signalDirection = Math.sign(CONFIG.LANE_X[target] - CONFIG.LANE_X[data.laneIdx]);
+  data.targetLaneIdx = target; // 合流先を予約し、他車の同時割り込みを防ぐ。
+  data.signalLead = 0.65;
+  data.signalTimer = 3.5;
+  data.laneChangeTimer = 5;
+}
+
+function respawnCar(car, index, behindPlayer) {
+  const data = car.userData;
+  const lane = data.isOncoming ? 3 : 0;
+  let z = behindPlayer ? 45 : -510 - index * 7;
+  // 同じ場所への再出現を避ける。移動先も予約車線として確認する。
+  for (let attempt = 0; attempt <= trafficCars.length; attempt++) {
+    let clear = true;
+    for (let i = 0; i < trafficCars.length; i++) {
+      const other = trafficCars[i];
+      if (other === car || other.userData.isOncoming !== data.isOncoming) continue;
+      if ((other.userData.laneIdx === lane || other.userData.targetLaneIdx === lane)
+        && Math.abs(z - other.position.z) < (data.length + other.userData.length) / 2 + 18) {
+        clear = false;
+        break;
+      }
+    }
+    if (clear) break;
+    // 後方の再出現地点が塞がっていれば、空くまで前方の描画範囲外で待つ。
+    if (behindPlayer) return;
+    z -= 25;
+  }
+  car.position.set(CONFIG.LANE_X[lane], 0.02, z);
+  car.rotation.y = 0;
+  car.rotation.z = 0;
+  data.laneIdx = lane;
+  data.targetLaneIdx = lane;
+  data.speed = data.baseSpeed;
+  data.desiredSpeed = data.baseSpeed;
+  data.plannedSpeed = data.baseSpeed;
+  data.spawnId++;
+  data.passTarget = null;
+  data.passElapsed = 0;
+  data.signalTimer = 0;
+  data.signalLead = 0;
+  data.signalDirection = 0;
+  data.laneChangeTimer = 3;
+  data.isBraking = false;
+}
+
+export function updateTraffic(dt, elapsed, speedMps, playerZ = PLAYER_Z) {
+  syncPlayer(speedMps);
+  playerVehicle.position.z = playerZ;
+  const blinkOn = Math.floor(elapsed * 2.5) % 2 === 0;
+
+  // 全車の判断と追従速度を、移動前の同じ座標で計算する。
+  for (let i = 0; i < trafficCars.length; i++) {
+    const car = trafficCars[i];
+    const data = car.userData;
+    data.laneChangeTimer = Math.max(0, data.laneChangeTimer - dt);
+    if (data.passTarget) data.passElapsed += dt;
+    if (data.laneIdx === data.targetLaneIdx && data.laneChangeTimer === 0) {
+      const cruising = data.isOncoming ? 3 : 0;
+      const passing = data.isOncoming ? 2 : 1;
+      if (data.laneIdx === cruising && needsToPass(car, cruising, trafficCars, playerVehicle)
+        && canChangeLane(car, passing, trafficCars, playerVehicle)) {
+        beginLaneChange(data, passing, leaderInLane(car, cruising, trafficCars, playerVehicle));
+      } else if (data.laneIdx === passing
+        && (hasClearedPass(car, data.passTarget, data.passTargetSpawnId) || data.passElapsed > 18)
+        && canReturnToCruising(car, cruising, trafficCars, playerVehicle)) {
+        beginLaneChange(data, cruising);
+      }
+    }
+    if (data.signalLead > 0) {
+      data.signalLead = Math.max(0, data.signalLead - dt);
+      // ウインカー先行点灯後に再確認。まだ横移動していないので安全に中止できる。
+      if (data.signalLead === 0 && !canChangeLane(car, data.targetLaneIdx, trafficCars, playerVehicle)) {
+        data.targetLaneIdx = data.laneIdx;
+        data.signalTimer = 0;
+        data.signalDirection = 0;
+        data.passTarget = null;
+        data.laneChangeTimer = 2;
+      }
+    }
+    // 大型車は巡航速度を維持、乗用車は追い越し中だけ小さく加速する。
+    data.desiredSpeed = data.baseSpeed
+      + (data.passTarget && data.type < 4 ? 3 : 0);
+  }
+
+  // 速度計画を全車で確定してから反映し、配列順による追従判断の偏りを避ける。
+  for (let i = 0; i < trafficCars.length; i++) {
+    trafficCars[i].userData.plannedSpeed = followingSpeed(trafficCars[i], trafficCars, playerVehicle, dt);
+  }
+  for (let i = 0; i < trafficCars.length; i++) {
+    const data = trafficCars[i].userData;
+    data.isBraking = data.plannedSpeed < data.speed - 0.01;
+    data.speed = data.plannedSpeed;
+  }
 
   for (let i = 0; i < trafficCars.length; i++) {
     const car = trafficCars[i];
-    const ud = car.userData;
+    const data = car.userData;
+    car.position.z += (speedMps + (data.isOncoming ? data.speed : -data.speed)) * dt;
+    if (car.position.z > 55) respawnCar(car, i, false);
+    else if (!data.isOncoming && car.position.z < -700) respawnCar(car, i, true);
 
-    // 1. 縦方向（Z軸）移動とラップ循環
-    if (ud.isOncoming) {
-      car.position.z += (speedMps + ud.speed) * dt;
-      if (car.position.z > 55) {
-        car.position.z = -440 - Math.random() * 80;
-        // バス・トラックは対向走行車線（レーン3）を優先
-        if (ud.type === 4 || ud.type === 5) {
-          ud.laneIdx = 3;
-        } else {
-          ud.laneIdx = 2 + (i % 2); // レーン2または3
-        }
-        ud.targetLaneIdx = ud.laneIdx;
-        car.position.x = CONFIG.LANE_X[ud.laneIdx];
-        ud.speed = ud.baseSpeed;
-      }
-    } else {
-      car.position.z += (speedMps - ud.speed) * dt;
-      if (car.position.z > 55) {
-        car.position.z = -430 - Math.random() * 90;
-        // バス・トラックは左側走行車線（レーン0）を優先
-        if (ud.type === 4 || ud.type === 5) {
-          ud.laneIdx = 0;
-        } else {
-          ud.laneIdx = (i % 2 === 0 ? 0 : 1); // レーン0または1
-        }
-        ud.targetLaneIdx = ud.laneIdx;
-        car.position.x = CONFIG.LANE_X[ud.laneIdx];
-        ud.speed = ud.baseSpeed;
-      } else if (car.position.z < -470) {
-        car.position.z = 40;
-      }
-    }
-
-    // 2. 自律車線変更 & 前方低速車（バス・トラック等）の追越AI
-    if (!ud.isOncoming) {
-      const isCruisingLane = (ud.laneIdx === 0);
-      const isPassingLane = (ud.laneIdx === 1);
-
-      if (ud.laneIdx === ud.targetLaneIdx) {
-        // 同一レーン前方の先行車を探す
-        let leaderDist = 999;
-        let leaderSpeed = 999;
-        for (let j = 0; j < trafficCars.length; j++) {
-          if (i === j) continue;
-          const other = trafficCars[j];
-          if (other.userData.isOncoming) continue;
-          if (other.userData.targetLaneIdx === ud.laneIdx || other.userData.laneIdx === ud.laneIdx) {
-            const dz = car.position.z - other.position.z;
-            if (dz > 0 && dz < leaderDist) {
-              leaderDist = dz;
-              leaderSpeed = other.userData.speed;
-            }
-          }
-        }
-
-        // 前方に遅い車（トラック・バス等）がいる場合、追越ファストレーン（レーン1）へウインカーを出して車線変更！
-        if (isCruisingLane && leaderDist > 6 && leaderDist < 44 && ud.speed > leaderSpeed) {
-          let lane1Safe = true;
-          // プレイヤーとの位置確認
-          if (state.laneIndex === 1 && Math.abs(playerZ - car.position.z) < 28) {
-            lane1Safe = false;
-          }
-          if (lane1Safe) {
-            for (let j = 0; j < trafficCars.length; j++) {
-              if (i === j) continue;
-              const other = trafficCars[j];
-              if (other.userData.isOncoming) continue;
-              if (other.userData.targetLaneIdx === 1 || other.userData.laneIdx === 1) {
-                if (Math.abs(car.position.z - other.position.z) < 26) {
-                  lane1Safe = false;
-                  break;
-                }
-              }
-            }
-          }
-
-          if (lane1Safe) {
-            ud.targetLaneIdx = 1;
-            ud.signalTimer = 2.4;
-          } else if (leaderDist < 18) {
-            // 安全に車線変更できない場合は車間を維持して減速
-            ud.speed = Math.max(leaderSpeed * 0.96, ud.speed - dt * 12);
-            ud.isBraking = true;
-          }
-        }
-
-        // 追越車線（レーン1）にいて前方がクリアな場合、走行車線（レーン0）へ復帰
-        if (isPassingLane && ud.type !== 1) { // クーペは高速維持
-          ud.laneChangeTimer -= dt;
-          if (ud.laneChangeTimer <= 0) {
-            let lane0Safe = true;
-            if (state.laneIndex === 0 && Math.abs(playerZ - car.position.z) < 24) {
-              lane0Safe = false;
-            }
-            if (lane0Safe) {
-              for (let j = 0; j < trafficCars.length; j++) {
-                if (i === j) continue;
-                const other = trafficCars[j];
-                if (other.userData.isOncoming) continue;
-                if (other.userData.targetLaneIdx === 0 || other.userData.laneIdx === 0) {
-                  if (Math.abs(car.position.z - other.position.z) < 26) {
-                    lane0Safe = false;
-                    break;
-                  }
-                }
-              }
-            }
-
-            if (lane0Safe) {
-              ud.targetLaneIdx = 0;
-              ud.signalTimer = 2.2;
-              ud.laneChangeTimer = 10 + Math.random() * 15;
-            } else {
-              ud.laneChangeTimer = 3.5;
-            }
-          }
-        } else if (isCruisingLane && ud.type <= 1) {
-          // 普通乗用車・クーペの時折の自律追越レーンチェンジ
-          ud.laneChangeTimer -= dt;
-          if (ud.laneChangeTimer <= 0) {
-            ud.targetLaneIdx = 1;
-            ud.signalTimer = 2.4;
-            ud.laneChangeTimer = 14 + Math.random() * 18;
-          }
-        }
-      }
-
-      // 減速後の速度復帰
-      if (!ud.isBraking && ud.speed < ud.baseSpeed) {
-        ud.speed = Math.min(ud.baseSpeed, ud.speed + dt * 4.5);
-      }
-      ud.isBraking = false;
-    } else {
-      // 対向車の自律レーンチェンジ（レーン2↔3の時折の車線変更）
-      if (ud.laneIdx === ud.targetLaneIdx && ud.type <= 3) {
-        ud.laneChangeTimer -= dt;
-        if (ud.laneChangeTimer <= 0) {
-          const altLane = (ud.laneIdx === 3 ? 2 : 3);
-          let safe = true;
-          for (let j = 0; j < trafficCars.length; j++) {
-            if (i === j) continue;
-            const other = trafficCars[j];
-            if (!other.userData.isOncoming) continue;
-            if (other.userData.targetLaneIdx === altLane && Math.abs(car.position.z - other.position.z) < 32) {
-              safe = false; break;
-            }
-          }
-          if (safe) {
-            ud.targetLaneIdx = altLane;
-            ud.signalTimer = 2.2;
-            ud.laneChangeTimer = 16 + Math.random() * 20;
-          } else {
-            ud.laneChangeTimer = 5;
-          }
-        }
-      }
-    }
-
-    // 3. 横方向（X軸）移動＆車体ロール・ヨー操舵角（Zero-Allocation）
-    const tx = CONFIG.LANE_X[ud.targetLaneIdx];
-    const moveDx = tx - car.position.x;
-    car.position.x += moveDx * Math.min(1, dt * 1.8); // 緩やかでリアルな車線変更
-
-    // 車線変更中のリアルな車体姿勢（操舵ヨー角と車体ロール）
-    car.rotation.y = moveDx * (ud.isOncoming ? -0.022 : 0.022);
+    const targetX = CONFIG.LANE_X[data.targetLaneIdx];
+    const moveDx = data.signalLead > 0 ? 0 : targetX - car.position.x;
+    car.position.x += moveDx * Math.min(1, dt * 1.8);
+    car.rotation.y = moveDx * (data.isOncoming ? -0.022 : 0.022);
     car.rotation.z = -moveDx * 0.016;
-
-    if (Math.abs(moveDx) < 0.06) {
-      ud.laneIdx = ud.targetLaneIdx;
+    if (data.signalLead === 0 && Math.abs(targetX - car.position.x) < 0.06) {
+      car.position.x = targetX;
+      data.laneIdx = data.targetLaneIdx;
       car.rotation.y = 0;
       car.rotation.z = 0;
     }
 
-    // 4. ウインカー点滅＆ブレーキランプ強発光
-    if (ud.signalTimer > 0 || Math.abs(moveDx) > 0.08) {
-      if (ud.signalTimer > 0) ud.signalTimer -= dt;
-      const movingRight = moveDx > 0.03;
-      const rightBlink = movingRight ? blinkOn : false;
-      const leftBlink = !movingRight ? blinkOn : false;
-
-      // 対向車は運転席視点で左右が反転
-      const blinkRActive = ud.isOncoming ? leftBlink : rightBlink;
-      const blinkLActive = ud.isOncoming ? rightBlink : leftBlink;
-
-      ud.blinkRMat.color.setHex(0xffa500).multiplyScalar(blinkRActive ? 2.8 : 0.08);
-      ud.blinkLMat.color.setHex(0xffa500).multiplyScalar(blinkLActive ? 2.8 : 0.08);
-      ud.tailMat.color.setHex(0xff2244).multiplyScalar(2.6);
-    } else {
-      ud.blinkLMat.color.setHex(0xffa500).multiplyScalar(0.08);
-      ud.blinkRMat.color.setHex(0xffa500).multiplyScalar(0.08);
-      ud.tailMat.color.setHex(0xff2244).multiplyScalar(ud.isBraking ? 2.5 : 1.75);
-    }
+    data.signalTimer = Math.max(0, data.signalTimer - dt);
+    const signalling = data.signalTimer > 0 || data.laneIdx !== data.targetLaneIdx;
+    // 横移動完了直前でも、保存した方向を使って点滅方向を維持する。
+    const right = data.isOncoming ? data.signalDirection < 0 : data.signalDirection > 0;
+    data.blinkRMat.color.setHex(0xffa500).multiplyScalar(signalling && right && blinkOn ? 2.8 : 0.08);
+    data.blinkLMat.color.setHex(0xffa500).multiplyScalar(signalling && !right && blinkOn ? 2.8 : 0.08);
+    data.tailMat.color.setHex(0xff2244).multiplyScalar(data.isBraking ? 2.5 : 1.75);
   }
 }

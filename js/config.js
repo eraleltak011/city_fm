@@ -18,8 +18,13 @@ export const CONFIG = {
   ARCH_COUNT: 13,
   LOOP_DEPTH: 480,
   LAP_DISTANCE: 1680,
+  // エリア別の1周距離（お台場・新宿・熱海のセクション制コース）
+  LAP_DISTANCE_BY_LOCATION: { bayshore: 4200, shinjuku: 4800, atami: 3000 },
   TRAFFIC_COUNT: 18,
+  WORLD_SPEED_PER_KMH: 0.42,
+  PASS_BOOST_KMH: 25,
   RAIN_COUNT: isMobileDevice ? 520 : 900,
+  SNOW_COUNT: isMobileDevice ? 700 : 1400,
   MAX_DPR: isMobileDevice ? 1.25 : 1.5
 };
 
@@ -53,6 +58,17 @@ export const MOODS = {
     rimColor: 0xff71ce, rimIntensity: 1.35,
     roadRoughness: 0.09, roadMetalness: 0.62, waterColor: 0x051022,
     showRain: true
+  },
+  snow: {
+    name: 'Silent Snow',
+    skyTop: '#0a0f1e', skyMid: '#26324e', skyHorizon: '#7f8fb0',
+    fogColor: 0x3a4560, fogDensity: 0.0046,
+    hemiSky: 0xcfe2ff, hemiGround: 0x2a3048,
+    keyColor: 0xe8f0ff, keyIntensity: 1.55,
+    rimColor: 0xff9ed8, rimIntensity: 1.1,
+    roadRoughness: 0.5, roadMetalness: 0.22, waterColor: 0x1a2236,
+    showRain: false,
+    showSnow: true
   }
 };
 
@@ -116,3 +132,7 @@ export const BAND_CONFIG = {
     ]
   }
 };
+
+export function getLapDistance(locKey) {
+  return CONFIG.LAP_DISTANCE_BY_LOCATION[locKey] || CONFIG.LAP_DISTANCE;
+}
