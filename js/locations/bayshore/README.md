@@ -1,0 +1,70 @@
+# 湾岸お台場（Bayshore）
+
+1周4,200m。芝浦 → 芝浦ループ → レインボーブリッジ → 台場 → 青海 → 有明 → 東京港トンネル → 湾岸線（区間は `js/bayshoreSections.js`）。
+
+## ファイル
+
+| ファイル | 中身 |
+| --- | --- |
+| `index.js` | 街の組み立て `buildBayshore()`（呼び出し順＝生成順）と毎フレーム更新 `updateBayshore()`・区間進入トースト・区間名 |
+| `common.js` | お台場のループ配置 `wrapZ`（加算方式） |
+| `viaduct.js` | 高架の床版・海上橋脚・壁高欄・ネオン帯 |
+| `gantries.js` | 首都高ガントリーと街灯、区間ごとの案内標識の差し替え（トンネル内は非表示） |
+| `monorail.js` | 右側上空のモノレール軌道と車両 |
+| `buildings/hotels.js` | 沿道の湾岸ホテル群、ホテルを置いてよい周回位置の判定（`HOTEL_CLEARANCE`） |
+| `buildings/rooftop.js` | ホテルの屋上設備（パラペット・機械室・給水塔・アンテナ） |
+| `landmarks/rainbowBridge.js` | レインボーブリッジ（虹色に流れるケーブル照明の更新も） |
+| `landmarks/fuji.js` `liberty.js` `mecha.js` | フジテレビ・自由の女神（炎の揺らぎ）・メカスタチュー（サイコフレームの呼吸） |
+| `landmarks/ferrisWheel.js` | 大観覧車（回転・イルミネーションの更新も） |
+| `landmarks/tokyoTower.js` | 東京タワーと、視差つきの配置 `placeTokyoTower` |
+| `sea/boats.js` | 屋形船・クルーズ船（専用材質・引き波テクスチャも） |
+| `landmarks/index.js` | 区間専用ランドマークの組み立てと配置更新（旧 `bayshoreLandmarks.js`） |
+| `landmarks/tunnel.js` | 東京港トンネル（`TUNNEL_START` などの定数・`tunnelFx` への登録・ペースメーカーライト） |
+| `landmarks/warehouseDisco.js` `conventionHall.js` `containerTerminal.js` | 芝浦の倉庫ディスコ（レーザー）・有明のコンベンションホール・湾岸線のコンテナターミナル |
+| `landmarks/common.js` | 区間ランドマークの補助（`addMerged`・`signPlane`） |
+| `road/index.js` | 道路形式の区間別構造の組み立てと配置更新（旧 `bayshoreRoad.js`） |
+| `road/ground.js` `loopWall.js` `approachPlane.js` | 地上区間の地盤・歩道・街路樹・街灯／芝浦ループの遮音壁と矢羽根／湾岸線の低空進入機 |
+| `road/common.js` | Z分割密度・水面の高さ・同じ道路形式の区間の連結 |
+| `skyline.js` | 対岸の東京スカイラインとサーチライト（旧 `bayshoreSkyline.js`） |
+
+`js/bayshore.js`・`js/bayshoreLandmarks.js`・`js/bayshoreRoad.js`・`js/bayshoreSkyline.js` は互換窓口。既存の export 名を維持しているので、`main.js`・`controls.js` は変更不要。
+
+### 組み立ての順
+
+元のファイルの評価順をそのまま守る。`js/bayshore.js` が下の3つを import するので、
+
+1. `js/bayshoreLandmarks.js` → 区間専用ランドマーク（ここで東京港トンネルを `tunnelFx` に登録する）
+2. `js/bayshoreRoad.js` → 道路形式の構造
+3. `js/bayshoreSkyline.js` → 遠景スカイライン
+4. `js/bayshore.js` → 街のルート Group（上の3つを スカイライン → 区間ランドマーク → 道路 の順に入れる）→ 街本体
+
+の順に組み立てる。互換窓口は、依存モジュールの評価順を変えないよう元の import を残している。
+
+## 建物・ランドマークを足す手順
+
+1. **ファイルを作る**: `landmarks/` か `buildings/` に、`build…(ctx)` と（動きがあれば）`update…(parts, …)` を書く。
+   - ファイルの読み込み時には何も生成しない（`new THREE.…`・`Math.random()` は関数の中だけ）。
+   - 親 Group は `ctx.group` から受け取る。共有材質は `js/materials.js`・`js/modelDetails.js` から import する（作り直さない）。
+2. **配置する**:
+   - 周回距離は `js/bayshoreSections.js` の `LANDMARK_COURSE_POS` に足し、更新で `placeOnCourse(obj, 周回距離, lapD, behind)` を呼ぶ。
+   - 沿道ホテルを退避させるなら、`buildings/hotels.js` の `HOTEL_CLEARANCE` に `[周回距離, 半径]` を足す。
+3. **更新へ登録する**:
+   - 街本体の部品は `index.js` の `buildBayshore()` の**最後**（船の後ろ）で呼び、`updateBayshore()` に配置・更新を足す。
+   - 区間専用ランドマークは `landmarks/index.js`、道路形式の構造は `road/index.js` の組み立ての**最後**に足す。
+   - 既存の呼び出しの間に挟むと、それ以降の生成順（id）が全部ずれて検証が不一致になる。新規追加で見た目が変わるのは当然なので、その変更は「挙動不変」の検証とは別のコミットにする。
+
+## お台場だけの決まり（他の街と違う点）
+
+- **周回配置は `bayshoreSections.js` の `placeOnCourse`**: `makeCourse` と同じ計算だが独自実装。置き換えない。表示中だけ `position.z` を書き換える。
+- **ループ配置は `common.js` の `wrapZ`**: 加算方式（`position.z += dz`）。ガントリーは `ARCH_COUNT × ARCH_SPACING`、ホテルは `LOOP_DEPTH` で折り返す。
+- **遠景スカイラインは曲率シェーダーの対象外**: `skylineNoCurveMeshes` を `main.js` が除外対象に渡す。曲率の分はクラスターごとに横へずらして追従させる。スカイライン用の材質は近景と共有しない。
+- **東京タワー**は `placeOnCourse` ではなく、芝浦〜レインボーブリッジで視差1/4で近づく専用の配置（`placeTokyoTower`）。
+- **区間進入トースト**の `currentSectionIndex` は `index.js` のモジュールスコープにあり、街を切り替えても保持される。
+- ガントリーの標識テクスチャの区間（`userData.signSection`）も保持される。
+
+## 検証
+
+```sh
+npm run verify -- --base origin/refactor/integration --locations bayshore   # 速い確認（約3分）
+npm run verify -- --base origin/refactor/integration                        # マージ前の確認（約12分）
+```
