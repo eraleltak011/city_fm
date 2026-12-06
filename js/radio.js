@@ -118,17 +118,19 @@ export function updateRadioHUD(station, statusText) {
 }
 
 const pendingFetch = {};
+let tuneRequest = 0;
 
 function normalizeStation(st) {
-  const url = (st.url_resolved || st.url || '').trim();
-  const codec = (st.codec || '').toUpperCase();
+  if (!st || typeof st !== 'object') return null;
+  const url = String(st.url_resolved || st.url || '').trim();
+  const codec = String(st.codec || '').toUpperCase();
   if (!url.startsWith('https://') || url.endsWith('.m3u8') || url.endsWith('.pls')) return null;
   if (!(codec === 'MP3' || codec === 'AAC' || codec === 'AAC+' || codec === 'OGG' || codec === '')) return null;
   return {
-    name: (st.name || 'Midnight FM').trim().slice(0, 46),
-    countrycode: st.countrycode || 'INTL',
+    name: String(st.name || 'Midnight FM').trim().slice(0, 46) || 'Midnight FM',
+    countrycode: String(st.countrycode || 'INTL').slice(0, 8),
     codec: codec || 'MP3',
-    bitrate: st.bitrate || 128,
+    bitrate: Number.isFinite(Number(st.bitrate)) && Number(st.bitrate) > 0 ? Number(st.bitrate) : 128,
     url_resolved: url,
     stationuuid: st.stationuuid || ''
   };
@@ -136,20 +138,22 @@ function normalizeStation(st) {
 
 async function fetchQuery(query) {
   for (const mirror of RADIO_MIRRORS) {
+    const ctrl = new AbortController();
+    const tId = setTimeout(() => ctrl.abort(), 3800);
     try {
-      const ctrl = new AbortController();
-      const tId = setTimeout(() => ctrl.abort(), 3800);
       const res = await fetch(mirror + query, { signal: ctrl.signal });
-      clearTimeout(tId);
       if (!res.ok) continue;
       const json = await res.json();
       if (Array.isArray(json)) return json;
-    } catch (_) {}
+    } catch (_) {} finally {
+      clearTimeout(tId);
+    }
   }
   return [];
 }
 
 export function fetchBandStations(bandKey) {
+  if (!BAND_CONFIG[bandKey]) return Promise.resolve([]);
   if (radioCache[bandKey] && radioCache[bandKey].length > 0) return Promise.resolve(radioCache[bandKey]);
   if (pendingFetch[bandKey]) return pendingFetch[bandKey];
   pendingFetch[bandKey] = (async () => {
@@ -173,6 +177,8 @@ export function fetchBandStations(bandKey) {
       collected.sort((x, y) => (y.countrycode === band.preferCountry) - (x.countrycode === band.preferCountry));
     }
     collected.length = Math.min(collected.length, MAX);
+    seen.clear();
+    for (const st of collected) seen.add(st.url_resolved);
 
     // 安定フォールバック局を末尾に追加して必ず鳴るよう保証
     for (const fb of band.fallback) {
@@ -182,9 +188,8 @@ export function fetchBandStations(bandKey) {
       }
     }
     radioCache[bandKey] = collected;
-    delete pendingFetch[bandKey];
     return collected;
-  })();
+  })().finally(() => { delete pendingFetch[bandKey]; });
   return pendingFetch[bandKey];
 }
 
@@ -211,7 +216,7 @@ export function renderStationList() {
       <button type="button" class="station-item${i === activeIdx ? ' station-item-active' : ''}" data-index="${i}" title="${escapeHtml(st.name)}">
         <span class="station-item-ch">${String(i + 1).padStart(2, '0')}</span>
         <span class="station-item-name">${escapeHtml(st.name)}</span>
-        <span class="station-item-meta">${escapeHtml(st.countrycode || 'INTL')} · ${st.bitrate || 128}k</span>
+        <span class="station-item-meta">${escapeHtml(st.countrycode || 'INTL')} · ${escapeHtml(st.bitrate || 128)}k</span>
       </button>`).join('');
   }
   containers.forEach(el => {
@@ -244,6 +249,9 @@ export async function loadStationList(bandKey = state.radioBand) {
 
 // 一覧の局をクリック：電源OFFならONにしてその局から再生
 export function selectStationFromList(index) {
+  const stations = state.isRadioOn && radioState.stations.length ? radioState.stations :
+    (listBand === state.radioBand ? listStations : []);
+  if (!Number.isInteger(index) || index < 0 || index >= stations.length) return;
   playStaticNoise();
   if (state.isRadioOn && listBand === state.radioBand && radioState.stations.length) {
     radioState.retries = 0;
@@ -354,22 +362,26 @@ export function tuneStation(index, tryCors = true) {
 }
 
 export async function turnRadioOn(bandKey = state.radioBand, startIndex = 0) {
+  if (!BAND_CONFIG[bandKey]) return;
+  const request = ++tuneRequest;
   state.isRadioOn = true;
   state.radioBand = bandKey;
   radioState.retries = 0;
   teardownRadioAudio();
   radioState.stations = [];
   playStaticNoise();
+  if (listBand !== bandKey) listStations = [];
   listBand = bandKey;
   updateRadioHUD(null, 'FETCHING STATIONS...');
   const stations = await fetchBandStations(bandKey);
-  if (!state.isRadioOn || state.radioBand !== bandKey) return;
+  if (request !== tuneRequest || !state.isRadioOn || state.radioBand !== bandKey) return;
   radioState.stations = stations;
   listStations = stations;
   tuneStation(startIndex, true);
 }
 
 export function turnRadioOff() {
+  tuneRequest++;
   state.isRadioOn = false;
   teardownRadioAudio();
   updateRadioHUD(null, 'STANDBY');
