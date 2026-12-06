@@ -7,8 +7,13 @@ export const SHINJUKU_STREET_LANDMARKS = {
   isetan: { distance: 2610, side: 1, halfDepth: 38 },
   // 3Dビジョン・ゴジラ広場は index.js の PLACE と同じ周回位置。沿道ビルを退かせて見通しを確保する。
   vision: { distance: 3000, side: 1, halfDepth: 12 },
+  stationWest: { distance: 1480, side: -1, halfDepth: 45 },
+  stationEast: { distance: 2460, side: 1, halfDepth: 42 },
+  undergroundWest: { distance: 2310, side: -1, halfDepth: 12 },
+  undergroundEast: { distance: 2350, side: 1, halfDepth: 12 },
   hanazono: { distance: 3210, side: -1, halfDepth: 38 },
   godzilla: { distance: 3960, side: -1, halfDepth: 24 },
+  goldenGai: { distance: 3690, side: -1, halfDepth: 52 },
   omoide: { distance: 4650, side: -1, halfDepth: 52 }
 };
 
@@ -23,7 +28,7 @@ export function shinjukuLandmarkOccupies(distance, x) {
 }
 export const SHINJUKU_SECTIONS = [
   { key: 'west', label: 'NISHI-SHINJUKU', name: '西新宿・高層ビル街', start: 0, end: 960, curve: -0.00024, slope: 0.000025 },
-  { key: 'park', label: 'CHUO PARK', name: '新宿中央公園', start: 960, end: 1920, curve: 0.00038, slope: 0.000045 },
+  { key: 'westStation', label: 'WEST EXIT', name: '新宿駅西口', start: 960, end: 1920, curve: 0.00038, slope: 0.000045 },
   { key: 'south', label: 'SOUTH EXIT', name: '新宿駅南口', start: 1920, end: 2400, curve: -0.00020, slope: -0.000015 },
   { key: 'east', label: 'EAST EXIT', name: '新宿駅東口', start: 2400, end: 3360, curve: 0.00012, slope: 0.00001 },
   { key: 'kabuki', label: 'KABUKICHO', name: '歌舞伎町', start: 3360, end: 4320, curve: 0, slope: 0 },
