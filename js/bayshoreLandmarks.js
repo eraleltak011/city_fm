@@ -23,6 +23,7 @@ import {
   placeOnCourse,
   wrapLap
 } from './bayshoreSections.js';
+import { registerTunnel } from './tunnelFx.js';
 
 export const bayshoreLandmarkGroup = new THREE.Group();
 
@@ -91,6 +92,7 @@ const tunnelCeilMat = new THREE.MeshStandardMaterial({
 const moundMat = new THREE.MeshStandardMaterial({ color: 0x15211c, roughness: 1.0, metalness: 0.0 });
 const kickMat = new THREE.MeshStandardMaterial({ color: 0x2b2d33, emissive: 0x1a0d03, roughness: 0.6, metalness: 0.2 });
 export const TUNNEL_LAMP_SPACING = 5;
+registerTunnel('bayshore', TUNNEL_START, TUNNEL_END, TUNNEL_LAMP_SPACING);
 const PACER_SPACING = 4;
 let pacerLights = null;
 const _pacerColor = new THREE.Color();

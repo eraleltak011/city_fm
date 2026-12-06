@@ -18,6 +18,12 @@ import {
   addCylinderToGeoList
 } from './materials.js';
 import { scene, camera } from './graphics.js';
+import { state, showToast } from './state.js';
+import { atamiCourse, ATAMI_SECTIONS, ATAMI_LANDMARK_POS } from './atamiSections.js';
+import { atamiTerrainGroup, updateAtamiTerrain, surfFoamMat, setAtamiWet } from './atamiTerrain.js';
+import { atamiLandmarkGroup, updateAtamiLandmarks } from './atamiLandmarks.js';
+
+export { setAtamiWet };
 
 export const atamiGroup = new THREE.Group();
 atamiGroup.visible = false;
@@ -63,8 +69,6 @@ const mastLightMat = makeHDRNeonMat(0xf2f6ff, 2.4);
 const lighthouseRedMat = makeHDRNeonMat(0xff2840, 3.0);
 const lighthouseGreenMat = makeHDRNeonMat(0x20ff8a, 3.0);
 const islandBeaconMat = makeHDRNeonMat(0xffffff, 3.0);
-const seawallNeonMat = makeHDRNeonMat(0x6a5cff, 1.9);
-const surfMat = new THREE.MeshBasicMaterial({ color: 0x9fb8ff, transparent: true, opacity: 0.35, toneMapped: false, depthWrite: false });
 
 const atamiHotelMats = [
   createBayshoreBuildingMaterial('#ffb36b'),
@@ -117,92 +121,36 @@ atamiGroup.add(rightWalk, rightCurb);
   atamiGroup.add(hill);
 })();
 
-// 左：海岸プロムナード（タイル模様をスクロールさせて走行感を出す）
-const promenadeTex = (() => {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#2b2636';
-  ctx.fillRect(0, 0, 256, 256);
-  for (let y = 0; y < 256; y += 32) {
-    for (let x = 0; x < 256; x += 64) {
-      const off = (y / 32) % 2 === 0 ? 0 : 32;
-      ctx.fillStyle = Math.random() > 0.5 ? '#332d40' : '#2e2939';
-      ctx.fillRect(x + off + 2, y + 2, 60, 28);
-    }
-  }
-  // 海側ライン（ウッドデッキ縁）
-  ctx.fillStyle = '#4d3a2c';
-  ctx.fillRect(0, 0, 18, 256);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 120);
-  tex.anisotropy = 8;
-  return tex;
-})();
-const PROMENADE_REPEAT = 120;
-const promenadeMat = new THREE.MeshStandardMaterial({ map: promenadeTex, roughness: 0.55, metalness: 0.2 });
-export { promenadeMat };
-
-const promenadeTop = new THREE.Mesh(new THREE.PlaneGeometry(9.0, LONG, 1, 96), promenadeMat);
-promenadeTop.rotation.x = -Math.PI / 2;
-promenadeTop.position.set(-14.6, 0.22, LONG_Z);
-const seawallBody = new THREE.Mesh(new THREE.BoxGeometry(9.2, 3.9, LONG, 1, 1, 72), atamiMat.seawall);
-seawallBody.position.set(-14.6, -1.75, LONG_Z);
-atamiGroup.add(promenadeTop, seawallBody);
-
-// 道路と歩道の境のガードレール（2段レール）＆海側の手すり
+// 道路と歩道の境のガードレール（2段レール）
 [0.55, 0.95].forEach(y => {
   const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, LONG, 1, 1, 72), atamiMat.rail);
   rail.position.set(-10.15, y, LONG_Z);
   atamiGroup.add(rail);
 });
-const seaRail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, LONG, 1, 1, 72), atamiMat.rail);
-seaRail.position.set(-19.0, 1.25, LONG_Z);
-const seawallNeon = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, LONG, 1, 1, 72), seawallNeonMat);
-seawallNeon.position.set(-19.28, -0.6, LONG_Z);
-atamiGroup.add(seaRail, seawallNeon);
 
-// ライトアップされたサンビーチ（護岸側ほど青紫に光るグラデーション砂浜：X方向のみの変化なので静止でも違和感なし）
-const sandTex = (() => {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 4;
-  const ctx = c.getContext('2d');
-  const grad = ctx.createLinearGradient(0, 0, 256, 0);
-  grad.addColorStop(0.0, '#0d0b18');
-  grad.addColorStop(0.55, '#1c1838');
-  grad.addColorStop(0.85, '#3b3a8c');
-  grad.addColorStop(1.0, '#5560c8');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 4);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-})();
-const sandMat = new THREE.MeshStandardMaterial({
-  color: 0x2a2433, roughness: 0.95, metalness: 0.0,
-  emissive: 0xffffff, emissiveMap: sandTex, emissiveIntensity: 0.55
-});
-const sand = new THREE.Mesh(new THREE.PlaneGeometry(30, LONG, 1, 96), sandMat);
-sand.rotation.x = -Math.PI / 2;
-sand.position.set(-34.2, -2.75, LONG_Z);
-const sandSkirt = new THREE.Mesh(new THREE.BoxGeometry(30, 0.9, LONG, 1, 1, 72), atamiMat.embankment);
-sandSkirt.position.set(-34.2, -3.25, LONG_Z);
-const surf = new THREE.Mesh(new THREE.PlaneGeometry(2.4, LONG, 1, 96), surfMat);
-surf.rotation.x = -Math.PI / 2;
-surf.position.set(-49.6, -3.3, LONG_Z);
-atamiGroup.add(sand, sandSkirt, surf);
+// 海側の地形（プロムナード・砂浜・断崖・消波ブロック）は区間ごとに atamiTerrain.js で周回位置固定
+atamiGroup.add(atamiTerrainGroup);
+atamiGroup.add(atamiLandmarkGroup);
 
 // -------------------------------------------------------------------------
 // 2. 街灯（ナトリウム灯）＆国道135号の案内標識ガントリー
 // -------------------------------------------------------------------------
 export const atamiLamps = [];
-const atamiSignTexs = [
-  createSignTexture('国道135号  熱海駅 ↑', '#07482b', '#ffffff', '#ffffff', false),
-  createSignTexture('ATAMI ONSEN ♨ 1989', '#1a0c2e', '#ffd166', '#ff71ce', false),
-  createSignTexture('伊東 ↑   湯河原 ←', '#07482b', '#ffffff', '#ffffff', false)
-];
+const ATAMI_SIGN_TEXTS = {
+  station: ['国道135号  熱海駅 ←', 'ATAMI ONSEN ♨ 1989'],
+  port: ['熱海港  親水公園 ←', '初島航路 ← 熱海港'],
+  beach: ['熱海サンビーチ ←', 'ATAMI ONSEN ♨ 1989'],
+  nishikigaura: ['錦ヶ浦  伊東 ↑', '錦ヶ浦トンネル'],
+  akao: ['ニューアカオ ←', '伊東 ↑  網代 ↑'],
+  coast: ['国道135号  熱海 ↑', '湯河原 ←  熱海駅 ↑']
+};
+const atamiSectionSignTexs = ATAMI_SECTIONS.map(sec =>
+  ATAMI_SIGN_TEXTS[sec.key].map(t =>
+    t.includes('1989')
+      ? createSignTexture(t, '#1a0c2e', '#ffd166', '#ff71ce', false)
+      : createSignTexture(t, '#07482b', '#ffffff', '#ffffff', false)
+  )
+);
 for (let i = 0; i < CONFIG.ARCH_COUNT; i++) {
   const g = new THREE.Group();
   const steelGeos = [];
@@ -220,10 +168,13 @@ for (let i = 0; i < CONFIG.ARCH_COUNT; i++) {
     addBoxToGeoList(steelGeos, 11.6, 0.4, 0.36, -5.2, 8.9, 0.6);
     const sign = new THREE.Mesh(
       new THREE.PlaneGeometry(10.2, 2.4),
-      new THREE.MeshBasicMaterial({ map: atamiSignTexs[Math.floor(i / 4) % atamiSignTexs.length], side: THREE.DoubleSide, toneMapped: false })
+      new THREE.MeshBasicMaterial({ map: atamiSectionSignTexs[0][0], side: THREE.DoubleSide, toneMapped: false })
     );
     sign.position.set(-4.9, 7.5, 0.82);
     g.add(sign);
+    g.userData.sign = sign;
+    g.userData.signSlot = Math.floor(i / 4) % 2;
+    g.userData.signSection = -1;
   }
   const merged = mergeGeos(steelGeos);
   if (merged) g.add(new THREE.Mesh(merged, sharedMat.steel));
@@ -316,44 +267,85 @@ const shopSignTexts = ['温泉まんじゅう', 'ひもの', '射的', '喫茶 �
 const shopSignTexs = shopSignTexts.map((t, i) =>
   createSignTexture(t, '#1b0d0a', i % 2 === 0 ? '#ffe2b0' : '#ffffff', i % 2 === 0 ? '#ff4a2a' : '#ffb35a', false)
 );
+const shopVSignTexs = shopSignTexts.map((t, i) =>
+  createSignTexture(t, i % 2 === 0 ? '#2a0a06' : '#0a0a1e', '#ffffff', i % 2 === 0 ? '#ff4a2a' : '#ffb35a', true)
+);
+const latticeWoodMat = new THREE.MeshStandardMaterial({ color: 0x3a2618, roughness: 0.8, metalness: 0.05 });
+const kawaraMat = new THREE.MeshStandardMaterial({ color: 0x1a1e2a, roughness: 0.45, metalness: 0.45 });
+
+// 2階建ての木造土産物屋：格子戸・2階の手すり・瓦の切妻屋根＋鬼瓦・提灯列・縦看板
 function createOnsenShop(w, d, idx) {
   const g = new THREE.Group();
   const woodGeos = [];
   const roofGeos = [];
+  const latticeGeos = [];
   const h = 6.4;
   addBoxToGeoList(woodGeos, d, h, w, d / 2, h / 2, 0);
-  // 1F庇＆瓦屋根
-  addBoxToGeoList(roofGeos, 1.6, 0.22, w + 0.4, -0.6, 3.25, 0, 0, 0, 0.32);
-  addBoxToGeoList(roofGeos, d + 1.2, 0.3, w + 0.6, d / 2, h + 0.1, 0, 0, 0, 0);
-  g.add(new THREE.Mesh(mergeGeos(woodGeos), atamiMat.shopWood));
-  g.add(new THREE.Mesh(mergeGeos(roofGeos), atamiMat.shopRoof));
 
-  // 店先の明るいガラス戸＆暖簾
-  const win = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.0, w * 0.72), shopWindowMat);
+  // 1F庇（瓦）
+  addBoxToGeoList(roofGeos, 1.8, 0.22, w + 0.4, -0.7, 3.25, 0, 0, 0, 0.32);
+  // 切妻屋根（棟は道路と平行）＋棟瓦＋鬼瓦
+  const pitch = 0.42;
+  const half = d / 2 + 0.7;
+  const slabL = half / Math.cos(pitch);
+  const rise = half * Math.tan(pitch);
+  addBoxToGeoList(roofGeos, slabL, 0.26, w + 0.8, d / 2 - half / 2, h + rise / 2, 0, 0, 0, pitch);
+  addBoxToGeoList(roofGeos, slabL, 0.26, w + 0.8, d / 2 + half / 2, h + rise / 2, 0, 0, 0, -pitch);
+  addBoxToGeoList(roofGeos, 0.5, 0.4, w + 1.0, d / 2, h + rise + 0.05, 0);
+  [-1, 1].forEach(sz => addBoxToGeoList(roofGeos, 0.7, 0.8, 0.3, d / 2, h + rise + 0.2, sz * (w / 2 + 0.5)));
+  // 妻側の壁（屋根下の三角部分を簡易に塞ぐ）
+  addBoxToGeoList(woodGeos, d * 0.6, rise * 0.7, w - 0.2, d / 2, h + rise * 0.3, 0);
+
+  // 1F格子（明るいガラス戸の前に縦格子）
+  const winW = w * 0.72;
+  for (let z = -winW / 2; z <= winW / 2; z += 0.32) addBoxToGeoList(latticeGeos, 0.06, 2.0, 0.07, -0.12, 1.1, z);
+  addBoxToGeoList(latticeGeos, 0.1, 0.12, winW + 0.2, -0.12, 2.15, 0);
+  // 2F：張り出し縁＋手すり＋格子窓
+  addBoxToGeoList(woodGeos, 0.9, 0.16, w - 0.6, -0.45, 3.85, 0);
+  addBoxToGeoList(latticeGeos, 0.08, 0.08, w - 0.6, -0.86, 4.65, 0);
+  for (let z = -(w - 0.6) / 2; z <= (w - 0.6) / 2; z += 0.45) addBoxToGeoList(latticeGeos, 0.05, 0.75, 0.05, -0.86, 4.25, z);
+  for (let z = -w * 0.3; z <= w * 0.3; z += 0.25) addBoxToGeoList(latticeGeos, 0.05, 0.9, 0.05, -0.08, 4.6, z);
+
+  g.add(new THREE.Mesh(mergeGeos(woodGeos), atamiMat.shopWood));
+  g.add(new THREE.Mesh(mergeGeos(roofGeos), kawaraMat));
+  g.add(new THREE.Mesh(mergeGeos(latticeGeos), latticeWoodMat));
+
+  // 店先の明るいガラス戸＆暖簾＆2F窓
+  const win = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.0, winW), shopWindowMat);
   win.position.set(-0.03, 1.1, 0);
   const noren = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.8, w * 0.5), norenMat);
-  noren.position.set(-0.12, 2.5, 0);
-  // 2F窓
+  noren.position.set(-0.32, 2.5, 0);
   const win2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.9, w * 0.6), shopWindowMat);
   win2.position.set(-0.03, 4.6, 0);
   g.add(win, noren, win2);
 
-  // 赤提灯
-  [-1, 1].forEach(s => {
-    const lan = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), lanternMat);
-    lan.scale.set(1, 1.35, 1);
-    lan.position.set(-0.9, 2.55, s * (w * 0.38));
-    g.add(lan);
-  });
+  // 軒下の提灯列
+  const lanGeos = [];
+  const lanN = Math.max(3, Math.floor(w / 1.6));
+  for (let k = 0; k < lanN; k++) {
+    const geo = new THREE.SphereGeometry(0.28, 10, 8);
+    geo.scale(1, 1.35, 1);
+    geo.translate(-1.3, 2.75, -w / 2 + 0.8 + k * ((w - 1.6) / (lanN - 1)));
+    lanGeos.push(geo);
+  }
+  g.add(new THREE.Mesh(mergeGeos(lanGeos), lanternMat));
 
   // 屋根上の横看板
   const sign = new THREE.Mesh(
     new THREE.PlaneGeometry(w * 0.92, w * 0.23),
     new THREE.MeshBasicMaterial({ map: shopSignTexs[idx % shopSignTexs.length], toneMapped: false })
   );
-  sign.position.set(-0.05, 3.9, 0);
+  sign.position.set(-0.05 - 1.0, 3.9 + 0.3, 0);
   sign.rotation.y = -Math.PI / 2;
   g.add(sign);
+
+  // 店先の縦看板（進行方向に向けて立てる）
+  const vs = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.75, 2.6),
+    new THREE.MeshBasicMaterial({ map: shopVSignTexs[(idx + 2) % shopVSignTexs.length], toneMapped: false, side: THREE.DoubleSide })
+  );
+  vs.position.set(-1.7, 1.55, w / 2 - 0.4);
+  g.add(vs);
   return g;
 }
 
@@ -367,11 +359,22 @@ const hotelSignTexs = hotelSignTexts.map((t, i) => {
   return createSignTexture(t, bg, fg, border, false);
 });
 
+const hotelVSignTexs = hotelSignTexts.map((t, i) => {
+  const palettes = [['#2a0718', '#ffffff', '#ff4fc6'], ['#04162a', '#ffffff', '#01cdfe'], ['#2a1404', '#fff2c8', '#ffb35a']];
+  const [bg, fg, border] = palettes[i % palettes.length];
+  return createSignTexture(t.replace(/\s/g, ''), bg, fg, border, true, { subText: '♨' });
+});
+const canopyGlowMat = makeHDRNeonMat(0xffd9a0, 1.7);
+
+// 温泉ホテル：ロビー階＋客室棟（variant 1 は上層セットバック）＋海側バルコニー＋車寄せ＋縦型袖看板＋屋上機器
 function createHotel({ w, d, h, matIdx, signIdx, beacon = false, billboard = -1 }) {
   const g = new THREE.Group();
   const concGeos = [];
   const neonGeos = [];
+  const steelGeos = [];
   const neonMat = [sharedMat.neonPink, sharedMat.neonCyan, sharedMat.neonAmber][matIdx % 3];
+  const variant = (matIdx + signIdx) % 3;
+  const facade = atamiHotelMats[matIdx % atamiHotelMats.length];
 
   // 斜面に食い込む基礎（低い側の隙間を隠す）
   addBoxToGeoList(concGeos, w * 1.1, 10, d * 1.1, 0, -4.8, 0);
@@ -381,44 +384,94 @@ function createHotel({ w, d, h, matIdx, signIdx, beacon = false, billboard = -1 
   lobby.position.y = 1.7;
   g.add(lobby);
 
-  // 客室タワー
-  const tower = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), atamiHotelMats[matIdx % atamiHotelMats.length]);
-  tower.position.y = 3.8 + h / 2;
+  // 客室棟
+  const lowH = variant === 1 ? Math.max(8, h * 0.62) : h;
+  const tower = new THREE.Mesh(new THREE.BoxGeometry(w, lowH, d), facade);
+  tower.position.y = 3.8 + lowH / 2;
   g.add(tower);
-
-  // 海側（-X面）のバルコニースラブ＆手すり（オーシャンビュー客室）
   const floorH = 3.1;
-  const floors = Math.floor(h / floorH);
-  for (let fl = 1; fl < floors; fl++) {
+  for (let fl = 1; fl < Math.floor(lowH / floorH); fl++) {
     const fy = 3.8 + fl * floorH;
     addBoxToGeoList(concGeos, 0.9, 0.2, d + 0.3, -w / 2 - 0.45, fy, 0);
     addBoxToGeoList(concGeos, 0.08, 0.6, d + 0.3, -w / 2 - 0.86, fy + 0.4, 0);
   }
+  // 側面の縦フィン（階段室の縦ライン）
+  addBoxToGeoList(concGeos, w * 0.12, lowH, 0.5, w * 0.2, 3.8 + lowH / 2, d / 2 + 0.25);
 
-  // 屋上パラペット＆機械室
-  const roofY = 3.8 + h;
-  addBoxToGeoList(concGeos, w + 0.3, 0.9, d + 0.3, 0, roofY + 0.45, 0);
-  addBoxToGeoList(concGeos, w * 0.36, 2.4, d * 0.32, w * 0.15, roofY + 1.2, d * 0.18);
-  // 屋上パラペット外周のネオン縁取り（4辺）
-  addBoxToGeoList(neonGeos, w + 0.4, 0.16, 0.16, 0, roofY + 0.95, d / 2 + 0.2);
-  addBoxToGeoList(neonGeos, w + 0.4, 0.16, 0.16, 0, roofY + 0.95, -d / 2 - 0.2);
-  addBoxToGeoList(neonGeos, 0.16, 0.16, d + 0.4, w / 2 + 0.2, roofY + 0.95, 0);
-  addBoxToGeoList(neonGeos, 0.16, 0.16, d + 0.4, -w / 2 - 0.2, roofY + 0.95, 0);
+  let roofY = 3.8 + lowH;
+  let topW = w;
+  let topD = d;
+  let topX = 0;
+  if (variant === 1) {
+    // 上層セットバック（山側へ下げた展望客室＋屋上テラスのネオン）
+    const upH = h - lowH;
+    topW = w * 0.62;
+    topD = d * 0.82;
+    topX = w * 0.19;
+    const up = new THREE.Mesh(new THREE.BoxGeometry(topW, upH, topD), facade);
+    up.position.set(topX, roofY + upH / 2, 0);
+    g.add(up);
+    addBoxToGeoList(concGeos, w + 0.3, 0.7, d + 0.3, 0, roofY + 0.35, 0);
+    addBoxToGeoList(neonGeos, 0.16, 0.16, d + 0.4, -w / 2 - 0.2, roofY + 0.75, 0);
+    for (let fl = 1; fl < Math.floor(upH / floorH); fl++) {
+      const fy = roofY + fl * floorH;
+      addBoxToGeoList(concGeos, 0.7, 0.2, topD + 0.2, topX - topW / 2 - 0.35, fy, 0);
+    }
+    roofY += upH;
+  }
+
+  // 屋上パラペット＆機械室＆外周ネオン
+  addBoxToGeoList(concGeos, topW + 0.3, 0.9, topD + 0.3, topX, roofY + 0.45, 0);
+  addBoxToGeoList(concGeos, topW * 0.36, 2.4, topD * 0.32, topX + topW * 0.15, roofY + 1.2, topD * 0.18);
+  addBoxToGeoList(neonGeos, topW + 0.4, 0.16, 0.16, topX, roofY + 0.95, topD / 2 + 0.2);
+  addBoxToGeoList(neonGeos, topW + 0.4, 0.16, 0.16, topX, roofY + 0.95, -topD / 2 - 0.2);
+  addBoxToGeoList(neonGeos, 0.16, 0.16, topD + 0.4, topX + topW / 2 + 0.2, roofY + 0.95, 0);
+  addBoxToGeoList(neonGeos, 0.16, 0.16, topD + 0.4, topX - topW / 2 - 0.2, roofY + 0.95, 0);
+  if (variant !== 1) {
+    // 給水タンク
+    [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]].forEach(([lx, lz]) => {
+      addBoxToGeoList(steelGeos, 0.12, 1.3, 0.12, topX - topW * 0.2 + lx, roofY + 1.55, -topD * 0.22 + lz);
+    });
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 1.9, 12), sharedMat.tankSteel);
+    tank.position.set(topX - topW * 0.2, roofY + 3.1, -topD * 0.22);
+    g.add(tank);
+  }
+
+  // 車寄せキャノピー（道路側・下面が暖色に光る）
+  addBoxToGeoList(concGeos, 3.4, 0.35, d * 0.5, -w / 2 - 1.7, 3.55, -d * 0.12);
+  [-1, 1].forEach(sz => addBoxToGeoList(steelGeos, 0.18, 3.4, 0.18, -w / 2 - 3.2, 1.7, -d * 0.12 + sz * d * 0.22));
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.06, d * 0.48), canopyGlowMat);
+  canopy.position.set(-w / 2 - 1.7, 3.35, -d * 0.12);
+  g.add(canopy);
+
+  // 縦型袖看板（昭和の温泉ホテルらしい、進行方向に向いた縦長ネオン）
+  if (h >= 12) {
+    const vh = Math.min(lowH * 0.72, 13);
+    const vs = new THREE.Mesh(
+      new THREE.PlaneGeometry(vh * 0.26, vh),
+      new THREE.MeshBasicMaterial({ map: hotelVSignTexs[signIdx % hotelVSignTexs.length], toneMapped: false, side: THREE.DoubleSide })
+    );
+    vs.position.set(-w / 2 - 1.1, 3.8 + lowH * 0.5, d / 2 - 0.2);
+    g.add(vs);
+    [0.25, 0.75].forEach(f => addBoxToGeoList(steelGeos, 1.2, 0.12, 0.12, -w / 2 - 0.55, 3.8 + lowH * 0.5 + (f - 0.5) * vh, d / 2 - 0.2));
+  }
 
   g.add(new THREE.Mesh(mergeGeos(concGeos), atamiMat.hotelBase));
   g.add(new THREE.Mesh(mergeGeos(neonGeos), neonMat));
+  const ms = mergeGeos(steelGeos);
+  if (ms) g.add(new THREE.Mesh(ms, sharedMat.steel));
 
   // 屋上ネオンサイン（道路＆海側に向けて斜めに）
-  const signW = Math.min(w * 1.05, 13);
+  const signW = Math.min(topW * 1.05, 13);
   const sign = new THREE.Mesh(
     new THREE.PlaneGeometry(signW, signW * 0.25),
     new THREE.MeshBasicMaterial({ map: hotelSignTexs[signIdx % hotelSignTexs.length], side: THREE.DoubleSide, toneMapped: false })
   );
-  sign.position.set(-w / 2 - 0.2, roofY + 2.4, 0);
+  sign.position.set(topX - topW / 2 - 0.2, roofY + 2.4, 0);
   sign.rotation.y = -Math.PI / 2 + 0.32;
   g.add(sign);
 
-  if (billboard >= 0) {
+  if (billboard >= 0 && variant !== 1) {
     const bb = buildRooftopBillboard(Math.min(d * 0.85, 10), 4.4, billboard, -Math.PI / 2 + 0.2);
     bb.position.set(w * 0.18, roofY + 0.9, -d * 0.1);
     g.add(bb);
@@ -426,9 +479,9 @@ function createHotel({ w, d, h, matIdx, signIdx, beacon = false, billboard = -1 
 
   if (beacon) {
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 4.2, 8), sharedMat.silverMetal);
-    mast.position.set(w * 0.15, roofY + 4.5, d * 0.18);
+    mast.position.set(topX + topW * 0.15, roofY + 4.5, topD * 0.18);
     const bl = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), aviationBeaconMat);
-    bl.position.set(w * 0.15, roofY + 6.7, d * 0.18);
+    bl.position.set(topX + topW * 0.15, roofY + 6.7, topD * 0.18);
     g.add(mast, bl);
   }
   return g;
@@ -450,6 +503,7 @@ for (let i = 0; i < 16; i++) {
     });
     obj.position.set(17.5 + w / 2 + (i % 2) * 2.5, 0.2, z);
   }
+  obj.userData.kind = 'town';
   atamiGroup.add(obj);
   atamiBuildings.push(obj);
 }
@@ -463,6 +517,7 @@ for (let i = 0; i < 9; i++) {
     matIdx: i + 1, signIdx: i + 3, beacon: true
   });
   obj.position.set(x, hillY(x - w / 2), -i * (CONFIG.LOOP_DEPTH / 9) - 20);
+  obj.userData.kind = 'hillside';
   atamiGroup.add(obj);
   atamiBuildings.push(obj);
 }
@@ -488,6 +543,7 @@ for (let i = 0; i < 24; i++) {
   const mergedLights = mergeGeos(lightGeos);
   if (mergedLights) g.add(new THREE.Mesh(mergedLights, houseLightMat));
   g.position.set(baseX, hillY(baseX), -i * (CONFIG.LOOP_DEPTH / 24) - 4);
+  g.userData.kind = 'houses';
   atamiGroup.add(g);
   atamiBuildings.push(g);
 }
@@ -692,20 +748,68 @@ export let hatsushimaBeacon = null;
 // -------------------------------------------------------------------------
 // 毎フレーム更新（Zero-Allocation）
 // -------------------------------------------------------------------------
-export function updateAtami(dt, elapsed, dz) {
-  promenadeTex.offset.y += dz * (PROMENADE_REPEAT / LONG);
+let currentSectionIndex = -1;
+export function getAtamiSectionLabel() {
+  return ATAMI_SECTIONS[atamiCourse.sectionIndexAt(state.lapDistance)].label;
+}
 
-  for (let i = 0; i < atamiLamps.length; i++) wrapZ(atamiLamps[i], dz, CONFIG.ARCH_COUNT * CONFIG.ARCH_SPACING, 42);
-  for (let i = 0; i < atamiPalms.length; i++) wrapZ(atamiPalms[i], dz, CONFIG.LOOP_DEPTH, 46);
-  for (let i = 0; i < atamiBuildings.length; i++) wrapZ(atamiBuildings[i], dz, CONFIG.LOOP_DEPTH, 60);
-  wrapZ(omiyaPine, dz, CONFIG.LOOP_DEPTH, 50);
-  wrapZ(castleHill, dz, CONFIG.LOOP_DEPTH, 90);
-  wrapZ(breakwater, dz, CONFIG.LOOP_DEPTH, 70);
+export function updateAtami(dt, elapsed, dz) {
+  const lapD = state.lapDistance;
+  const P = ATAMI_LANDMARK_POS;
+  const C = atamiCourse;
+
+  updateAtamiTerrain(lapD);
+  updateAtamiLandmarks(dt, elapsed, lapD);
+
+  // 街灯ガントリー：トンネル内は出さない／案内標識は区間ごとに差し替え
+  for (let i = 0; i < atamiLamps.length; i++) {
+    const g = atamiLamps[i];
+    wrapZ(g, dz, CONFIG.ARCH_COUNT * CONFIG.ARCH_SPACING, 42);
+    const d = C.wrap(lapD - g.position.z);
+    g.visible = d < P.tunnelStart - 6 || d > P.tunnelEnd + 6;
+    if (g.userData.sign) {
+      const si = C.sectionIndexAt(d);
+      if (si !== g.userData.signSection) {
+        g.userData.signSection = si;
+        g.userData.sign.material.map = atamiSectionSignTexs[si][g.userData.signSlot];
+      }
+    }
+  }
+  // ヤシ並木（港・サンビーチのみ、お宮の松の周りは空ける）
+  for (let i = 0; i < atamiPalms.length; i++) {
+    const p = atamiPalms[i];
+    wrapZ(p, dz, CONFIG.LOOP_DEPTH, 46);
+    const d = C.wrap(lapD - p.position.z);
+    p.visible = ATAMI_SECTIONS[C.sectionIndexAt(d)].palms && Math.abs(d - P.omiyaPine) > 9 && Math.abs(d - P.moonTerrace) > 18;
+  }
+  // 建物（沿道=town、斜面中腹=hillside、民家の灯り=常時）
+  for (let i = 0; i < atamiBuildings.length; i++) {
+    const b = atamiBuildings[i];
+    wrapZ(b, dz, CONFIG.LOOP_DEPTH, 60);
+    const kind = b.userData.kind;
+    if (kind === 'houses') continue;
+    const d = C.wrap(lapD - b.position.z);
+    const sec = ATAMI_SECTIONS[C.sectionIndexAt(d)];
+    b.visible = (kind === 'town' ? sec.town : sec.hillside) && Math.abs(d - P.bayResort) > 48;
+  }
+  C.placeOnCourse(omiyaPine, P.omiyaPine, lapD, 50);
+  C.placeOnCourse(castleHill, P.castle, lapD, 120);
+  C.placeOnCourse(breakwater, P.breakwater, lapD, 80);
+
+  // 区間進入通知
+  const secIdx = C.sectionIndexAt(lapD);
+  if (secIdx !== currentSectionIndex) {
+    const entered = currentSectionIndex !== -1;
+    currentSectionIndex = secIdx;
+    if (entered && state.isStarted && state.location === 'atami') showToast(`♨️ ${ATAMI_SECTIONS[secIdx].name}`);
+  }
 
   // 湯けむり：ゆっくり立ち昇りながら膨らんで消える
   for (let i = 0; i < atamiSteams.length; i++) {
     const g = atamiSteams[i];
     wrapZ(g, dz, CONFIG.LOOP_DEPTH, 55);
+    g.visible = ATAMI_SECTIONS[C.sectionIndexAt(lapD - g.position.z)].steam;
+    if (!g.visible) continue;
     const speed = g.userData.speed;
     for (let p = 0; p < STEAM_PUFFS; p++) {
       const puff = g.children[p];
@@ -732,14 +836,19 @@ export function updateAtami(dt, elapsed, dz) {
   for (let i = 0; i < atamiYachts.length; i++) {
     const y = atamiYachts[i];
     y.position.z += dz * 0.85 + 1.2 * dt;
-    if (y.position.z > 70) y.position.z -= CONFIG.LOOP_DEPTH;
+    if (y.position.z > 70) {
+      y.position.z -= CONFIG.LOOP_DEPTH;
+      // 再出現時に、ニューアカオの足元やトンネルの岩山と重なる位置なら隠す
+      const d = C.wrap(lapD - y.position.z);
+      y.visible = Math.abs(d - P.akao) > 130 && (d < P.tunnelStart - 40 || d > P.tunnelEnd + 40);
+    }
     y.position.y = -3.1 + Math.sin(elapsed * 1.7 + i * 1.4) * 0.16;
     y.rotation.z = Math.sin(elapsed * 1.2 + i) * 0.05;
     y.rotation.x = Math.cos(elapsed * 0.9 + i * 0.7) * 0.02;
   }
 
   // 波打ち際の白波の明滅
-  surfMat.opacity = 0.22 + 0.16 * (0.5 + 0.5 * Math.sin(elapsed * 1.4));
+  surfFoamMat.opacity = 0.22 + 0.16 * (0.5 + 0.5 * Math.sin(elapsed * 1.4));
 
   // 防波堤灯台（赤：4秒1閃、緑：3秒1閃）＆初島灯台
   const redOn = (elapsed % 4.0) < 0.6 ? 3.2 : 0.12;

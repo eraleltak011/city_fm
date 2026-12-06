@@ -1,5 +1,6 @@
 // =========================================================================
-// トンネル走行演出（湾岸お台場・東京港トンネル）
+// トンネル走行演出（エリア共通：お台場の東京港トンネル、熱海の錦ヶ浦トンネル など）
+//   各エリアは registerTunnel(locKey, start, end, lampSpacing) で周回位置を登録する
 //   ・坑口が近づくとナトリウム灯のオレンジが画面に滲み始める
 //   ・突入時はオレンジのフラッシュ → 目が慣れて落ち着く
 //   ・頭上を通過する照明の光がリズミカルに画面を流れる（ドライブ／運転席視点）
@@ -10,11 +11,44 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { MOODS } from './config.js';
+import { MOODS, getLapDistance } from './config.js';
 import { state } from './state.js';
 import { hemiLight, keyLight } from './graphics.js';
-import { wrapLap } from './bayshoreSections.js';
-import { TUNNEL_START, TUNNEL_END, TUNNEL_LAMP_SPACING } from './bayshoreLandmarks.js';
+
+// --- トンネル登録 ----------------------------------------------------------
+const tunnels = {};
+export function registerTunnel(locKey, start, end, lampSpacing = 5) {
+  (tunnels[locKey] || (tunnels[locKey] = [])).push({ start, end, lampSpacing });
+}
+
+function lapD() {
+  const lap = getLapDistance(state.location);
+  const d = state.lapDistance % lap;
+  return d < 0 ? d + lap : d;
+}
+
+// 現在エリアで、トンネル内なら 0〜1 の進行度、外なら -1
+export function getTunnelProgress() {
+  const list = tunnels[state.location];
+  if (!list) return -1;
+  const d = lapD();
+  for (let i = 0; i < list.length; i++) {
+    const t = list[i];
+    if (d >= t.start && d <= t.end) return (d - t.start) / (t.end - t.start);
+  }
+  return -1;
+}
+
+// 現在いる（または60m以内に近づいている）トンネル
+function nearestTunnel(d) {
+  const list = tunnels[state.location];
+  if (!list) return null;
+  for (let i = 0; i < list.length; i++) {
+    const t = list[i];
+    if (d >= t.start - 60 && d <= t.end) return t;
+  }
+  return null;
+}
 
 // --- 画面オーバーレイ（不透明度と transform だけを毎フレーム更新） ---------
 function makeLayer(css) {
@@ -106,16 +140,13 @@ function smooth01(x) {
 
 // 毎フレーム呼ぶ。戻り値はカメラの上下揺れ量（m）
 export function updateTunnelFx(dt, elapsed) {
-  const active = state.location === 'bayshore';
-  const d = active ? wrapLap(state.lapDistance) : -1;
-  const isInside = active && d >= TUNNEL_START && d <= TUNNEL_END;
+  const d = lapD();
+  const tun = nearestTunnel(d);
+  const isInside = !!tun && d >= tun.start;
 
-  // 坑口手前60mから滲み始め、出口の先20mで抜ける
+  // 坑口手前60mから滲み始める
   let target = 0;
-  if (active) {
-    if (isInside) target = 1;
-    else if (d < TUNNEL_START && d > TUNNEL_START - 60) target = smooth01(1 - (TUNNEL_START - d) / 60) * 0.45;
-  }
+  if (tun) target = isInside ? 1 : smooth01(1 - (tun.start - d) / 60) * 0.45;
   inside += (target - inside) * Math.min(1, dt * (target > inside ? 5 : 3));
 
   if (isInside && !wasInside) entryFlash = 1;
@@ -125,8 +156,9 @@ export function updateTunnelFx(dt, elapsed) {
   exitDip = Math.max(0, exitDip - dt * 0.75);
 
   // 頭上の照明通過（入口80mは倍密度）
-  const into = d - TUNNEL_START;
-  const spacing = into < 80 ? TUNNEL_LAMP_SPACING / 2 : TUNNEL_LAMP_SPACING;
+  const into = tun ? d - tun.start : 0;
+  const baseSpacing = tun ? tun.lampSpacing : 5;
+  const spacing = into < 80 ? baseSpacing / 2 : baseSpacing;
   const phase = isInside ? ((into % spacing) + spacing) % spacing / spacing : 0;
   const pulse = isInside ? Math.pow(Math.sin(phase * Math.PI), 6) : 0;
 

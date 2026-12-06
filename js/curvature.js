@@ -3,6 +3,7 @@
 // =========================================================================
 
 import { computeBayshoreCurvature, BAYSHORE_LAP } from './bayshoreSections.js';
+import { computeAtamiCurvature, ATAMI_LAP } from './atamiSections.js';
 
 export const courseUniforms = {
   uCurveX: { value: 0.0 },
@@ -15,13 +16,8 @@ export function computeCourseCurvature(lapProgress, locKey) {
     // 湾岸お台場：セクション（芝浦ループ・レインボーブリッジ・青海S字…）駆動の曲率
     return computeBayshoreCurvature(lapProgress * BAYSHORE_LAP);
   } else if (locKey === 'atami') {
-    // 熱海海岸ループ：国道135号の海沿いワインディング → 温泉街の緩い上り → サンビーチ沿いストレート
-    const curveX =
-      Math.sin(a * 3.0 + 0.4) * 0.00046 +
-      Math.sin(a + 1.1) * 0.00024;
-    // 海面へ沈み込まないよう上り基調のゆるやかなアップダウン
-    const slopeY = Math.max(-0.00002, Math.sin(a * 2.0 + 1.0) * 0.00012 + 0.00005);
-    return { curveX, slopeY };
+    // 熱海：セクション（温泉街・港・サンビーチ・錦ヶ浦のワインディング・ニューアカオ・海岸線）駆動の曲率
+    return computeAtamiCurvature(lapProgress * ATAMI_LAP);
   } else {
     // 新宿都心ループ：大ガードS字クランク → 都庁外周カーブ → 歌舞伎町ストレート
     const curveX = Math.sin(a * 2.0 + 0.3) * 0.00050 - Math.cos(a) * 0.00034;
