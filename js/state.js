@@ -12,6 +12,12 @@ export const state = {
   cameraMode: 'aerial',
   speedKmh: 60,
   laneIndex: 0,
+  drivingLaneIndex: 0, // 横移動が完了した車線
+  passTarget: null,
+  passTargetSpawnId: 0,
+  passElapsed: 0,
+  drivingMode: 'cruise',
+  actualSpeedMps: null, // 追従減速を反映したワールド速度
   carX: CONFIG.LANE_X[0],
   carRoll: 0,
   autoEvadeCooldown: 0,

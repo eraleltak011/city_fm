@@ -12,7 +12,7 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { BAND_CONFIG, isMobileDevice } from './config.js';
+import { CONFIG, BAND_CONFIG, isMobileDevice } from './config.js';
 import { state } from './state.js';
 import { scene, camera, renderer } from './graphics.js';
 import { radioState } from './radio.js';
@@ -616,7 +616,9 @@ const eqLevels = new Float32Array(14);
 export function placeCockpitCamera(dt, elapsed, playerZ, aheadCurveShift, aheadSlopeShift) {
   const eyeX = state.carX + COCKPIT_EYE.offsetX;
   // 路面の微振動（速度に比例する極小のヘッドバブ）
-  const bob = Math.sin(elapsed * 13.0) * 0.0025 * (state.speedKmh / 100);
+  const actualKmh = state.actualSpeedMps === null ? state.speedKmh
+    : state.actualSpeedMps / CONFIG.WORLD_SPEED_PER_KMH;
+  const bob = Math.sin(elapsed * 13.0) * 0.0025 * (actualKmh / 100);
   camera.position.set(eyeX, COCKPIT_EYE.height + bob, playerZ);
   camera.lookAt(eyeX + aheadCurveShift * 0.9, COCKPIT_EYE.height - 0.05 + aheadSlopeShift, playerZ - 60);
   camera.rotation.z += state.carRoll * 0.18;
@@ -656,8 +658,10 @@ export function updateCockpit(dt, elapsed, dz, playerZ) {
   rainTex.offset.y += dt * 0.012;
 
   // メーター
-  displaySpeed += (state.speedKmh - displaySpeed) * Math.min(1, dt * 3.2);
-  const shown = displaySpeed + Math.sin(elapsed * 2.3) * 0.25;
+  const actualKmh = state.actualSpeedMps === null ? state.speedKmh
+    : state.actualSpeedMps / CONFIG.WORLD_SPEED_PER_KMH;
+  displaySpeed += (actualKmh - displaySpeed) * Math.min(1, dt * 3.2);
+  const shown = displaySpeed;
   odometer += dz / 1000;
   const { rpm, gear } = engineRpm(shown);
   if (Math.abs(shown - lastClusterSpeed) > 0.4 || elapsed - lastClusterDraw > 0.5) {

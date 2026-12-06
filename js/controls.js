@@ -2,15 +2,16 @@
 // ムード・ロケーション・ブルーム・カメラ切替＆イベント制御
 // =========================================================================
 
+import { FILTER_CONFIG, FILTER_ORDER } from './filters.js';
 import { CONFIG, MOODS, BAND_CONFIG } from './config.js';
 import { state, showToast } from './state.js';
 import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect } from './graphics.js';
 import { updateSkyTexture, updateCelestial, waterPlane, roadMat } from './environment.js';
 import { bayshoreGroup } from './bayshore.js';
 import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
-import { atamiGroup, promenadeMat } from './atami.js';
+import { atamiGroup, setAtamiWet } from './atami.js';
 import { radioState, updateRadioHUD, turnRadioOn, turnRadioOff, tuneStation, playStaticNoise } from './radio.js';
-import { rainSystem } from './events.js';
+import { rainSystem, snowSystem } from './events.js';
 
 export function applyMood(moodKey) {
   state.mood = moodKey;
@@ -29,13 +30,14 @@ export function applyMood(moodKey) {
   roadMat.roughness = m.roadRoughness;
   roadMat.metalness = m.roadMetalness;
   sidewalkMat.roughness = m.showRain ? 0.14 : 0.55;
-  promenadeMat.roughness = m.showRain ? 0.12 : 0.55;
+  setAtamiWet(m.showRain);
   waterPlane.material.color.setHex(m.waterColor);
   rainSystem.visible = m.showRain;
+  snowSystem.visible = !!m.showSnow;
 
-  // 新宿の歩行者に雨の傘を自動開閉！
+  // 新宿の歩行者に雨・雪の傘を自動開閉！
   for (let i = 0; i < pedestrians.length; i++) {
-    pedestrians[i].userData.umbrella.visible = m.showRain;
+    pedestrians[i].userData.umbrella.visible = m.showRain || !!m.showSnow;
   }
 
   document.querySelectorAll('.mood-btn').forEach(btn => {
@@ -43,66 +45,12 @@ export function applyMood(moodKey) {
   });
 }
 
-export const FILTER_CONFIG = {
-  none: {
-    name: 'OFF',
-    toast: '✨ フィルター: OFF (通常表示)',
-    className: '',
-    chromaOffset: [0.0005, 0.00025]
-  },
-  cyber: {
-    name: 'Cyber Neon',
-    toast: '⚡ フィルター: Cyber Neon・シンセウェイブ',
-    className: 'filter-cyber',
-    chromaOffset: [0.0016, 0.0008]
-  },
-  vhs: {
-    name: '80s VHS',
-    toast: '📼 フィルター: 80s VHSビデオ・走査線',
-    className: 'filter-vhs',
-    chromaOffset: [0.0028, 0.0014]
-  },
-  nostalgia: {
-    name: 'Tokyo 1989',
-    toast: '🎞️ フィルター: Tokyo 1989・シティポップフィルム',
-    className: 'filter-nostalgia',
-    chromaOffset: [0.0008, 0.0004]
-  },
-  static: {
-    name: 'Static TV',
-    toast: '📺 フィルター: Static TV・アナログ砂嵐ノイズ',
-    className: 'filter-static',
-    chromaOffset: [0.0036, 0.0018]
-  },
-  glitch: {
-    name: 'Cyber Glitch',
-    toast: '⚡ フィルター: Cyber Glitch・走査線グリッチ乱れ',
-    className: 'filter-glitch',
-    chromaOffset: [0.0042, 0.0021]
-  },
-  arcade: {
-    name: 'CRT Arcade',
-    toast: '📺 フィルター: CRT Arcade・ゲーセンブラウン管',
-    className: 'filter-arcade',
-    chromaOffset: [0.0034, 0.0017]
-  },
-  tokyo_static: {
-    name: "Tokyo '89 Static",
-    toast: '🎞️📺 フィルター: Tokyo 1989 + Static TV・哀愁フィルム砂嵐',
-    className: 'filter-tokyo-static',
-    chromaOffset: [0.0022, 0.0011]
-  },
-  glitch_arcade: {
-    name: 'Arcade Glitch',
-    toast: '🕹️⚡ フィルター: Glitch + CRT Arcade・ゲーセン電脳グリッチ',
-    className: 'filter-glitch-arcade',
-    chromaOffset: [0.0048, 0.0024]
-  }
-};
+export { FILTER_CONFIG } from './filters.js';
 
 export function applyFilter(filterKey) {
-  state.screenFilter = filterKey;
-  const cfg = FILTER_CONFIG[filterKey] || FILTER_CONFIG.none;
+  const key = Object.hasOwn(FILTER_CONFIG, filterKey) ? filterKey : 'none';
+  state.screenFilter = key;
+  const cfg = FILTER_CONFIG[key];
   const layer = document.getElementById('screen-filter-layer');
   if (layer) {
     layer.className = cfg.className;
@@ -114,7 +62,8 @@ export function applyFilter(filterKey) {
     chromaEffect.offset.set(cfg.chromaOffset[0], cfg.chromaOffset[1]);
   }
   document.querySelectorAll('.filter-btn').forEach(btn => {
-    btn.classList.toggle('pill-active', btn.dataset.filter === filterKey);
+    btn.classList.toggle('pill-active', btn.dataset.filter === key);
+    btn.setAttribute('aria-pressed', String(btn.dataset.filter === key));
   });
 }
 
@@ -128,7 +77,7 @@ export const LOCATION_META = {
   },
   shinjuku: {
     icon: '🏢', short: '新宿',
-    title: 'SHINJUKU MIDNIGHT', sub: '新宿・歌舞伎町＆都庁ルートへ移動中...',
+    title: 'SHINJUKU MIDNIGHT', sub: '新宿4.8km・西新宿〜中央公園〜歌舞伎町へ移動中...',
     toast: '🏙️ 新宿ナイトクルーズに到着',
     btnClasses: ['border-pink-400/60', 'shadow-pink-500/20']
   },
@@ -326,8 +275,6 @@ export function initControls() {
     document.querySelectorAll('.speed-readout-label').forEach(el => {
       el.textContent = `${val} KM/H`;
     });
-    const spdEl = document.getElementById('speed-readout');
-    if (spdEl) spdEl.textContent = String(val);
     if (notify) showToast(`⚡ 巡航速度: ${val} km/h`);
   }
 
@@ -589,7 +536,7 @@ export function initControls() {
     if (e.key.toLowerCase() === 'l') applyLocation(nextLocation(state.location), true);
     else if (e.key.toLowerCase() === 'm') { state.isRadioOn ? turnRadioOff() : turnRadioOn(state.radioBand); }
     else if (e.key.toLowerCase() === 'f') {
-      const keys = ['cyber', 'vhs', 'static', 'glitch', 'nostalgia', 'arcade', 'tokyo_static', 'glitch_arcade', 'none'];
+      const keys = FILTER_ORDER;
       const nextIdx = (keys.indexOf(state.screenFilter) + 1) % keys.length;
       const nextKey = keys[nextIdx];
       applyFilter(nextKey);

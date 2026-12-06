@@ -18,15 +18,20 @@ import {
   addBoxToGeoList,
   addCylinderToGeoList
 } from './materials.js';
+import { state } from './state.js';
+import { shinjukuSectionAt, placeInShinjuku, wrapShinjuku, SHINJUKU_SECTIONS } from './shinjukuSections.js';
+import { shinjukuLandmarks, updateShinjukuLandmarks } from './shinjukuLandmarks.js';
 import { scene } from './graphics.js';
 
 export const shinjukuGroup = new THREE.Group();
 shinjukuGroup.visible = false;
 scene.add(shinjukuGroup);
+shinjukuGroup.add(shinjukuLandmarks);
 
 function wrapZ(obj, dz, span = CONFIG.LOOP_DEPTH, frontLimit = 46) {
-  obj.position.z += dz;
-  if (obj.position.z > frontLimit) obj.position.z -= span;
+  if (obj.userData.streetZ === undefined) obj.userData.streetZ = obj.position.z;
+  // 距離から復元するためエリア再入場時も街区と交差点が同期する。
+  obj.position.z = frontLimit - ((frontLimit - obj.userData.streetZ - state.lapDistance) % span + span) % span;
 }
 
 // 歩道テクスチャ＆マテリアル
@@ -147,7 +152,10 @@ function createPedSignal() {
 
 // 新宿交差点（交差道路開口＆側道アスファルト・側道歩道・街灯・横断歩道・3灯＆歩行者信号機・郵便ポスト・電話ボックス・青看板）
 export const shinjukuIntersections = [];
-const crossNames = ['新宿大ガード東', '歌舞伎町入口', '西新宿二丁目', '靖国通り'];
+const districtSignMats = SHINJUKU_SECTIONS.map(section => new THREE.MeshBasicMaterial({
+  map: createSignTexture(section.name, '#0c3f8a', '#ffffff', '#ffffff', false),
+  side: THREE.DoubleSide, toneMapped: false
+}));
 for (let i = 0; i < 4; i++) {
   const g = new THREE.Group();
 
@@ -260,15 +268,14 @@ for (let i = 0; i < 4; i++) {
   g.add(mb, pb);
 
   // 5. 交差点名青看板（スチール裏面フレーム付きで全角度対応）
-  const signTex = createSignTexture(crossNames[i], '#0c3f8a', '#ffffff', '#ffffff', false);
   const signBack = new THREE.Mesh(new THREE.BoxGeometry(5.7, 1.3, 0.12), sharedMat.steel);
   signBack.position.set(5.6, 7.15, -3.16);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.25), new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide, toneMapped: false }));
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.25), districtSignMats[0]);
   sign.position.set(5.6, 7.15, -3.09);
   g.add(signBack, sign);
 
   g.position.z = -i * 120 - 30;
-  g.userData = { lights, pedLights, phaseOffset: i * 2.5 };
+  g.userData = { lights, pedLights, phaseOffset: i * 2.5, districtSign: sign };
   shinjukuGroup.add(g);
   shinjukuIntersections.push(g);
 }
@@ -633,6 +640,7 @@ for (let b = 0; b < 4; b++) {
 
       fg.position.set(side * (17.2 + fw / 2), 0, z);
       shinjukuGroup.add(fg);
+      fg.userData.commercial = true;
       shinjukuBuildings.push(fg);
 
       // 中景オフィスビル（街区あたり2棟、交差点を完全に避けて配置）
@@ -1029,10 +1037,26 @@ export function updateShinjuku(dt, elapsed, dz, beatEnergy, now) {
   // すべての街区歩道・建造物・交差点を同一基準（LOOP_DEPTH=480, WRAP_LIMIT=60）で完全同期ラップ
   // （交差点の滑りや街区とのズレ・干渉を完全排除し、交差点位置を街区に恒久固定）
   for (let i = 0; i < shinjukuSidewalkBlocks.length; i++) wrapZ(shinjukuSidewalkBlocks[i], dz, CONFIG.LOOP_DEPTH, WRAP_LIMIT);
-  for (let i = 0; i < shinjukuBuildings.length; i++) wrapZ(shinjukuBuildings[i], dz, CONFIG.LOOP_DEPTH, WRAP_LIMIT);
+  for (let i = 0; i < shinjukuBuildings.length; i++) {
+    const building = shinjukuBuildings[i];
+    wrapZ(building, dz, CONFIG.LOOP_DEPTH, WRAP_LIMIT);
+    const district = shinjukuSectionAt(state.lapDistance - building.position.z);
+    // 公園は左側を開き、西新宿では商業ビルを抑えてオフィス街を見せる。
+    building.visible = !(district.key === 'park' && building.position.x < 0)
+      && !(district.key === 'west' && building.userData.commercial);
+    // 駅・シネマ・高架の設置街区では沿道建物を退ける。
+    const d = state.lapDistance - building.position.z;
+    const courseD = wrapShinjuku(d);
+    if (building.position.x > 0 && ((courseD > 2080 && courseD < 2240)
+      || (courseD > 2940 && courseD < 3070))) building.visible = false;
+    if (building.position.x < 0 && courseD > 3880 && courseD < 4050) building.visible = false;
+    if (courseD > 4490 && courseD < 4570) building.visible = false;
+  }
   for (let i = 0; i < shinjukuIntersections.length; i++) {
     const inter = shinjukuIntersections[i];
     wrapZ(inter, dz, CONFIG.LOOP_DEPTH, WRAP_LIMIT);
+    const section = shinjukuSectionAt(state.lapDistance - inter.position.z);
+    inter.userData.districtSign.material = districtSignMats[SHINJUKU_SECTIONS.indexOf(section)];
     const cyc = (elapsed + inter.userData.phaseOffset) % 10;
     const phase = cyc < 5.5 ? 'g' : (cyc < 7.0 ? 'y' : 'r');
     for (const L of inter.userData.lights) {
@@ -1047,16 +1071,21 @@ export function updateShinjuku(dt, elapsed, dz, beatEnergy, now) {
       }
     }
   }
-  wrapZ(kabukiArch, dz, CONFIG.LOOP_DEPTH, WRAP_LIMIT);
-  wrapZ(visionBuilding, dz, CONFIG.LOOP_DEPTH, WRAP_LIMIT);
-  wrapZ(godzillaPlaza, dz, CONFIG.LOOP_DEPTH, WRAP_LIMIT);
-  wrapZ(tocho, dz, CONFIG.LOOP_DEPTH, WRAP_LIMIT);
-  wrapZ(cocoon, dz, CONFIG.LOOP_DEPTH, WRAP_LIMIT);
+  placeInShinjuku(tocho, 570, state.lapDistance, 160);
+  placeInShinjuku(cocoon, 810, state.lapDistance, 120);
+  placeInShinjuku(visionBuilding, 3000, state.lapDistance);
+  placeInShinjuku(kabukiArch, 3460, state.lapDistance);
+  placeInShinjuku(godzillaPlaza, 3960, state.lapDistance, 140);
+  updateShinjukuLandmarks(state.lapDistance, elapsed);
 
   // 歩行者アニメーション（手足の交互スイング＆自然な歩行ピッチ）
   for (let i = 0; i < pedestrians.length; i++) {
     const p = pedestrians[i];
-    p.position.z += dz + p.userData.dir * p.userData.walkSpeed * dt;
+    if (p.userData.streetZ === undefined) p.userData.streetZ = p.position.z;
+    p.position.z = 60 - ((60 - p.userData.streetZ - state.lapDistance
+      - p.userData.dir * p.userData.walkSpeed * elapsed) % CONFIG.LOOP_DEPTH + CONFIG.LOOP_DEPTH) % CONFIG.LOOP_DEPTH;
+    const district = shinjukuSectionAt(state.lapDistance - p.position.z);
+    p.visible = district.key !== 'park' || p.position.x > 0;
     const walkPhase = elapsed * p.userData.walkSpeed * 3.8 + p.userData.phase;
     const swing = Math.sin(walkPhase);
 
