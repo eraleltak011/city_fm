@@ -28,6 +28,7 @@ import {
 } from './environment.js';
 import { updateBayshore } from './bayshore.js';
 import { updateShinjuku, updateShinjukuVision } from './shinjuku.js';
+import { updateAtami } from './atami.js';
 import { updateTraffic, trafficCars } from './traffic.js';
 import { rainSystem, updateEvents } from './events.js';
 import { radioState } from './radio.js';
@@ -231,6 +232,8 @@ function animate() {
   // 5. ロケーション別オブジェクト更新
   if (state.location === 'bayshore') {
     updateBayshore(dt, elapsed, dz);
+  } else if (state.location === 'atami') {
+    updateAtami(dt, elapsed, dz);
   } else {
     updateShinjuku(dt, elapsed, dz, state.beatEnergy, now);
   }
