@@ -34,6 +34,7 @@ import { updateAtami, getAtamiSectionLabel, atamiMoonRoad } from './atami.js';
 import { updateSapporo, getSapporoSectionLabel } from './sapporo.js';
 import { updateTraffic, trafficCars } from './traffic.js';
 import { rainSystem, snowSystem, updateEvents } from './events.js';
+import { skylineNoCurveMeshes } from './bayshoreSkyline.js';
 import { setRadioMuffle } from './radio.js';
 import { updateTunnelFx, getTunnelProgress } from './tunnelFx.js';
 import { radioState } from './radio.js';
@@ -54,7 +55,7 @@ import {
 // 空間曲率シェーダーの注入
 applyWorldCurvature(
   scene,
-  [skyDome, starField, retroSun, waterPlane, rainSystem, snowSystem, atamiMoonRoad],
+  [skyDome, starField, retroSun, waterPlane, rainSystem, snowSystem, atamiMoonRoad, ...skylineNoCurveMeshes],
   Object.values(signalMats)
 );
 
