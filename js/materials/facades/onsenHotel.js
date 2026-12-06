@@ -1,6 +1,6 @@
 // 読み込み時には何も生成しない（呼ばれたときだけ作る）。元の js/materials.js から行範囲ごとに移した。
 import * as THREE from 'three';
-import { paintLitWindow, createFacadeSpecMap, finishFacadeTexture } from '../facade.js';
+import { paintLitWindow, createFacadeSpecMap, finishFacadeTexture, enableWindowLife } from '../facade.js';
 
 // 熱海：昭和の温泉ホテル（磁器タイルの外壁・各階の手すり帯・障子越しの暖かい灯り・カーテン・TVの青い光）
 export function createOnsenHotelMaterial(accentHex) {
@@ -69,6 +69,7 @@ export function createOnsenHotelMaterial(accentHex) {
   }
   const tex = finishFacadeTexture(c);
   const spec = createFacadeSpecMap(512, glass, 0.85, 0.08);
+  enableWindowLife(tex, glass);
   return new THREE.MeshStandardMaterial({
     color: 0x1e1814,
     emissive: new THREE.Color(0xffffff),

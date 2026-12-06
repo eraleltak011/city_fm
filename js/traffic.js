@@ -3,9 +3,10 @@
 // =========================================================================
 
 import * as THREE from 'three';
-import { CONFIG } from './config.js';
+import { CONFIG, MOODS } from './config.js';
 import { sharedMat, makeHDRNeonMat, mergeGeos } from './materials.js';
 import { scene } from './graphics.js';
+import { addRoadLight } from './roadGlow.js';
 import { state } from './state.js';
 import { wheelArchBody, slopedCabin, cabinFrame } from './vehicleGeometry.js';
 import { roundedBox, modelMats, createVehiclePaint, addVehicleCoachwork, batchStaticModelParts } from './modelDetails.js';
@@ -38,6 +39,27 @@ function createLightPoolTexture(kind) {
       ctx.fillRect(-75, 0, 150, 76);
       ctx.restore();
     }
+  } else if (kind === 'playerBeam') {
+    // 自車の近くから見下ろすので、縁が見えないよう全周を減衰させる。
+    // 上端 = 車両側。直近は暗く、数m先から左右2灯が重なって伸びる。
+    for (const lx of [44, 84]) {
+      ctx.save();
+      ctx.translate(lx, 30);
+      ctx.scale(1, 3.1);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 40);
+      g.addColorStop(0, 'rgba(255, 255, 255, 0.8)');
+      g.addColorStop(0.45, 'rgba(255, 255, 255, 0.3)');
+      g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(-44, -10, 88, 82);
+      ctx.restore();
+    }
+    ctx.globalCompositeOperation = 'destination-out';
+    const fade = ctx.createLinearGradient(0, 0, 0, 34);
+    fade.addColorStop(0, 'rgba(0, 0, 0, 1)');
+    fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, 128, 34);
   } else {
     ctx.save();
     ctx.translate(64, 128);
@@ -56,10 +78,18 @@ const headBeamMat = new THREE.MeshBasicMaterial({
   color: 0xdff6ff, alphaMap: createLightPoolTexture('beam'), transparent: true, opacity: 0.32,
   depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
 });
+const playerBeamMat = new THREE.MeshBasicMaterial({
+  color: 0xeaf6ff, alphaMap: createLightPoolTexture('playerBeam'), transparent: true, opacity: 0.38,
+  depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
+});
 const tailPoolMat = new THREE.MeshBasicMaterial({
   color: 0xff2255, alphaMap: createLightPoolTexture('tail'), transparent: true, opacity: 0.4,
   depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
 });
+
+// 自車のテールは追従視点のすぐ前に来るので、他車より控えめにする。
+const playerTailPoolMat = tailPoolMat.clone();
+playerTailPoolMat.opacity = 0.2;
 
 export const trafficCars = [];
 export const carBodyColors = [
@@ -249,10 +279,11 @@ function createSpokeGeometry(r) {
   return mergeGeos(parts);
 }
 
-export function createTrafficCar(index) {
+export function createTrafficCar(index, opts = {}) {
   // 0: セダン, 1: クーペ, 2: タクシー, 3: ボックスバン, 4: 高速バス, 5: 大型トラック
-  const type = index % 6;
-  let laneIdx = index % 4 >= 2 ? 3 : 0;
+  const isPlayer = !!opts.isPlayer;
+  const type = opts.type ?? index % 6;
+  let laneIdx = isPlayer ? 0 : (index % 4 >= 2 ? 3 : 0);
   let isOncoming = laneIdx >= 2;
 
   // 日本仕様（左側通行）：
@@ -286,7 +317,7 @@ export function createTrafficCar(index) {
   const frontZ = isOncoming ? bL / 2 + 0.03 : -bL / 2 - 0.03;
   const rearZ = -frontZ;
 
-  const bodyColor = type === 2 ? 0xf5c828 : carBodyColors[index % carBodyColors.length];
+  const bodyColor = opts.bodyColor ?? (type === 2 ? 0xf5c828 : carBodyColors[index % carBodyColors.length]);
   const paintMat = createVehiclePaint(bodyColor);
 
   // -------------------------------------------------------------
@@ -544,7 +575,13 @@ export function createTrafficCar(index) {
     g.add(hlL2, hlR2);
   }
 
-  if (isOncoming) {
+  if (isPlayer) {
+    // 自車の前方を照らすロービーム（車両側を手前に向ける）
+    const beam = new THREE.Mesh(new THREE.PlaneGeometry(bW * 2.1, 20), playerBeamMat);
+    beam.rotation.set(-Math.PI / 2, 0, Math.PI);
+    beam.position.set(0, 0.05, frontZ - 10);
+    g.add(beam);
+  } else if (isOncoming) {
     // 対向車の路面ヘッドライト光束
     const beam = new THREE.Mesh(
       new THREE.PlaneGeometry(bW * 1.6, 13),
@@ -585,11 +622,11 @@ export function createTrafficCar(index) {
 
   // 路面の赤いテール反射グロー
   const tailGlow = new THREE.Mesh(
-    new THREE.PlaneGeometry(bW * 1.5, 5.8),
-    tailPoolMat
+    new THREE.PlaneGeometry(bW * (isPlayer ? 1.2 : 1.5), isPlayer ? 3.6 : 5.8),
+    isPlayer ? playerTailPoolMat : tailPoolMat
   );
   tailGlow.rotation.x = -Math.PI / 2;
-  tailGlow.position.set(0, 0.04, rearZ + (isOncoming ? -2.8 : 2.8));
+  tailGlow.position.set(0, 0.04, rearZ + (isOncoming ? -2.8 : (isPlayer ? 1.7 : 2.8)));
 
   // 左右ウインカー
   const blinkW = 0.24;
@@ -603,6 +640,16 @@ export function createTrafficCar(index) {
   // テール・左右ウインカーは頂点カラーで光らせる1メッシュ（描画1回）にまとめる
   const lamps = buildRearLamps(tailParts, blinkL, blinkR);
   g.add(plate, tailGlow, lamps.mesh);
+
+  // 濡れた路面への映り込み：前を走る車はテール（ブレーキで明るく）、対向車はヘッドライト
+  if (!isPlayer) {
+    if (isOncoming) {
+      for (const s of [-1, 1]) addRoadLight(g, s * hlSpread, hlY, frontZ, 0xdff8ff, { strength: 0.85 });
+    } else {
+      const tailLevel = (out) => { out.copy(TAIL_COLOR); return lamps.levels[0] / 1.75; };
+      for (const s of [-1, 1]) addRoadLight(g, s * tailW * 0.38, tailY, rearZ, 0xff2244, { colorFn: tailLevel, strength: 0.7 });
+    }
+  }
 
   // 速度設定（車種に応じた速度レンジ：大型車は落ち着いた重低速、クーペは俊足）
   let baseSpeed = 22;
@@ -632,6 +679,8 @@ export function createTrafficCar(index) {
     width: bW,
     laneIdx,
     targetLaneIdx: laneIdx,
+    steerX: CONFIG.LANE_X[laneIdx],
+    vx: 0,
     isOncoming,
     baseSpeed,
     speed: baseSpeed,
@@ -659,6 +708,10 @@ export function createTrafficCar(index) {
 for (let i = 0; i < CONFIG.TRAFFIC_COUNT; i++) {
   trafficCars.push(createTrafficCar(i));
 }
+
+// 自車：パールホワイトの80sスポーツクーペ（追従・横・俯瞰の視点で映る。運転席視点では隠す）
+export const playerCar = createTrafficCar(1, { isPlayer: true, type: 1, bodyColor: 0xeeece6 });
+playerCar.position.set(CONFIG.LANE_X[0], 0.02, PLAYER_Z);
 
 const spokeBatches = [];
 for (const [r, wheels] of spokeWheels) {
@@ -723,6 +776,7 @@ export function updatePlayerDriving(dt) {
       && canReturnToCruising(playerVehicle, 0, trafficCars)) target = 0;
     if (target !== state.laneIndex) {
       state.laneIndex = target;
+      state.laneSignalLead = 0.6;
       state.autoEvadeCooldown = 3;
       playerVehicle.userData.targetLaneIdx = target;
     }
@@ -771,6 +825,8 @@ function respawnCar(car, index, behindPlayer) {
     z -= 25;
   }
   car.position.set(CONFIG.LANE_X[lane], 0.02, z);
+  data.steerX = CONFIG.LANE_X[lane];
+  data.vx = 0;
   car.rotation.y = 0;
   car.rotation.z = 0;
   data.laneIdx = lane;
@@ -789,6 +845,12 @@ function respawnCar(car, index, behindPlayer) {
 }
 
 export function updateTraffic(dt, elapsed, speedMps, playerZ = PLAYER_Z) {
+  // 昼は乾いた路面。車両の光束も街灯のroadGlowと揃えて消す。
+  const daylight = !!MOODS[state.mood].daylight;
+  headBeamMat.opacity = daylight ? 0 : 0.32;
+  playerBeamMat.opacity = daylight ? 0 : 0.38;
+  tailPoolMat.opacity = daylight ? 0 : 0.4;
+  playerTailPoolMat.opacity = daylight ? 0 : 0.2;
   syncPlayer(speedMps);
   playerVehicle.position.z = playerZ;
   const blinkOn = Math.floor(elapsed * 2.5) % 2 === 0;
@@ -844,13 +906,19 @@ export function updateTraffic(dt, elapsed, speedMps, playerZ = PLAYER_Z) {
     if (car.position.z > 55) respawnCar(car, i, false);
     else if (!data.isOncoming && car.position.z < -700) respawnCar(car, i, true);
 
+    // 自車と同じS字の車線変更（平滑化したハンドル目標に臨界減衰ばねで追従）。
     const targetX = CONFIG.LANE_X[data.targetLaneIdx];
-    const moveDx = data.signalLead > 0 ? 0 : targetX - car.position.x;
-    car.position.x += moveDx * Math.min(1, dt * 1.8);
-    car.rotation.y = moveDx * (data.isOncoming ? -0.022 : 0.022);
-    car.rotation.z = -moveDx * 0.016;
-    if (data.signalLead === 0 && Math.abs(targetX - car.position.x) < 0.06) {
+    if (data.signalLead === 0) data.steerX += (targetX - data.steerX) * Math.min(1, dt * 3);
+    const ax = 9 * (data.steerX - car.position.x) - 6 * data.vx;
+    data.vx += ax * dt;
+    car.position.x += data.vx * dt;
+    // 車首は横移動の向きへ（進行方向に対する横速度の角度）、車体は横加速度と逆へ傾ける。
+    car.rotation.y = (data.isOncoming ? 1 : -1) * Math.atan(data.vx / Math.max(6, data.speed)) * 0.6;
+    car.rotation.z = Math.max(-0.05, Math.min(0.05, ax * 0.006));
+    if (data.signalLead === 0 && Math.abs(targetX - car.position.x) < 0.06 && Math.abs(data.vx) < 0.2) {
       car.position.x = targetX;
+      data.steerX = targetX;
+      data.vx = 0;
       data.laneIdx = data.targetLaneIdx;
       car.rotation.y = 0;
       car.rotation.z = 0;
@@ -873,5 +941,47 @@ export function updateTraffic(dt, elapsed, speedMps, playerZ = PLAYER_Z) {
     }
     car.updateMatrix();
   }
+  updatePlayerCar(dt, elapsed, playerZ, blinkOn);
   updateSpokes();
+}
+
+// 自車の姿勢：加減速でノーズが沈む／浮く、車線変更の横加速度でロール。
+// どちらもサスペンションを模した減衰ばねで、わずかに揺り返す。
+const suspension = { pitch: 0, pitchVel: 0, roll: 0, rollVel: 0, prevSpeed: -1, accel: 0 };
+function updatePlayerCar(dt, elapsed, playerZ, blinkOn) {
+  const car = playerCar;
+  const data = car.userData;
+  const visible = state.cameraMode !== 'cockpit';
+  car.visible = visible;
+  if (visible !== data.detailVisible) {
+    data.detailVisible = visible; // スポーク（InstancedMesh）も一緒に隠す
+    for (let d = 0; d < data.detailMeshes.length; d++) data.detailMeshes[d].visible = visible;
+  }
+  const speed = playerVehicle.userData.speed;
+  if (suspension.prevSpeed < 0) suspension.prevSpeed = speed;
+  const longAccel = (speed - suspension.prevSpeed) / Math.max(dt, 1e-3);
+  suspension.prevSpeed = speed;
+  suspension.accel += (longAccel - suspension.accel) * Math.min(1, dt * 6);
+  if (!visible) return;
+
+  const pitchTarget = Math.max(-0.028, Math.min(0.018, suspension.accel * 0.004));
+  const rollTarget = Math.max(-0.045, Math.min(0.045, state.carAX * 0.005));
+  suspension.pitchVel += ((pitchTarget - suspension.pitch) * 70 - suspension.pitchVel * 10) * dt;
+  suspension.pitch += suspension.pitchVel * dt;
+  suspension.rollVel += ((rollTarget - suspension.roll) * 70 - suspension.rollVel * 10) * dt;
+  suspension.roll += suspension.rollVel * dt;
+
+  const roadBuzz = Math.sin(elapsed * 17.3) * Math.sin(elapsed * 5.1) * 0.004 * Math.min(1, speed / 40);
+  car.position.set(state.carX, 0.02 + roadBuzz, playerZ);
+  car.rotation.set(suspension.pitch, -Math.atan(state.carVX / Math.max(6, speed)) * 0.6, suspension.roll);
+
+  if (data.wheels) for (let w = 0; w < data.wheels.length; w++) {
+    const wheel = data.wheels[w];
+    wheel.rotation.x = (wheel.rotation.x + speed * dt / wheel.userData.radius) % (Math.PI * 2);
+  }
+  const signalling = state.laneIndex !== state.drivingLaneIndex;
+  const right = CONFIG.LANE_X[state.laneIndex] > state.carX;
+  setRearLamps(data.lamps, suspension.accel < -1.2 ? 2.6 : 1.75,
+    signalling && !right && blinkOn ? 2.8 : 0.08, signalling && right && blinkOn ? 2.8 : 0.08);
+  car.updateMatrix();
 }

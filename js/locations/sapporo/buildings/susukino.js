@@ -1,5 +1,6 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { addRooftopSilhouette } from '../../../modelDetails.js';
 
 export function buildNeonFactory(ctx) {
   const {
@@ -53,6 +54,7 @@ export function buildNeonFactory(ctx) {
     g.add(vs);
     const steelGeos = [];
     [0.2, 0.8].forEach(f => addBoxToGeoList(steelGeos, 1.0, 0.1, 0.1, faceX - side * 0.45, 3 + f * vh, w / 2 - 0.3));
+    if (i % 4 !== 1) addRooftopSilhouette(steelGeos, d - 1, w - 1, h + 0.45, i * 3 + (side > 0 ? 2 : 0));
     g.add(new THREE.Mesh(mergeGeos(steelGeos), sharedMat.steel));
 
     // ネオン管の縁取り（屋上と道路側の角）＋屋上の雪

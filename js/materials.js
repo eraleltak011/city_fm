@@ -19,6 +19,7 @@ export { createBayshoreBuildingMaterial } from './materials/facades/bayshoreHote
 export { createOnsenHotelMaterial } from './materials/facades/onsenHotel.js';
 export { createShinjukuCommercialMaterial } from './materials/facades/shinjukuCommercial.js';
 export { createOfficeTowerMaterial } from './materials/facades/officeTower.js';
+export { updateWindowLife } from './materials/facade.js';
 export { createRooftopAdTexture, rooftopAdPresets } from './materials/rooftopAds.js';
 
 // 共有インスタンス（元と同じ評価タイミングで1回だけ作る）
