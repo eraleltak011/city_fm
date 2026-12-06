@@ -1,9 +1,10 @@
 // =========================================================================
-// 周回サーキット空間曲率エンジン（お台場・新宿・熱海のS字カーブ＆起伏）
+// 周回サーキット空間曲率エンジン（お台場・新宿・熱海・札幌のS字カーブ＆起伏）
 // =========================================================================
 
 import { computeBayshoreCurvature, BAYSHORE_LAP } from './bayshoreSections.js';
 import { computeAtamiCurvature, ATAMI_LAP } from './atamiSections.js';
+import { computeSapporoCurvature, SAPPORO_LAP } from './sapporoSections.js';
 
 import { computeShinjukuCurvature, SHINJUKU_LAP } from './shinjukuSections.js';
 
@@ -20,6 +21,9 @@ export function computeCourseCurvature(lapProgress, locKey) {
   } else if (locKey === 'atami') {
     // 熱海：セクション（温泉街・港・サンビーチ・錦ヶ浦のワインディング・ニューアカオ・海岸線）駆動の曲率
     return computeAtamiCurvature(lapProgress * ATAMI_LAP);
+  } else if (locKey === 'sapporo') {
+    // 札幌：セクション（駅前通・大通公園・すすきの・豊平橋・北3条通・北大通）駆動の曲率
+    return computeSapporoCurvature(lapProgress * SAPPORO_LAP);
   } else {
     return computeShinjukuCurvature(lapProgress * SHINJUKU_LAP);
   }

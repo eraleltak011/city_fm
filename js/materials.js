@@ -9,6 +9,18 @@ import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js'
 export function mergeGeos(geoList) {
   if (!geoList || geoList.length === 0) return null;
   if (geoList.length === 1) return geoList[0];
+  // インデックス有無が混在（Box＋Extrude/Icosahedron 等）するとマージできないため非インデックスに揃える
+  const hasIndexed = geoList.some(g => g.index !== null);
+  const hasNonIndexed = geoList.some(g => g.index === null);
+  if (hasIndexed && hasNonIndexed) {
+    for (let i = 0; i < geoList.length; i++) {
+      if (geoList[i].index !== null) {
+        const flat = geoList[i].toNonIndexed();
+        geoList[i].dispose();
+        geoList[i] = flat;
+      }
+    }
+  }
   const merged = BufferGeometryUtils.mergeGeometries(geoList, false);
   for (let i = 0; i < geoList.length; i++) {
     geoList[i].dispose();

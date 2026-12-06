@@ -10,6 +10,7 @@ import { updateSkyTexture, updateCelestial, waterPlane, roadMat } from './enviro
 import { bayshoreGroup } from './bayshore.js';
 import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
 import { atamiGroup, setAtamiWet } from './atami.js';
+import { sapporoGroup } from './sapporo.js';
 import { radioState, updateRadioHUD, turnRadioOn, turnRadioOff, tuneStation, playStaticNoise } from './radio.js';
 import { rainSystem, snowSystem } from './events.js';
 
@@ -67,7 +68,7 @@ export function applyFilter(filterKey) {
   });
 }
 
-// エリア定義（切替順：お台場 → 新宿 → 熱海 → お台場）
+// エリア定義（切替順：お台場 → 新宿 → 熱海 → 札幌 → お台場）
 export const LOCATION_META = {
   bayshore: {
     icon: '🌉', short: 'お台場',
@@ -86,9 +87,15 @@ export const LOCATION_META = {
     title: 'ATAMI RESORT 1989', sub: '国道135号・熱海サンビーチ＆温泉街へ移動中...',
     toast: '♨️ 熱海オーシャンクルーズに到着',
     btnClasses: ['border-amber-400/60', 'shadow-amber-500/20']
+  },
+  sapporo: {
+    icon: '❄️', short: '札幌',
+    title: 'SAPPORO WINTER 1989', sub: '札幌駅前通・大通公園＆すすきのへ移動中...',
+    toast: '❄️ 札幌スノーナイトクルーズに到着',
+    btnClasses: ['border-sky-300/60', 'shadow-sky-400/20']
   }
 };
-export const LOCATION_ORDER = ['bayshore', 'shinjuku', 'atami'];
+export const LOCATION_ORDER = ['bayshore', 'shinjuku', 'atami', 'sapporo'];
 export function nextLocation(current) {
   const idx = LOCATION_ORDER.indexOf(current);
   return LOCATION_ORDER[(idx + 1) % LOCATION_ORDER.length];
@@ -101,6 +108,7 @@ export function commitLocation(locKey) {
   bayshoreGroup.visible = locKey === 'bayshore';
   shinjukuGroup.visible = locKey === 'shinjuku';
   atamiGroup.visible = locKey === 'atami';
+  sapporoGroup.visible = locKey === 'sapporo';
   waterPlane.visible = locKey === 'bayshore' || locKey === 'atami';
   state.lapDistance = 0;
   state.lapCount = 1;
