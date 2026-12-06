@@ -28,7 +28,8 @@ export function buildMaritimeMuseum({ group }, palette) {
   addMerged(g, walls, palette.ivory); addMerged(g, windows, palette.window);
   addMerged(g, trim, palette.coral); addMerged(g, mast, sharedMat.silverMetal);
   addWaterfrontSign(g, 'MARITIME MUSEUM', 8.8, 26, -13.2);
-  g.position.x = 49;
+  // 芝浦の左海上。近い船の航路（x=-28〜-76）と対岸スカイラインの間。
+  g.position.x = -118;
   group.add(g);
   return g;
 }
