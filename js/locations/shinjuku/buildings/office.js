@@ -8,6 +8,7 @@ import {
   addBoxToGeoList
 } from '../../../materials.js';
 import { mergeStaticGroup, addRooftopSilhouette } from '../../../modelDetails.js';
+import { markDetail } from '../mobileLod.js';
 
 // スロット (b, s, side) のオフィスビルを1棟作る。i = b * 4 + s、z はスロットの位置。
 export function buildOfficeBuilding(ctx, { i, side, z }) {
@@ -117,6 +118,7 @@ export function buildOfficeBuilding(ctx, { i, side, z }) {
   bg.add(new THREE.Mesh(mergeGeos(roofKit), sharedMat.hvacBox));
 
   mergeStaticGroup(bg);
+  markDetail(bg, officeTowerMats);
   bg.position.set(side * 38, 0, z - 3);
   ctx.group.add(bg);
   ctx.buildings.push(bg);

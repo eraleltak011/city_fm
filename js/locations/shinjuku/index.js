@@ -18,6 +18,10 @@ import { buildVision, drawVision } from './landmarks/vision.js';
 import { buildTowers } from './landmarks/towers.js';
 import { buildSideStreets, updateSideStreets } from './sideStreets.js';
 import { buildFootbridges, updateFootbridges } from './footbridges.js';
+import { MOBILE_LOD } from './mobileLod.js';
+
+// 3Dビジョンの描き直し間隔（ms）。スマホはキャンバス描画の負荷を下げる
+const VISION_INTERVAL = MOBILE_LOD ? 100 : 65;
 
 // 周回距離上の固定位置（m）と、後方へ抜けてから消すまでの距離
 const PLACE = {
@@ -92,7 +96,7 @@ export function updateShinjuku(city, dt, elapsed, dz, beatEnergy, now) {
   updatePedestrians(city.pedestrians, elapsed);
   updateGodzilla(city.godzilla, elapsed);
 
-  if (now - lastVisionTime > 65) {
+  if (now - lastVisionTime > VISION_INTERVAL) {
     updateVision(city, elapsed, beatEnergy);
     lastVisionTime = now;
   }

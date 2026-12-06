@@ -9,6 +9,7 @@ import { shinjukuSectionAt, wrapShinjuku, shinjukuLandmarkOccupies } from '../..
 import { wrapStreetZ } from '../streets.js';
 import { buildCommercialBuilding } from './commercial.js';
 import { buildOfficeBuilding } from './office.js';
+import { updateDetail } from '../mobileLod.js';
 
 const bCenters = [-90, -210, -330, -450];
 const bOffsets = [-32, -11, 11, 32];
@@ -50,5 +51,6 @@ export function updateRoadsideBuildings(buildings, dz, wrapLimit) {
     if (building.position.x < 0 && courseD > 3880 && courseD < 4050) building.visible = false;
     if (courseD > 4490 && courseD < 4570) building.visible = false;
     if (shinjukuLandmarkOccupies(courseD, building.position.x)) building.visible = false;
+    if (building.visible) updateDetail(building, -building.position.z);
   }
 }

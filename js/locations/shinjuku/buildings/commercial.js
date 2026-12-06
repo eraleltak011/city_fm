@@ -11,6 +11,7 @@ import {
 } from '../../../materials.js';
 import { shinjukuSignCatalog, signColorPalettes } from './signCatalog.js';
 import { addRoadLight } from '../../../roadGlow.js';
+import { markDetail } from '../mobileLod.js';
 
 // 新宿商業雑居ビルの屋上機器＆構造体（マージ結合用リストに登録）
 function buildCommercialRooftop(g, roofW, roofD, roofY, side, concGeos, steelGeos) {
@@ -268,6 +269,7 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
   }
 
   mergeStaticGroup(fg);
+  markDetail(fg, [...shinjukuShopMats, neonTrimCol]);
   // 袖看板と店先の灯りを濡れた路面に映す（路肩から映り込みを伸ばす）
   if (hasWallSign) addRoadLight(fg, signPosX, signY1, signZ1, pal1.border, { edge: true, strength: 0.75 });
   if (roofSignLight) addRoadLight(fg, roofSignLight.x, roofSignLight.y, 0, roofSignLight.color, { edge: true, strength: 0.7 });
