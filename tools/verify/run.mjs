@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+// =========================================================================
+// 挙動不変チェック：基準コミットと作業ツリーを同じ条件で動かして比較する
+//
+//   node tools/verify/run.mjs                 … HEAD と作業ツリーを比較
+//   node tools/verify/run.mjs --base main     … main と作業ツリーを比較
+//   node tools/verify/run.mjs --locations shinjuku,atami
+//   node tools/verify/run.mjs --run-only      … 作業ツリーを動かして結果を保存するだけ
+//   node tools/verify/run.mjs --fresh         … 基準の結果キャッシュを使わない
+//
+// 結果: tools/verify/out/report/report.md（差分画像は out/report/diffs/）
+// 終了コード: 一致 0 / 不一致 1 / 実行エラー 2
+// =========================================================================
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { runApp } from './lib/browser.mjs';
+import { buildScenario } from './lib/scenario.mjs';
+import { compareRuns } from './lib/compare.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(HERE, '../..');
+const OUT = path.join(HERE, 'out');
+
+function parseArgs(argv) {
+  const opts = { base: 'HEAD', locations: null, runOnly: false, fresh: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--base') opts.base = argv[++i];
+    else if (a === '--locations') opts.locations = argv[++i].split(',').map(s => s.trim()).filter(Boolean);
+    else if (a === '--run-only') opts.runOnly = true;
+    else if (a === '--fresh') opts.fresh = true;
+    else if (a === '-h' || a === '--help') { opts.help = true; }
+    else throw new Error(`不明な引数: ${a}`);
+  }
+  return opts;
+}
+
+const git = (...args) => execFileSync('git', args, { cwd: REPO, encoding: 'utf8' }).trim();
+
+// ハーネス自体（シナリオ・計測）が変わったら基準キャッシュも取り直す
+function harnessHash(locations) {
+  const h = crypto.createHash('sha1');
+  for (const f of fs.readdirSync(path.join(HERE, 'lib')).sort()) h.update(fs.readFileSync(path.join(HERE, 'lib', f)));
+  h.update(JSON.stringify(locations || 'all'));
+  return h.digest('hex').slice(0, 10);
+}
+
+// 基準コミットのアプリ部分（index.html / js / css）だけを取り出す
+function extractCommit(sha) {
+  const dir = path.join(OUT, 'src', sha);
+  if (fs.existsSync(path.join(dir, 'index.html'))) return dir;
+  fs.mkdirSync(dir, { recursive: true });
+  const tar = execFileSync('git', ['archive', sha, 'index.html', 'js', 'css'], { cwd: REPO });
+  execFileSync('tar', ['-x', '-C', dir], { input: tar });
+  return dir;
+}
+
+async function runInto(label, root, dir, steps) {
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  console.log(`[verify] ${label} を実行中…`);
+  const meta = await runApp({ root, outDir: dir, steps });
+  fs.writeFileSync(path.join(dir, 'label.txt'), label);
+  console.log(`[verify] ${label}: ${meta.frames} フレーム / ${(meta.scenarioMs / 1000).toFixed(1)}s`);
+  if (meta.errors.length) console.log(`[verify] ページのエラー ${meta.errors.length} 件（レポート参照）`);
+  return meta;
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  if (opts.help) {
+    console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 14).join('\n'));
+    return 0;
+  }
+  const steps = buildScenario({ locations: opts.locations });
+  const hh = harnessHash(opts.locations);
+  const currentDir = path.join(OUT, 'runs', 'working');
+  const dirty = git('status', '--porcelain', '--', 'index.html', 'js', 'css') !== '';
+  const headSha = git('rev-parse', '--short=12', 'HEAD');
+  const currentLabel = `作業ツリー（HEAD ${headSha}${dirty ? ' ＋未コミットの変更' : ''}）`;
+
+  if (opts.runOnly) {
+    await runInto(currentLabel, REPO, currentDir, steps);
+    console.log(`[verify] 保存先: ${path.relative(REPO, currentDir)}`);
+    return 0;
+  }
+
+  const baseSha = git('rev-parse', '--short=12', `${opts.base}^{commit}`);
+  const baseDir = path.join(OUT, 'runs', `${baseSha}-${hh}`);
+  const baseLabel = `${opts.base}（${baseSha}）`;
+  if (!opts.fresh && fs.existsSync(path.join(baseDir, 'meta.json'))) {
+    console.log(`[verify] 基準 ${baseLabel} はキャッシュを使います（--fresh で取り直し）`);
+  } else {
+    await runInto(baseLabel, extractCommit(baseSha), baseDir, steps);
+  }
+
+  await runInto(currentLabel, REPO, currentDir, steps);
+
+  const reportDir = path.join(OUT, 'report');
+  const { failed } = compareRuns({ baseDir, currentDir, reportDir, baseLabel, currentLabel });
+  console.log(`[verify] レポート: ${path.relative(REPO, path.join(reportDir, 'report.md'))}`);
+  console.log(failed === 0 ? '[verify] ✅ 一致（画像・シーンの状態とも差なし）' : `[verify] ❌ 不一致 ${failed} 件`);
+  return failed === 0 ? 0 : 1;
+}
+
+main().then(code => process.exit(code), err => {
+  console.error(`[verify] 実行エラー: ${err.stack || err.message}`);
+  process.exit(2);
+});
