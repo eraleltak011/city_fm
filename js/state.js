@@ -20,6 +20,10 @@ export const state = {
   drivingMode: 'cruise',
   actualSpeedMps: null, // 追従減速を反映したワールド速度
   carX: CONFIG.LANE_X[0],
+  carVX: 0, // 横方向の速度（S字の車線変更用）
+  carAX: 0, // 横方向の加速度（車体ロール用）
+  carSteerX: CONFIG.LANE_X[0], // ハンドル操作を表す平滑化した目標X
+  laneSignalLead: 0, // 車線変更前にウインカーだけ出す残り時間
   carRoll: 0,
   autoEvadeCooldown: 0,
   lapDistance: 0,

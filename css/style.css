@@ -97,6 +97,15 @@ input[type="range"].neon-slider::-webkit-slider-thumb {
   height: 20%;
   animation: scanlineRoll 4.2s linear infinite;
 }
+/* 昼は青・シアン・白の夏のシティポップ配色を鮮やかに残す。 */
+.daylight .filter-tokyo-static {
+  background: linear-gradient(180deg, rgba(15, 104, 199, 0.035), transparent 55%, rgba(0, 151, 173, 0.025));
+  backdrop-filter: contrast(108%) brightness(102%) saturate(116%);
+  -webkit-backdrop-filter: contrast(108%) brightness(102%) saturate(116%);
+  animation: none;
+}
+.daylight .filter-tokyo-static::before { opacity: 0.12; }
+.daylight .retro-vignette { opacity: 0.18; }
 .filter-tokyo-static::after {
   content: "TOKYO '89 // CH-03 TAPE-REC";
   position: absolute; top: max(1.2rem, env(safe-area-inset-top)); right: 1.5rem;

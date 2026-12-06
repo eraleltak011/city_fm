@@ -46,6 +46,16 @@ export function buildAtamiMaterials(ctx) {
     createOnsenHotelMaterial('#7ae7ff')
   ];
 
+  // 日中の自然色。夜の材質値はdaylight側で保存・復元する。
+  const dayColors = {
+    embankment: 0xbdcdd0, seawall: 0xe2ece8, hill: 0x348365,
+    sidewalk: 0xe9e2cc, palmTrunk: 0x98744e, palmFrond: 0x176b50,
+    pineFoliage: 0x21664d, stone: 0xb5c4c0, castleWall: 0xfff8e5,
+    castleRoof: 0x28665d, hotelBase: 0xf2f0de, houseDark: 0xd0c6ad,
+    shopWood: 0x8c6440, shopRoof: 0x486b70
+  };
+  for (const [key, color] of Object.entries(dayColors)) atamiMat[key].userData.daylight = { color };
+
   return {
     atamiMat,
     lanternMat,

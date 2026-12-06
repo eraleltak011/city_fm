@@ -55,6 +55,7 @@ export function buildCliffFactory(ctx) {
       new THREE.MeshStandardMaterial({ color: 0x0c1f16, roughness: 0.9, emissive: 0x03100a }),
       treeN
     );
+    trees.material.userData.daylight = { color: 0x2b7255 };
     for (let i = 0; i < treeN; i++) {
       const s = 0.8 + ((i * 29) % 10) * 0.05;
       dm.position.set(24 + ((i * 41) % 14), 30 + ((i * 13) % 5), -i * 7 - 3);

@@ -1,6 +1,6 @@
 // 読み込み時には何も生成しない（呼ばれたときだけ作る）。元の js/materials.js から行範囲ごとに移した。
 import * as THREE from 'three';
-import { paintLitWindow, createFacadeSpecMap, finishFacadeTexture } from '../facade.js';
+import { paintLitWindow, createFacadeSpecMap, finishFacadeTexture, enableWindowLife } from '../facade.js';
 
 // 新宿手前：1〜2F赤ちょうちん・ネオン店舗＋3F以上昭和雑居テナント窓マテリアル
 export function createShinjukuCommercialMaterial(accentHex) {
@@ -91,6 +91,7 @@ export function createShinjukuCommercialMaterial(accentHex) {
 
   const tex = finishFacadeTexture(c);
   const spec = createFacadeSpecMap(512, glass, 0.82, 0.12);
+  enableWindowLife(tex, glass);
   return new THREE.MeshStandardMaterial({
     color: 0x18132e,
     emissive: new THREE.Color(0xffffff),
