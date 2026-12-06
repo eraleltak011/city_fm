@@ -18,9 +18,11 @@ export const CONFIG = {
   ARCH_COUNT: 13,
   LOOP_DEPTH: 480,
   LAP_DISTANCE: 1680,
-  // エリア別の1周距離（お台場はセクション制の長距離コース）
-  LAP_DISTANCE_BY_LOCATION: { bayshore: 4200, shinjuku: 1680, atami: 1680 },
+  // エリア別の1周距離（お台場・新宿はセクション制の長距離コース）
+  LAP_DISTANCE_BY_LOCATION: { bayshore: 4200, shinjuku: 4800, atami: 1680 },
   TRAFFIC_COUNT: 18,
+  WORLD_SPEED_PER_KMH: 0.42,
+  PASS_BOOST_KMH: 25,
   RAIN_COUNT: isMobileDevice ? 520 : 900,
   MAX_DPR: isMobileDevice ? 1.25 : 1.5
 };

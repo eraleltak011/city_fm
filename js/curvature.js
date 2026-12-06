@@ -4,6 +4,8 @@
 
 import { computeBayshoreCurvature, BAYSHORE_LAP } from './bayshoreSections.js';
 
+import { computeShinjukuCurvature, SHINJUKU_LAP } from './shinjukuSections.js';
+
 export const courseUniforms = {
   uCurveX: { value: 0.0 },
   uSlopeY: { value: 0.0 }
@@ -23,10 +25,7 @@ export function computeCourseCurvature(lapProgress, locKey) {
     const slopeY = Math.max(-0.00002, Math.sin(a * 2.0 + 1.0) * 0.00012 + 0.00005);
     return { curveX, slopeY };
   } else {
-    // 新宿都心ループ：大ガードS字クランク → 都庁外周カーブ → 歌舞伎町ストレート
-    const curveX = Math.sin(a * 2.0 + 0.3) * 0.00050 - Math.cos(a) * 0.00034;
-    const slopeY = Math.max(-0.00003, Math.sin(a * 3.0) * 0.00011 + 0.00004);
-    return { curveX, slopeY };
+    return computeShinjukuCurvature(lapProgress * SHINJUKU_LAP);
   }
 }
 
