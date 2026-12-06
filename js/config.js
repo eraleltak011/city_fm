@@ -18,8 +18,8 @@ export const CONFIG = {
   ARCH_COUNT: 13,
   LOOP_DEPTH: 480,
   LAP_DISTANCE: 1680,
-  // エリア別の1周距離（お台場・新宿・熱海のセクション制コース）
-  LAP_DISTANCE_BY_LOCATION: { bayshore: 4200, shinjuku: 4800, atami: 3000 },
+  // エリア別の1周距離（4エリアのセクション制コース）
+  LAP_DISTANCE_BY_LOCATION: { bayshore: 4200, shinjuku: 4800, atami: 3000, sapporo: 3200 },
   TRAFFIC_COUNT: 18,
   WORLD_SPEED_PER_KMH: 0.42,
   PASS_BOOST_KMH: 25,

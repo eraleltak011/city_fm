@@ -33,6 +33,7 @@ import { updateBayshore, getBayshoreSectionLabel } from './bayshore.js';
 import { shinjukuSectionAt } from './shinjukuSections.js';
 import { updateShinjuku, updateShinjukuVision } from './shinjuku.js';
 import { updateAtami, getAtamiSectionLabel } from './atami.js';
+import { updateSapporo, getSapporoSectionLabel } from './sapporo.js';
 import { updateTraffic, updatePlayerDriving } from './traffic.js';
 import { rainSystem, snowSystem, updateEvents } from './events.js';
 import { setRadioMuffle } from './radio.js';
@@ -139,7 +140,9 @@ function animate() {
         ? `${pct}% · ${getBayshoreSectionLabel()}`
         : state.location === 'atami'
           ? `${pct}% · ${getAtamiSectionLabel()}`
-          : `${pct}% · ${shinjukuSectionAt(state.lapDistance).label}`;
+          : state.location === 'sapporo'
+            ? `${pct}% · ${getSapporoSectionLabel()}`
+            : `${pct}% · ${shinjukuSectionAt(state.lapDistance).label}`;
     }
     fpsFrames = 0;
     lastFpsTime = now;
@@ -220,6 +223,8 @@ function animate() {
     waterPlane.visible = !(tunnelP >= 0 && tunnelP < 0.6);
   } else if (state.location === 'atami') {
     updateAtami(dt, elapsed, dz);
+  } else if (state.location === 'sapporo') {
+    updateSapporo(dt, elapsed, dz);
   } else {
     updateShinjuku(dt, elapsed, dz, state.beatEnergy, now);
   }
