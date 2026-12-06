@@ -210,3 +210,68 @@ export function batchStaticModelParts(group) {
     if (!geometry.userData.modelShared) geometry.dispose();
   }
 }
+
+// 静止した Group の中身を材質ごとに1メッシュへ結合する（描画コール削減）。
+// keepSets: 結合後も個別に操作する部品の組（例: 同じ位相で材質を差し替える信号灯の左右）。
+//   組ごとに1メッシュへまとめて返す（戻り値の配列の並びは keepSets と同じ）。組の部品は同じ材質であること。
+// 非表示の部品・メッシュ以外（ライト等）・Instanced/Skinned・複数材質のメッシュはそのまま残す。
+export function mergeStaticGroup(group, keepSets = []) {
+  group.updateMatrixWorld(true);
+  const inverse = new THREE.Matrix4().copy(group.matrixWorld).invert();
+  const local = new THREE.Matrix4();
+  const keepIndex = new Map();
+  keepSets.forEach((set, i) => set.forEach(o => keepIndex.set(o, i)));
+  const keepGeos = keepSets.map(() => []);
+  const keepMats = keepSets.map(set => set[0].material);
+  const buckets = new Map();
+  const untouched = [];
+  const collect = (object) => {
+    for (const child of object.children) {
+      const isKept = keepIndex.has(child);
+      const mergeable = child.isMesh && !child.isInstancedMesh && !child.isSkinnedMesh
+        && !Array.isArray(child.material) && child.visible && child.children.length === 0;
+      if (!isKept && !mergeable) {
+        if (!child.isMesh && child.visible && child.children.length && child.type === 'Group') collect(child);
+        else untouched.push(child);
+        continue;
+      }
+      local.multiplyMatrices(inverse, child.matrixWorld);
+      let geometry = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
+      geometry.applyMatrix4(local);
+      if (local.determinant() < 0) flipWinding(geometry);
+      if (isKept) { keepGeos[keepIndex.get(child)].push(geometry); continue; }
+      const key = child.material.uuid + '|' + child.renderOrder + '|' + Object.keys(geometry.attributes).sort().join(',');
+      if (!buckets.has(key)) buckets.set(key, { material: child.material, renderOrder: child.renderOrder, geos: [] });
+      buckets.get(key).geos.push(geometry);
+    }
+  };
+  collect(group);
+  for (const object of untouched) {
+    local.multiplyMatrices(inverse, object.matrixWorld);
+    local.decompose(object.position, object.quaternion, object.scale);
+  }
+  group.clear();
+  for (const { material, renderOrder, geos } of buckets.values()) {
+    const mesh = new THREE.Mesh(mergeGeos(geos), material);
+    mesh.renderOrder = renderOrder;
+    group.add(mesh);
+  }
+  if (untouched.length) group.add(...untouched);
+  return keepGeos.map((geos, i) => {
+    const mesh = new THREE.Mesh(mergeGeos(geos), keepMats[i]);
+    group.add(mesh);
+    return mesh;
+  });
+}
+
+function flipWinding(geometry) {
+  for (const attr of Object.values(geometry.attributes)) {
+    const a = attr.array, s = attr.itemSize;
+    for (let t = 0; t < attr.count; t += 3) {
+      for (let c = 0; c < s; c++) {
+        const i1 = (t + 1) * s + c, i2 = (t + 2) * s + c;
+        const tmp = a[i1]; a[i1] = a[i2]; a[i2] = tmp;
+      }
+    }
+  }
+}
