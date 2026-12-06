@@ -4,7 +4,7 @@
 // =========================================================================
 import * as THREE from 'three';
 import { CONFIG } from '../../config.js';
-import { roundedBox, modelMats, treeCrownGeometry } from '../../modelDetails.js';
+import { roundedBox, modelMats, treeCrownGeometry, mergeStaticGroup } from '../../modelDetails.js';
 import { sharedMat, createSignTexture, signalMats, mergeGeos, addBoxToGeoList } from '../../materials.js';
 import { state } from '../../state.js';
 import { shinjukuSectionAt, SHINJUKU_SECTIONS } from '../../shinjukuSections.js';
@@ -83,6 +83,7 @@ export function buildSidewalks(ctx) {
     });
 
     ctx.group.add(bg);
+    mergeStaticGroup(bg);
     blocks.push(bg);
   });
 
@@ -274,8 +275,13 @@ export function buildIntersections(ctx, sidewalkMat) {
     sign.position.set(5.6, 7.15, -3.09);
     g.add(signBack, sign);
 
+    // 静的部品は材質ごとに結合。信号灯は左右が同じ位相なので、灯ごとに左右を1メッシュへまとめる。
+    const [lG, lY, lR, pedR, pedG, districtSign] = mergeStaticGroup(g, [
+      lights.map(L => L.lG), lights.map(L => L.lY), lights.map(L => L.lR),
+      pedLights.map(P => P.pedR), pedLights.map(P => P.pedG), [sign]
+    ]);
     g.position.z = -i * 120 - 30;
-    g.userData = { lights, pedLights, phaseOffset: i * 2.5, districtSign: sign };
+    g.userData = { lights: [{ lG, lY, lR }], pedLights: [{ pedR, pedG }], phaseOffset: i * 2.5, districtSign };
     ctx.group.add(g);
     intersections.push(g);
   }

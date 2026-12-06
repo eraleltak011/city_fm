@@ -7,6 +7,7 @@ import {
   mergeGeos,
   addBoxToGeoList
 } from '../../../materials.js';
+import { mergeStaticGroup } from '../../../modelDetails.js';
 
 // スロット (b, s, side) のオフィスビルを1棟作る。i = b * 4 + s、z はスロットの位置。
 export function buildOfficeBuilding(ctx, { i, side, z }) {
@@ -82,6 +83,7 @@ export function buildOfficeBuilding(ctx, { i, side, z }) {
   beacon.position.set(bTopW * 0.12, bRoofY + phH + mastH + 0.22, 0);
   bg.add(cooling, mast, beacon);
 
+  mergeStaticGroup(bg);
   bg.position.set(side * 38, 0, z - 3);
   ctx.group.add(bg);
   ctx.buildings.push(bg);

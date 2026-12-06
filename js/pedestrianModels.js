@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { roundedBox, batchStaticModelParts } from './modelDetails.js';
 
 const skinMats = [0xd9ac8d, 0xe5bea0, 0xbc8f70, 0xf0cbb1].map(color =>
@@ -149,4 +150,85 @@ export function animatePedestrian(person, elapsed) {
   rig.head.rotation.y = swing * 0.018;
   person.position.y = 0.31 + Math.cos(phase * 2) * 0.012;
   person.rotation.z = swing * 0.008;
+}
+
+// 歩行者全員を1つの SkinnedMesh（描画1回）にまとめる。
+// 各部品の頂点を、動かす関節（Group）のローカル座標のまま1本の骨に重み1で割り当て、
+// 関節の Group をそのまま骨として使う。アニメーション（animatePedestrian）は従来どおり Group を回すだけ。
+// 色は材質の色を頂点カラーに移す。非表示（person.visible / umbrella.visible）は描画では効かないので、
+// syncPedestrianVisibility で関節のスケールを 0 にして隠す。
+export function batchPedestrians(people, parent) {
+  const bones = [];
+  const boneIndex = new Map();
+  const geometries = [];
+  const tmpColor = new THREE.Color();
+  for (const person of people) {
+    person.userData.baseScale = person.scale.x;
+    const meshes = [];
+    person.traverse(o => { if (o.isMesh) meshes.push(o); });
+    for (const m of meshes) {
+      const joint = m.parent;
+      if (!boneIndex.has(joint)) { boneIndex.set(joint, bones.length); bones.push(joint); }
+      m.updateMatrix();
+      let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      g.applyMatrix4(m.matrix);
+      if (m.material.side === THREE.DoubleSide) g = withBackFaces(g);
+      for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+      const n = g.attributes.position.count;
+      const colors = new Float32Array(n * 3);
+      const skinIndex = new Uint16Array(n * 4);
+      const skinWeight = new Float32Array(n * 4);
+      tmpColor.copy(m.material.color);
+      const bi = boneIndex.get(joint);
+      for (let v = 0; v < n; v++) {
+        colors[v * 3] = tmpColor.r; colors[v * 3 + 1] = tmpColor.g; colors[v * 3 + 2] = tmpColor.b;
+        skinIndex[v * 4] = bi; skinWeight[v * 4] = 1;
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndex, 4));
+      g.setAttribute('skinWeight', new THREE.BufferAttribute(skinWeight, 4));
+      geometries.push(g);
+      joint.remove(m);
+    }
+  }
+  const geometry = mergeGeometries(geometries);
+  geometries.forEach(g => g.dispose());
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.02 });
+  const mesh = new THREE.SkinnedMesh(geometry, material);
+  mesh.frustumCulled = false; // 歩行者は街区を周回するので、起動時の境界球では判定できない
+  const identity = bones.map(() => new THREE.Matrix4());
+  mesh.bind(new THREE.Skeleton(bones, identity), new THREE.Matrix4());
+  parent.add(mesh);
+  people.forEach(syncPedestrianVisibility);
+  return mesh;
+}
+
+function withBackFaces(g) {
+  const pos = g.attributes.position.array;
+  const nor = g.attributes.normal.array;
+  const n = pos.length / 3;
+  const outP = new Float32Array(pos.length * 2);
+  const outN = new Float32Array(nor.length * 2);
+  outP.set(pos); outN.set(nor);
+  for (let t = 0; t < n; t += 3) {
+    for (let k = 0; k < 3; k++) {
+      const src = t + (2 - k), dst = n + t + k; // 頂点順を反転して裏面を作る
+      for (let c = 0; c < 3; c++) {
+        outP[dst * 3 + c] = pos[src * 3 + c];
+        outN[dst * 3 + c] = -nor[src * 3 + c];
+      }
+    }
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(outP, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(outN, 3));
+  return out;
+}
+
+export function syncPedestrianVisibility(person) {
+  const s = person.visible ? person.userData.baseScale : 0;
+  if (person.scale.x !== s) person.scale.setScalar(s);
+  const u = person.userData.umbrella;
+  const us = u.visible ? 1 : 0;
+  if (u.scale.x !== us) u.scale.setScalar(us);
 }
