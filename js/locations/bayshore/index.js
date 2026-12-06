@@ -21,6 +21,7 @@ import { buildMechaStatue, updateMechaStatue } from './landmarks/mecha.js';
 import { buildFerrisWheel, updateFerrisLights, spinFerrisWheel } from './landmarks/ferrisWheel.js';
 import { buildTokyoTower, placeTokyoTower } from './landmarks/tokyoTower.js';
 import { buildBoats, updateBoats } from './sea/boats.js';
+import { buildWaterfront, updateWaterfront } from './landmarks/waterfront.js';
 
 // skyline / landmarks / road: { group, update(dt, elapsed, …) }（互換窓口で組み立て済み）
 export function buildBayshore({ skyline, landmarks, road }) {
@@ -50,11 +51,12 @@ export function buildBayshore({ skyline, landmarks, road }) {
 
   // 5. 東京湾の船
   const boats = buildBoats(ctx);
+  const waterfront = buildWaterfront(ctx);
 
   return {
     group, skyline, landmarks, road,
     viaduct, gantries, bridge, monorail, hotels,
-    fuji, liberty, mecha, ferris, tower, boats
+    fuji, liberty, mecha, ferris, tower, boats, waterfront
   };
 }
 
@@ -77,6 +79,7 @@ export function updateBayshore(city, dt, elapsed, dz) {
   placeOnCourse(city.mecha.mechaStatue, LANDMARK_COURSE_POS.mecha, lapD, 70);
   placeOnCourse(city.ferris.ferrisWheel, LANDMARK_COURSE_POS.ferris, lapD, 110);
   placeTokyoTower(city.tower.tokyoTower, lapD);
+  updateWaterfront(city.waterfront, lapD);
   city.landmarks.update(dt, elapsed, lapD);
   city.road.update(dt, elapsed, lapD);
   city.skyline.update(dt, elapsed, dz);
