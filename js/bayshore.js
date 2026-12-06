@@ -33,10 +33,12 @@ import {
   TUNNEL_START,
   TUNNEL_END
 } from './bayshoreLandmarks.js';
+import { bayshoreRoadGroup, updateBayshoreRoad } from './bayshoreRoad.js';
 
 export const bayshoreGroup = new THREE.Group();
 scene.add(bayshoreGroup);
 bayshoreGroup.add(bayshoreLandmarkGroup);
+bayshoreGroup.add(bayshoreRoadGroup);
 
 function wrapZ(obj, dz, span = CONFIG.LOOP_DEPTH, frontLimit = 46) {
   obj.position.z += dz;
@@ -1117,6 +1119,7 @@ export function updateBayshore(dt, elapsed, dz) {
   placeOnCourse(ferrisWheel, LANDMARK_COURSE_POS.ferris, lapD, 110);
   placeTokyoTower(lapD);
   updateBayshoreLandmarks(dt, elapsed, lapD);
+  updateBayshoreRoad(dt, elapsed, lapD);
   if (bridges[0].visible) updateRainbowLights(elapsed);
   if (ferrisWheel.visible) updateFerrisLights(elapsed);
 
