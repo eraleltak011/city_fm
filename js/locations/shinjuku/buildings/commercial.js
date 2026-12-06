@@ -68,7 +68,9 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
   // 屋上ネオンの色もビルごとに変える（左右で色が固定だと単調に見える）
   const trimMats = [sharedMat.neonPink, sharedMat.neonCyan, sharedMat.neonAmber, sharedMat.neonMint,
     sharedMat.neonRed, sharedMat.neonWhite, sharedMat.neonBlue];
-  const neonTrimCol = trimMats[(i * 5 + (side > 0 ? 3 : 0)) % trimMats.length];
+  // 既存の賑やかな棟の一部は装飾を金属・コンクリートにして目を休める。
+  const neonTrimCol = (i + (side > 0 ? 1 : 0)) % 3 === 0
+    ? sharedMat.silverMetal : trimMats[(i * 5 + (side > 0 ? 3 : 0)) % trimMats.length];
 
   // ジオメトリ結合用リスト（コンクリート構造体とスチールパーツをマージしてDraw call圧縮）
   const concGeos = [];
