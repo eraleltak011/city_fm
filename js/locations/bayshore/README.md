@@ -14,7 +14,7 @@
 | `buildings/hotels.js` | 沿道の湾岸ホテル群、ホテルを置いてよい周回位置の判定（`HOTEL_CLEARANCE`） |
 | `buildings/rooftop.js` | ホテルの屋上設備（パラペット・機械室・給水塔・アンテナ） |
 | `landmarks/rainbowBridge.js` | レインボーブリッジ（虹色に流れるケーブル照明の更新も） |
-| `landmarks/fuji.js` `liberty.js` `mecha.js` | フジテレビ・自由の女神（炎の揺らぎ）・メカスタチュー（サイコフレームの呼吸） |
+| `landmarks/fuji.js` `liberty.js` `mecha.js` | 球体展望室ビル・自由の女神（炎の揺らぎ）・オリジナルの巨大ロボット像「湾岸ガーディアン」（発光ラインの呼吸） |
 | `landmarks/ferrisWheel.js` | 大観覧車（回転・イルミネーションの更新も） |
 | `landmarks/tokyoTower.js` | 東京タワーと、視差つきの配置 `placeTokyoTower` |
 | `sea/boats.js` | 屋形船・クルーズ船（専用材質・引き波テクスチャも） |
