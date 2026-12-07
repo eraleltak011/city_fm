@@ -170,6 +170,21 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
   if (s === 0 || s === 2) addFacadeRelief(concGeos, steelGeos, fw, fd, fh, side, i);
   if (s === 0) addShopShowcase(fg, fw, fd, side, i);
 
+  // 引っ込んだ店先に両開きのガラス扉、方立、取っ手と足元の敷居。
+  // ガラスは建物の手前面より車道側、柱より奥に置く。
+  const entranceX = -side * (fw / 2 - insetDepth) - side * 0.07;
+  const entranceZ = -fd * 0.22;
+  const entranceGlass = [];
+  addBoxToGeoList(entranceGlass, 0.09, 2.55, 2.6, entranceX, 1.48, entranceZ);
+  for (const z of [entranceZ - 1.35, entranceZ, entranceZ + 1.35])
+    addBoxToGeoList(steelGeos, 0.12, 2.7, 0.09, entranceX - side * 0.08, 1.48, z);
+  for (const y of [0.15, 2.82])
+    addBoxToGeoList(steelGeos, 0.12, 0.1, 2.8, entranceX - side * 0.08, y, entranceZ);
+  for (const z of [entranceZ - 0.16, entranceZ + 0.16])
+    addBoxToGeoList(steelGeos, 0.12, 0.55, 0.06, entranceX - side * 0.15, 1.35, z);
+  addBoxToGeoList(concGeos, 1.0, 0.08, 2.8, entranceX - side * 0.42, 0.08, entranceZ);
+  fg.add(new THREE.Mesh(mergeGeos(entranceGlass), sharedMat.darkGlass));
+
   // Street-facing mullions and floor rails give the shopfront a real facade profile.
   const facadeX = -side * (fw / 2 + 0.045);
   const facadeFloors = Math.max(2, Math.floor(bodyH / 3.1));

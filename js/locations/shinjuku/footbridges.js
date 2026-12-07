@@ -10,11 +10,11 @@ import { addRoadLight } from '../../roadGlow.js';
 
 // [周回距離, 青看板の文字, 補助文字]
 const BRIDGES = [
-  [330, '都庁前', '← TOCHO-MAE'],
+  [330, '西新宿', '← NISHI-SHINJUKU'],
   [1290, '新宿駅 西口', 'SHINJUKU WEST →'],
-  [2490, '新宿駅 東口', '← SHINJUKU STA.'],
-  [3810, '歌舞伎町 一番街', 'KABUKICHO →'],
-  [4410, '大ガード 西', '← OME-KAIDO']
+  [2490, '新宿駅東口', 'SHINJUKU EAST EXIT'],
+  [3810, '歌舞伎町', 'KABUKICHO →'],
+  [4410, '新宿大ガード西', '← SHINJUKU O-GUARD']
 ];
 const DECK_Y = 5.6;
 const HALF = 15.6;   // 橋桁の半長（x）
