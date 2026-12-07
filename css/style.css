@@ -470,3 +470,28 @@ input[type="range"].neon-slider::-webkit-slider-thumb {
 
 
 
+
+/* 区間に入ったときの大きなタイトル（js/districtGrade.js） */
+#district-title {
+  position: fixed; left: 50%; top: 21%; transform: translate(-50%, 0);
+  z-index: 30; pointer-events: none; text-align: center; opacity: 0;
+  font-family: 'Orbitron', 'Helvetica Neue', Arial, sans-serif; color: #fff;
+}
+#district-title .dt-label {
+  font-size: clamp(26px, 5.2vw, 64px); font-weight: 800; letter-spacing: 0.32em; padding-left: 0.32em;
+  text-shadow: 0 0 18px var(--dt-accent), 0 0 42px var(--dt-accent), 0 2px 0 rgba(0, 0, 0, 0.4);
+}
+#district-title .dt-rule {
+  height: 2px; margin: 10px auto 8px; width: 0; background: var(--dt-accent);
+  box-shadow: 0 0 12px var(--dt-accent);
+}
+#district-title .dt-name {
+  font-family: 'Hiragino Sans', 'Noto Sans JP', sans-serif; font-size: clamp(13px, 1.7vw, 20px);
+  letter-spacing: 0.4em; padding-left: 0.4em; opacity: 0.9; text-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
+}
+#district-title.show { animation: dt-fade 3.4s ease forwards; }
+#district-title.show .dt-rule { animation: dt-rule 3.4s ease forwards; }
+#district-title.show .dt-label { animation: dt-track 3.4s ease-out forwards; }
+@keyframes dt-fade { 0% { opacity: 0; } 12% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes dt-rule { 0% { width: 0; } 30% { width: min(60vw, 520px); } 100% { width: min(60vw, 520px); } }
+@keyframes dt-track { 0% { letter-spacing: 0.6em; filter: blur(6px); } 25% { letter-spacing: 0.32em; filter: blur(0); } 100% { letter-spacing: 0.36em; } }
