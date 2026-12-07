@@ -17,6 +17,7 @@ import { buildStationExits } from './stationExits.js';
 import { buildGoldenGai } from './goldenGai.js';
 import { buildWestStation } from './westStation.js';
 import { buildEastShops } from './eastShops.js';
+import { buildSouthShops } from './southShops.js';
 import { MOBILE_LOD } from '../mobileLod.js';
 
 export function buildStreetLandmarks() {
@@ -37,8 +38,9 @@ export function buildStreetLandmarks() {
   const goldenGai = buildGoldenGai(ctx);
   const westStation = buildWestStation(ctx);
   const eastShops = buildEastShops(ctx);
+  const southShops = buildSouthShops(ctx);
 
-  return { group, fixtures, station, railway, isetan, hanazono, omoide, stationExits, goldenGai, westStation, eastShops };
+  return { group, fixtures, station, railway, isetan, hanazono, omoide, stationExits, goldenGai, westStation, eastShops, southShops };
 }
 
 export function updateStreetLandmarks(landmarks, distance, elapsed) {

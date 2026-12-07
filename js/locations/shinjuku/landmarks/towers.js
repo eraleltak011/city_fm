@@ -70,16 +70,29 @@ export function buildTowers(ctx) {
   const stone = new THREE.MeshStandardMaterial({ color: 0x9a938e, roughness: 0.8 });
   const roof = new THREE.MeshStandardMaterial({ color: 0x454c59, roughness: 0.65, metalness: 0.25 });
   const clockFace = new THREE.MeshBasicMaterial({ color: 0xffe9c3 });
-  const blocks = [], ribs = [];
+  const blocks = [], ribs = [], windows = [], litWindows = [], trim = [];
+  const glass = new THREE.MeshStandardMaterial({ color: 0x303b48, roughness: 0.42, metalness: 0.35 });
+  const lit = new THREE.MeshStandardMaterial({ color: 0xc0a88a, emissive: 0x8b694e, emissiveIntensity: 0.55, roughness: 0.7 });
   addBoxToGeoList(blocks, 30, 74, 23, 0, 37, 0);
   addBoxToGeoList(blocks, 25, 12, 20, 0, 80, 0);
   addBoxToGeoList(blocks, 20, 10, 17, 0, 91, 0);
   addBoxToGeoList(blocks, 14, 8, 13, 0, 100, 0);
-  for (const x of [-11, -6, 0, 6, 11])
-    addBoxToGeoList(ribs, 0.7, 70, 0.5, x, 36, 11.7);
-  for (let y = 9; y < 74; y += 5)
-    addBoxToGeoList(ribs, 30.3, 0.28, 0.5, 0, y, 11.7);
-  docomo.add(new THREE.Mesh(mergeGeos(blocks), stone), new THREE.Mesh(mergeGeos(ribs), roof));
+  // 四面の窓と縦方向の石の柱。点灯窓は固定し、遠景でも階層が読めるようにする。
+  for (let y = 5; y < 73; y += 4) {
+    for (let x = -12; x <= 12; x += 3) for (const side of [-1, 1])
+      addBoxToGeoList((Math.round(y + x * 2 + side) % 7 === 0) ? litWindows : windows, 1.9, 2.5, 0.12, x, y, side * 11.56);
+    for (let z = -9; z <= 9; z += 3) for (const side of [-1, 1])
+      addBoxToGeoList((Math.round(y + z * 2 + side) % 7 === 0) ? litWindows : windows, 0.12, 2.5, 1.9, side * 15.06, y, z);
+    addBoxToGeoList(trim, 30.4, 0.22, 23.4, 0, y - 1.6, 0);
+  }
+  for (const x of [-14.5, -7.5, 0, 7.5, 14.5]) for (const side of [-1, 1])
+    addBoxToGeoList(ribs, 0.55, 73, 0.35, x, 37, side * 11.65);
+  for (const z of [-10.5, -5.2, 0, 5.2, 10.5]) for (const side of [-1, 1])
+    addBoxToGeoList(ribs, 0.35, 73, 0.55, side * 15.15, 37, z);
+  for (const [y, w, d] of [[74, 30.8, 23.8], [86, 25.8, 20.8], [96, 20.8, 17.8], [104, 14.8, 13.8]])
+    addBoxToGeoList(trim, w, 0.65, d, 0, y, 0);
+  docomo.add(new THREE.Mesh(mergeGeos(blocks), stone), new THREE.Mesh(mergeGeos(ribs), stone),
+    new THREE.Mesh(mergeGeos(trim), roof), new THREE.Mesh(mergeGeos(windows), glass), new THREE.Mesh(mergeGeos(litWindows), lit));
   const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 7.5, 16, 4), roof);
   crown.rotation.y = Math.PI / 4;
   crown.position.y = 112;
@@ -89,12 +102,24 @@ export function buildTowers(ctx) {
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 8), aviationBeaconMat);
   beacon.position.y = 138.3;
   docomo.add(spire, beacon);
-  const dial = new THREE.Mesh(new THREE.CircleGeometry(4.3, 24), clockFace);
-  dial.position.set(0, 91, 8.62);
-  const clockHands = [];
-  addBoxToGeoList(clockHands, 0.26, 2.7, 0.12, 0, 92.1, 8.8);
-  addBoxToGeoList(clockHands, 2.1, 0.25, 0.12, 0.85, 91, 8.8);
-  docomo.add(dial, new THREE.Mesh(mergeGeos(clockHands), roof));
+  // 時計は道路から見える両側に設け、縁と目盛りにも厚みを持たせる。
+  for (const side of [-1, 1]) {
+    const clock = new THREE.Group();
+    clock.position.set(0, 91, side * 8.57);
+    if (side < 0) clock.rotation.y = Math.PI;
+    const rim = new THREE.Mesh(new THREE.RingGeometry(4.15, 4.6, 32), roof);
+    const dial = new THREE.Mesh(new THREE.CircleGeometry(4.15, 32), clockFace);
+    dial.position.z = 0.02;
+    const marks = [];
+    for (let i = 0; i < 12; i++) {
+      const angle = i * Math.PI / 6;
+      addBoxToGeoList(marks, 0.22, 0.42, 0.1, Math.sin(angle) * 3.55, Math.cos(angle) * 3.55, 0.1);
+    }
+    addBoxToGeoList(marks, 0.22, 2.5, 0.12, 0, 1.1, 0.12);
+    addBoxToGeoList(marks, 2.0, 0.22, 0.12, 0.85, 0, 0.12);
+    clock.add(rim, dial, new THREE.Mesh(mergeGeos(marks), roof));
+    docomo.add(clock);
+  }
   docomo.position.set(-62, -2, -330);
   ctx.group.add(docomo);
   return { tocho, cocoon, docomo };
