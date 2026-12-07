@@ -142,11 +142,6 @@ export async function prepareGraphics() {
   if (mobilePipeline) await mobilePipeline.compile();
 }
 
-// 周回・エリア切替で描画リストの一時参照だけを解放。共有GPU素材は再利用する。
-export function clearTransientRenderCache() {
-  renderer.renderLists.dispose();
-}
-
 // ライト
 export const hemiLight = new THREE.HemisphereLight(0x7d5fff, 0x09041c, 1.0);
 scene.add(hemiLight);

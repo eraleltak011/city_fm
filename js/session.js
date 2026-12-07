@@ -6,19 +6,17 @@ export function advanceCourse(state, distance, length) {
   return wrapped;
 }
 
-// 高Hz画面での過剰描画を抑える。停止・復帰の間はシミュレーション時刻を進めない。
-// フレーム内の割り当てなし。60/120/144HzのrAFでも平均最大60fpsに揃える。
+// 画面のrAFに毎回追従する。固定fpsの間引きは更新間隔を不均一にするため行わない。
+// 停止・復帰の間はシミュレーション時刻を進めない。フレーム内の割り当てなし。
 export class CruiseLoop {
-  constructor(update, { request = cb => requestAnimationFrame(cb), cancel = id => cancelAnimationFrame(id), fps = 60 } = {}) {
+  constructor(update, { request = cb => requestAnimationFrame(cb), cancel = id => cancelAnimationFrame(id) } = {}) {
     this.update = update;
     this.request = request;
     this.cancel = cancel;
-    this.interval = 1000 / fps;
     this.elapsed = 0;
     this.running = false;
     this.requestId = null;
     this.lastTime = null;
-    this.nextTime = 0;
     this.tick = this.tick.bind(this);
   }
   start() {
@@ -36,14 +34,10 @@ export class CruiseLoop {
   tick(now) {
     this.requestId = null;
     if (!this.running) return;
-    if (this.lastTime === null || now + 0.1 >= this.nextTime) {
-      const dt = this.lastTime === null ? 0 : Math.min(0.05, Math.max(0, (now - this.lastTime) / 1000));
-      this.nextTime = this.lastTime === null ? now + this.interval
-        : now + this.interval - Math.max(0, (now - this.nextTime) % this.interval);
-      this.lastTime = now;
-      this.elapsed += dt;
-      this.update(dt, this.elapsed, now);
-    }
+    const dt = this.lastTime === null ? 0 : Math.min(0.05, Math.max(0, (now - this.lastTime) / 1000));
+    this.lastTime = now;
+    this.elapsed += dt;
+    this.update(dt, this.elapsed, now);
     if (this.running) this.requestId = this.request(this.tick);
   }
 }

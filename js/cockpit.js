@@ -666,7 +666,7 @@ export function updateCockpit(dt, elapsed, dz, playerZ) {
   displaySpeed += (actualKmh - displaySpeed) * Math.min(1, dt * 3.2);
   const shown = displaySpeed;
   odometer += dz / 1000;
-  if ((Math.abs(shown - lastClusterSpeed) > 0.4 && elapsed - lastClusterDraw >= (mobileRendererEnabled ? 0.1 : 1 / 15)) || elapsed - lastClusterDraw > 0.5) {
+  if ((Math.abs(shown - lastClusterSpeed) > 0.4 && (!mobileRendererEnabled || elapsed - lastClusterDraw >= 0.1)) || elapsed - lastClusterDraw > 0.5) {
     const { rpm, gear } = engineRpm(shown);
     drawCluster(shown, rpm + Math.sin(elapsed * 9) * 25, gear);
     lastClusterSpeed = shown;
