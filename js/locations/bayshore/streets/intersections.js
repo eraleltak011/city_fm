@@ -169,6 +169,15 @@ export function buildIntersections({ group }) {
         for (let y = 3.6; y < h - 1; y += 3.1) vbox('window', 0.12, 1.3, d * 0.7, x - w / 2 - 0.04, y, zc);
         // 店先の庇
         vbox(b % 2 ? 'teal' : 'coral', w * 0.9, 0.16, 1.6, x, 2.7, zFace - bank * 0.8);
+        // 窓の縦桟・屋上のパラペットと設備・本線側の角の柱
+        for (let mx = -w * 0.4 + w * 0.2; mx < w * 0.4 - 0.1; mx += w * 0.2) {
+          vbox('steel', 0.14, h - 4.2, 0.18, x + mx, 3.4 + (h - 4.2) / 2 - 0.4, zFace - bank * 0.1);
+        }
+        vbox('steel', 0.5, h, 0.5, x - w / 2 - 0.05, h / 2 - 0.3, zFace - bank * 0.05);
+        vbox(color, w + 0.1, 0.6, 0.25, x, h + 0.3, zFace);
+        vbox('steel', 2.2, 1.2, 1.8, x + w * 0.15, h + 0.6, zc + bank * 1.5);
+        vbox('steel', 0.12, 3.4, 0.12, x - w * 0.25, h + 1.7, zc);
+        vbox('steel', 1.3, 0.08, 0.08, x - w * 0.25, h + 2.9, zc);
       }
     }
     const endH = 22 + (idx % 3) * 5;
