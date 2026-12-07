@@ -16,6 +16,8 @@ import { buildOmoide, updateOmoide } from './omoide.js';
 import { buildStationExits } from './stationExits.js';
 import { buildGoldenGai } from './goldenGai.js';
 import { buildWestStation } from './westStation.js';
+import { buildEastShops } from './eastShops.js';
+import { MOBILE_LOD } from '../mobileLod.js';
 
 export function buildStreetLandmarks() {
   const group = new THREE.Group();
@@ -34,8 +36,9 @@ export function buildStreetLandmarks() {
   const stationExits = buildStationExits(ctx);
   const goldenGai = buildGoldenGai(ctx);
   const westStation = buildWestStation(ctx);
+  const eastShops = buildEastShops(ctx);
 
-  return { group, fixtures, station, railway, isetan, hanazono, omoide, stationExits, goldenGai, westStation };
+  return { group, fixtures, station, railway, isetan, hanazono, omoide, stationExits, goldenGai, westStation, eastShops };
 }
 
 export function updateStreetLandmarks(landmarks, distance, elapsed) {
@@ -43,6 +46,8 @@ export function updateStreetLandmarks(landmarks, distance, elapsed) {
   for (let i = 0; i < fixtures.length; i++) {
     const item = fixtures[i];
     placeInShinjuku(item.group, item.distance, distance, item.behind);
+    if (MOBILE_LOD && item.group.userData.mobileVisibleDistance &&
+        -item.group.position.z > item.group.userData.mobileVisibleDistance) item.group.visible = false;
   }
   updateRailway(landmarks.railway, elapsed);
   updateOmoide(landmarks.omoide, elapsed);

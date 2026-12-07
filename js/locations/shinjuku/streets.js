@@ -8,7 +8,7 @@ import { roundedBox, modelMats, treeCrownGeometry, mergeStaticGroup } from '../.
 import { addRoadLight } from '../../roadGlow.js';
 import { sharedMat, createSignTexture, signalMats, mergeGeos, addBoxToGeoList } from '../../materials.js';
 import { state } from '../../state.js';
-import { shinjukuSectionAt, SHINJUKU_SECTIONS } from '../../shinjukuSections.js';
+import { shinjukuSectionAt, wrapShinjuku, SHINJUKU_LAP, SHINJUKU_OGUARD_POSITION, SHINJUKU_SECTIONS } from '../../shinjukuSections.js';
 import { buildStreetMaterials } from './materials.js';
 import { markDetail, updateDetail } from './mobileLod.js';
 
@@ -154,8 +154,9 @@ export function buildIntersections(ctx, sidewalkMat) {
   const mats = buildStreetMaterials();
   const { crossRoadMat, crossCenterLineMat } = mats;
   const intersections = [];
-  const districtSignMats = SHINJUKU_SECTIONS.map(section => new THREE.MeshBasicMaterial({
-    map: createSignTexture(section.name, '#0c3f8a', '#ffffff', '#ffffff', false),
+  const districtNames = ['西新宿', '新宿駅西口', '新宿駅南口', '新宿三丁目', '歌舞伎町', '新宿大ガード西'];
+  const districtSignMats = SHINJUKU_SECTIONS.map((section, i) => new THREE.MeshBasicMaterial({
+    map: createSignTexture(districtNames[i], '#0c3f8a', '#ffffff', '#ffffff', false),
     side: THREE.DoubleSide, toneMapped: false
   }));
   for (let i = 0; i < 4; i++) {
@@ -278,14 +279,14 @@ export function buildIntersections(ctx, sidewalkMat) {
     g.add(signBack, sign);
 
     // 静的部品は材質ごとに結合。信号灯は左右が同じ位相なので、灯ごとに左右を1メッシュへまとめる。
-    const [lG, lY, lR, pedR, pedG, districtSign] = mergeStaticGroup(g, [
+    const [lG, lY, lR, pedR, pedG, districtSign, districtSignBack] = mergeStaticGroup(g, [
       lights.map(L => L.lG), lights.map(L => L.lY), lights.map(L => L.lR),
-      pedLights.map(P => P.pedR), pedLights.map(P => P.pedG), [sign]
+      pedLights.map(P => P.pedR), pedLights.map(P => P.pedG), [sign], [signBack]
     ]);
     g.position.z = -i * 120 - 30;
-    g.userData = { lights: [{ lG, lY, lR }], pedLights: [{ pedR, pedG }], phaseOffset: i * 2.5, districtSign };
+    g.userData = { lights: [{ lG, lY, lR }], pedLights: [{ pedR, pedG }], phaseOffset: i * 2.5, districtSign, districtSignBack };
     // スマホで遠いときは路面・横断歩道・信号の灯りだけ残す
-    markDetail(g, [crossRoadMat, crossCenterLineMat, sharedMat.neonWhite, sidewalkMat], [lG, lY, lR]);
+    markDetail(g, [crossRoadMat, crossCenterLineMat, sharedMat.neonWhite, sidewalkMat], [lG, lY, lR, districtSign, districtSignBack]);
     // 信号の色を濡れた路面に映す（点いている灯の色を毎フレーム読む）
     const signalColor = (out) => {
       if (lG.material !== signalMats.off) out.setHex(0x00ffaa);
@@ -314,6 +315,12 @@ export function updateIntersections(streets, elapsed, dz, wrapLimit) {
     updateDetail(inter, -inter.position.z);
     const section = shinjukuSectionAt(state.lapDistance - inter.position.z);
     inter.userData.districtSign.material = districtSignMats[SHINJUKU_SECTIONS.indexOf(section)];
+    // 大ガード本体の案内と重なる前後の交差点名板を消し、信号と街路は残す。
+    const courseD = state.lapDistance - inter.position.z;
+    const guardOffset = wrapShinjuku(courseD - SHINJUKU_OGUARD_POSITION + SHINJUKU_LAP / 2) - SHINJUKU_LAP / 2;
+    const showSign = Math.abs(guardOffset) > 100 && (!inter.userData.details || inter.userData.detailShown);
+    inter.userData.districtSign.visible = showSign;
+    inter.userData.districtSignBack.visible = showSign;
     const cyc = (elapsed + inter.userData.phaseOffset) % 10;
     const phase = cyc < 5.5 ? 'g' : (cyc < 7.0 ? 'y' : 'r');
     for (const L of inter.userData.lights) {

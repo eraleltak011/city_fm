@@ -2,11 +2,15 @@
 import { CONFIG } from './config.js';
 
 export const SHINJUKU_LAP = CONFIG.LAP_DISTANCE_BY_LOCATION.shinjuku;
+export const SHINJUKU_OGUARD_POSITION = 4530;
 // 実際の地理より走行中の見え方を優先。交差道路の間の街区に収める。
 export const SHINJUKU_STREET_LANDMARKS = {
   isetan: { distance: 2610, side: 1, halfDepth: 38 },
   // 3Dビジョン・ゴジラ広場は index.js の PLACE と同じ周回位置。沿道ビルを退かせて見通しを確保する。
   vision: { distance: 3000, side: 1, halfDepth: 12 },
+  kinokuniya: { distance: 2755, side: 1, halfDepth: 12 },
+  takano: { distance: 2845, side: 1, halfDepth: 11 },
+  nakamuraya: { distance: 2935, side: 1, halfDepth: 11 },
   stationWest: { distance: 1480, side: -1, halfDepth: 45 },
   stationEast: { distance: 2460, side: 1, halfDepth: 42 },
   undergroundWest: { distance: 2310, side: -1, halfDepth: 12 },
