@@ -52,6 +52,8 @@ function makeCanvasTex(w, h) {
   ctx.scale(TEX_SCALE, TEX_SCALE);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
   tex.anisotropy = 4;
   return { c, ctx, tex, w, h };
 }
@@ -656,7 +658,7 @@ export function updateCockpit(dt, elapsed, dz, playerZ) {
 
   // 雨粒（Rainムード時のみ、ゆっくり流れ落ちる）
   rainMat.opacity += ((state.mood === 'rain' ? 0.85 : 0) - rainMat.opacity) * Math.min(1, dt * 2);
-  rainTex.offset.y += dt * 0.012;
+  rainTex.offset.y = (rainTex.offset.y + dt * 0.012) % 1;
 
   // メーター
   const actualKmh = state.actualSpeedMps === null ? state.speedKmh
@@ -664,8 +666,8 @@ export function updateCockpit(dt, elapsed, dz, playerZ) {
   displaySpeed += (actualKmh - displaySpeed) * Math.min(1, dt * 3.2);
   const shown = displaySpeed;
   odometer += dz / 1000;
-  const { rpm, gear } = engineRpm(shown);
-  if ((Math.abs(shown - lastClusterSpeed) > 0.4 && (!mobileRendererEnabled || elapsed - lastClusterDraw >= 0.1)) || elapsed - lastClusterDraw > 0.5) {
+  if ((Math.abs(shown - lastClusterSpeed) > 0.4 && elapsed - lastClusterDraw >= (mobileRendererEnabled ? 0.1 : 1 / 15)) || elapsed - lastClusterDraw > 0.5) {
+    const { rpm, gear } = engineRpm(shown);
     drawCluster(shown, rpm + Math.sin(elapsed * 9) * 25, gear);
     lastClusterSpeed = shown;
     lastClusterDraw = elapsed;

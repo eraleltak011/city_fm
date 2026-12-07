@@ -142,6 +142,11 @@ export async function prepareGraphics() {
   if (mobilePipeline) await mobilePipeline.compile();
 }
 
+// 周回・エリア切替で描画リストの一時参照だけを解放。共有GPU素材は再利用する。
+export function clearTransientRenderCache() {
+  renderer.renderLists.dispose();
+}
+
 // ライト
 export const hemiLight = new THREE.HemisphereLight(0x7d5fff, 0x09041c, 1.0);
 scene.add(hemiLight);
@@ -182,10 +187,18 @@ export function rebuildEnvironment(moodKey, location = '') {
     new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide })
   );
   envScene.add(dome);
-  if (envRT) envRT.dispose();
-  envRT = pmrem.fromScene(envScene, 0.04);
-  scene.environment = envRT.texture;
-  tex.dispose();
+  try {
+    const next = pmrem.fromScene(envScene, 0.04);
+    const previous = envRT;
+    envRT = next;
+    scene.environment = next.texture;
+    if (previous) previous.dispose();
+  } finally {
+    dome.geometry.dispose();
+    dome.material.dispose();
+    tex.dispose();
+    envScene.clear();
+  }
 }
 
 // ウィンドウリサイズ対応

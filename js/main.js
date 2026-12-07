@@ -12,8 +12,10 @@ import {
   camera,
   chromaEffect,
   renderFrame, updateRenderQuality, prepareGraphics,
-  computeOptimalFov
+  computeOptimalFov,
+  clearTransientRenderCache
 } from './graphics.js';
+import { advanceCourse, CruiseLoop } from './session.js';
 import {
   courseUniforms,
   computeCourseCurvature,
@@ -28,13 +30,13 @@ import {
   roadTexture,
   updateWater
 } from './environment.js';
-import { updateBayshore, getBayshoreSectionLabel } from './bayshore.js';
+import { updateBayshore } from './bayshore.js';
 import { shinjukuSectionAt } from './shinjukuSections.js';
 import { BAYSHORE_SECTIONS, sectionIndexAt as bayshoreSectionIndexAt } from './bayshoreSections.js';
 import { updateDistrictGrade, showDistrictTitle } from './districtGrade.js';
 import { updateShinjuku, updateShinjukuVision } from './shinjuku.js';
-import { updateAtami, getAtamiSectionLabel, atamiMoonRoad } from './atami.js';
-import { updateSapporo, getSapporoSectionLabel } from './sapporo.js';
+import { updateAtami, atamiMoonRoad } from './atami.js';
+import { updateSapporo } from './sapporo.js';
 import { updateTraffic, updatePlayerDriving } from './traffic.js';
 import { rainSystem, snowSystem, updateEvents } from './events.js';
 import { skylineNoCurveMeshes } from './bayshoreSkyline.js';
@@ -79,7 +81,6 @@ updateShinjukuVision(0, 0);
 // =========================================================================
 // メインアニメーションループ（Zero-Allocation最適化）
 // =========================================================================
-const clock = new THREE.Clock();
 const _camTargetPos = new THREE.Vector3();
 const _camLookAt = new THREE.Vector3();
 const eqBars = document.querySelectorAll('.eq-bar');
@@ -87,23 +88,19 @@ const perfBadge = document.getElementById('perf-badge');
 const actualSpeedReadouts = document.querySelectorAll('.actual-speed-readout');
 const drivingModeReadouts = document.querySelectorAll('.driving-mode-readout');
 const drivingModeLabels = { cruise: '左車線巡航', passing: '追越加速', returning: '左車線へ復帰', following: '前車に追従' };
+const chaseColors = [0xff1866, 0x00e5ff, 0xffcc00, 0x05ffa1];
 let lastSpeedTime = 0;
 let lastShownSpeed = -1;
 let lastDrivingMode = '';
-const lapReadout = document.getElementById('lap-readout');
-const lapPctReadout = document.getElementById('lap-pct-readout');
 
 let fpsFrames = 0;
 let lastShinjukuSection = null;
 let lastTunnelShake = 0;
 let lastFpsTime = performance.now();
 
-function animate() {
-  const dt = Math.min(clock.getDelta(), 0.05);
-  const elapsed = clock.getElapsedTime();
+function animate(dt, elapsed, now) {
   const speedMps = updatePlayerDriving(dt);
   const dz = speedMps * dt;
-  const now = performance.now();
   updateRenderQuality(now, state.isReady && state.isStarted && !state.isSwitchingLocation);
   if (now - lastSpeedTime >= 100) {
     const shownSpeed = Math.round(speedMps / CONFIG.WORLD_SPEED_PER_KMH);
@@ -120,11 +117,7 @@ function animate() {
 
   // 1. 周回サーキット進行＆空間曲率（カーブ＆起伏）更新
   const lapLength = getLapDistance(state.location);
-  state.lapDistance += dz;
-  if (state.lapDistance >= lapLength) {
-    state.lapDistance -= lapLength;
-    state.lapCount++;
-  }
+  if (advanceCourse(state, dz, lapLength)) clearTransientRenderCache();
   const lapProgress = state.lapDistance / lapLength;
   const targetCurve = computeCourseCurvature(lapProgress, state.location);
   state.courseCurveX += (targetCurve.curveX - state.courseCurveX) * Math.min(1, dt * 2.2);
@@ -147,21 +140,10 @@ function animate() {
   retroSun.position.x = (state.celestialBaseX || 0) + state.courseCurveX * 42000;
   retroSun.position.y = (state.celestialBaseY || 120) + state.courseSlopeY * 22000;
 
-  // FPS＆LAP表示
+  // FPS表示（周回数・周回履歴は記録しない）
   fpsFrames++;
   if (now - lastFpsTime >= 1000) {
-    if (perfBadge) perfBadge.textContent = `${fpsFrames} FPS · ${renderer.info.render.calls} CALLS`;
-    if (lapReadout) lapReadout.textContent = `LAP ${state.lapCount}`;
-    if (lapPctReadout) {
-      const pct = Math.floor(lapProgress * 100);
-      lapPctReadout.textContent = state.location === 'bayshore'
-        ? `${pct}% · ${getBayshoreSectionLabel()}`
-        : state.location === 'atami'
-          ? `${pct}% · ${getAtamiSectionLabel()}`
-          : state.location === 'sapporo'
-            ? `${pct}% · ${getSapporoSectionLabel()}`
-            : `${pct}% · ${shinjukuSectionAt(state.lapDistance).label}`;
-    }
+    if (perfBadge) perfBadge.textContent = `${Math.round(fpsFrames * 1000 / (now - lastFpsTime))} FPS · ${renderer.info.render.calls} CALLS`;
     fpsFrames = 0;
     lastFpsTime = now;
   }
@@ -204,7 +186,7 @@ function animate() {
   const playerZ = 5.2;
 
   // 道路テクスチャ1タイル = 580m / repeat12 ≈ 48.3m
-  roadTexture.offset.y += dz * 0.0207;
+  roadTexture.offset.y = (roadTexture.offset.y + dz * 0.0207) % 1;
   if (waterPlane.visible) updateWater(elapsed);
   // 車線変更：ウインカーを先に出し（約0.6秒）、ハンドル操作（目標の平滑化）に
   // 臨界減衰ばねで追従させる。動き出し・収まりとも滑らかなS字で約2秒かけて移る。
@@ -229,7 +211,6 @@ function animate() {
 
   // 看板外枠チェイスネオンのZero-Allocation巡回更新（約0.14秒ごとに1ステップシフト）
   const chaseStep = Math.floor(elapsed * 7.2) % 4;
-  const chaseColors = [0xff1866, 0x00e5ff, 0xffcc00, 0x05ffa1];
   for (let c = 0; c < 4; c++) {
     const activeIdx = (c + chaseStep) % 4;
     const mult = activeIdx === 0 ? 3.6 : (activeIdx === 1 ? 1.8 : 0.45);
@@ -328,8 +309,23 @@ function animate() {
 
   // 8. 描画
   renderFrame(dt, state.screenFilter, !!MOODS[state.mood].daylight);
-  requestAnimationFrame(animate);
 }
+
+const cruiseLoop = new CruiseLoop(animate);
+let renderingStarted = false;
+function syncRenderVisibility() {
+  if (!renderingStarted) return;
+  if (document.hidden) {
+    cruiseLoop.stop();
+    state.isDragging = false;
+    document.body.classList.remove('dragging-camera');
+  } else {
+    fpsFrames = 0;
+    lastFpsTime = performance.now();
+    cruiseLoop.start();
+  }
+}
+document.addEventListener('visibilitychange', syncRenderVisibility);
 
 let renderStartPromise = null;
 export function startRendering() {
@@ -342,8 +338,8 @@ async function prepareRendering() {
   if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
   else renderer.compile(scene, camera);
   await prepareGraphics();
-  clock.start();
-  animate();
+  renderingStarted = true;
+  syncRenderVisibility();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   state.isReady = true;
 }

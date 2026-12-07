@@ -27,7 +27,6 @@ export const state = {
   carRoll: 0,
   autoEvadeCooldown: 0,
   lapDistance: 0,
-  lapCount: 1,
   courseCurveX: 0,
   courseSlopeY: 0,
   celestialBaseX: 85,

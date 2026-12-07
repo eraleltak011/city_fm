@@ -30,7 +30,7 @@ export function computeCourseCurvature(lapProgress, locKey) {
 }
 
 // 安全な空間曲率シェーダー注入（標準マテリアルかつproject_vertex保持時のみ）
-const patched = new Set();
+const patched = new WeakSet();
 export function patchCurvedMaterial(mat) {
   if (!mat || patched.has(mat) || mat.isShaderMaterial || mat.isRawShaderMaterial) return;
   patched.add(mat);

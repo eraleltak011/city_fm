@@ -114,7 +114,7 @@ export function updateShinjuku(city, dt, elapsed, dz, beatEnergy, now) {
   updatePedestrians(city.pedestrians, elapsed);
   updateGodzilla(city.godzilla, elapsed);
 
-  if (now - lastVisionTime > VISION_INTERVAL) {
+  if (city.vision.visionBuilding.visible && now - lastVisionTime > VISION_INTERVAL) {
     updateVision(city, elapsed, beatEnergy);
     lastVisionTime = now;
   }
