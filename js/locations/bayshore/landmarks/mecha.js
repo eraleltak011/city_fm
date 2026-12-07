@@ -1,151 +1,165 @@
-// 生成は build…() の呼び出し時だけ（読み込み時には何も作らない）。元の bayshore.js から行範囲ごとに移した。
+// =========================================================================
+// お台場主役③：海上の浮島に立つ巨大ロボット像「湾岸ガーディアン」（オリジナルデザイン）
+//   既存作品のロボットの再現ではなく、港湾の作業機をモチーフにした独自の造形。
+//   - 丸い兜に横一文字の発光バイザー、前後に走る1枚のとさか、側頭部のセンサーとアンテナ
+//   - 樽形の胸と中央の発光コア、球形の肩当てと投光器、段の付いた腹部
+//   - 角丸の装甲と球の関節、すねの裏の油圧シリンダー、つま先の分かれた大きな足
+//   - 右手を高く挙げて走る車へ手を振るポーズ、背中の排気筒と冷却フィン
+//   - 全身の発光ライン（シアン↔マゼンタでゆっくり呼吸）
+//   部品は材質ごとに結合する（白・青緑・橙・関節・発光ライン・バイザー・浮島）。
+// =========================================================================
 import * as THREE from 'three';
 import { sharedMat, makeHDRNeonMat, mergeGeos, addBoxToGeoList, addCylinderToGeoList } from '../../../materials.js';
+import { roundedBox } from '../../../modelDetails.js';
+import { addTaperBeam, placeGeo } from './common.js';
 
-// お台場主役③：左側オープン海域・浮島の実物大ネオン・メカスタチュー（実物大RX-0多層装甲＆全身サイコフレーム呼吸発光）
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
 export function buildMechaStatue({ group }) {
   const mechaStatue = new THREE.Group();
-  const mechaPsychoMats = [];
-  // 1. 海上浮島プラットフォーム＆ステージ
-  const islandGeos = [];
-  addCylinderToGeoList(islandGeos, 13, 15, 2.8, 16, 0, -2.0, 0); // 浮島コンクリート
-  addBoxToGeoList(islandGeos, 11, 0.6, 8, 0, -0.3, 0); // 立像展示ペデスタル
-  addCylinderToGeoList(islandGeos, 13.2, 13.2, 0.8, 16, 0, 0.1, 0); // スチール手すりリング
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xecf0f6, roughness: 0.3, metalness: 0.45,
+    emissive: 0x3c4658, emissiveIntensity: 0.45 });
+  const tealMat = new THREE.MeshStandardMaterial({ color: 0x2a8f9a, roughness: 0.35, metalness: 0.5,
+    emissive: 0x0b3238, emissiveIntensity: 0.5 });
+  const orangeMat = new THREE.MeshStandardMaterial({ color: 0xff7a2e, roughness: 0.4, metalness: 0.3,
+    emissive: 0x4a1a00, emissiveIntensity: 0.6 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x3a3f4c, roughness: 0.5, metalness: 0.75,
+    emissive: 0x10131a, emissiveIntensity: 0.5 });
+  const glowMat = makeHDRNeonMat(0x00e5ff, 2.1);  // 呼吸する発光ライン（update で色を変える）
+  const visorMat = makeHDRNeonMat(0x7ff6ff, 2.6);
+  const mechaPsychoMats = [glowMat];               // 互換：export 名は旧モデルのまま
+  const L = { white: [], teal: [], orange: [], frame: [], glow: [], visor: [], island: [], rail: [] };
+  // 角丸の箱（共有ジオメトリを複製してから置く）
+  const rb = (k, w, h, d, r, x, y, z, rx = 0, ry = 0, rz = 0) => placeGeo(L[k], roundedBox(w, h, d, r).clone(), x, y, z, rx, ry, rz);
+  const ball = (k, r, x, y, z, sx = 1, sy = 1, sz = 1) => placeGeo(L[k], new THREE.SphereGeometry(r, 14, 10), x, y, z, 0, 0, 0, sx, sy, sz);
 
-  const mIsland = mergeGeos(islandGeos);
-  if (mIsland) mechaStatue.add(new THREE.Mesh(mIsland, sharedMat.concrete));
+  // 1. 浮島と展示ステージ（手すり・足元の照明）
+  addCylinderToGeoList(L.island, 13, 15, 2.8, 24, 0, -2.0, 0);
+  addCylinderToGeoList(L.island, 9.5, 10, 0.6, 24, 0, -0.3, 0);
+  for (let k = 0; k < 40; k++) {
+    const a = (k / 40) * Math.PI * 2;
+    addBoxToGeoList(L.rail, 0.08, 1.0, 0.08, Math.cos(a) * 12.6, 0.1, Math.sin(a) * 12.6);
+  }
+  {
+    const ring = new THREE.TorusGeometry(12.6, 0.06, 4, 64);
+    placeGeo(L.rail, ring, 0, 0.6, 0, Math.PI / 2);
+  }
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 + 0.2;
+    addCylinderToGeoList(L.glow, 0.35, 0.45, 0.3, 10, Math.cos(a) * 8.5, 0.15, Math.sin(a) * 8.5);
+  }
 
-  // マテリアル定義
-  const whiteMat = new THREE.MeshStandardMaterial({
-    color: 0xecf2fd,
-    roughness: 0.28,
-    metalness: 0.52,
-    envMapIntensity: 1.5
-  });
-  const psychoMat = makeHDRNeonMat(0xff4fc6, 2.1);
-  mechaPsychoMats.push(psychoMat); // アニメーションで赤〜緑へ呼吸変色
+  // 2. 脚（左右）：足・足首・すね・膝・もも・股関節
+  for (const s of [-1, 1]) {
+    const x = s * 2.9;
+    rb('white', 2.6, 1.0, 3.4, 0.25, x, 0.5, 0.1);
+    rb('teal', 1.1, 0.8, 1.4, 0.2, x - 0.65, 0.42, 2.25);           // つま先（2つに分かれる）
+    rb('teal', 1.1, 0.8, 1.4, 0.2, x + 0.65, 0.42, 2.25);
+    rb('frame', 1.4, 0.8, 1.0, 0.2, x, 0.45, -1.9);                  // かかと
+    ball('frame', 0.9, x, 1.6, 0);                                    // 足首
+    rb('white', 2.2, 4.6, 2.4, 0.4, x, 4.0, 0.05);                    // すね
+    rb('teal', 1.6, 3.6, 0.5, 0.2, x, 4.2, 1.3, -0.08);               // すねの前板
+    rb('orange', 2.3, 0.45, 2.5, 0.15, x, 2.2, 0.05);                 // すねの裾の帯
+    for (const dx of [-0.55, 0.55]) {
+      // すねの裏の油圧シリンダー（太い筒と細いロッド）
+      addTaperBeam(L.frame, V(x + dx, 2.0, -1.3), V(x + dx, 4.4, -1.45), 0.26, 0.26, 8);
+      addTaperBeam(L.white, V(x + dx, 4.4, -1.45), V(x + dx, 6.4, -1.2), 0.12, 0.12, 6);
+    }
+    addBoxToGeoList(L.glow, 0.12, 3.0, 0.5, x + s * 1.12, 4.2, 0.1);  // すね外側の発光ライン
+    ball('frame', 1.0, x, 6.8, 0);                                    // 膝
+    rb('orange', 1.6, 1.5, 0.8, 0.3, x, 6.95, 1.05, 0.15);            // 膝当て
+    rb('white', 2.3, 3.8, 2.5, 0.45, x, 9.2, 0);                      // もも
+    rb('teal', 0.5, 3.0, 1.9, 0.18, x + s * 1.2, 9.2, 0);             // もも外側の板
+    addBoxToGeoList(L.glow, 0.1, 2.4, 0.3, x + s * 1.48, 9.2, 0);
+    ball('frame', 1.1, s * 2.4, 11.3, 0);                             // 股関節
+  }
 
-  const whiteGeos = [];
-  const psychoGeos = [];
-  const frameGeos = [];
-  const accentGeos = [];
+  // 3. 腰・腹
+  rb('frame', 4.4, 1.6, 2.8, 0.4, 0, 11.6, 0);
+  rb('teal', 5.4, 1.0, 3.4, 0.35, 0, 12.5, 0);                        // 腰のベルト
+  addCylinderToGeoList(L.glow, 0.42, 0.42, 0.2, 14, 0, 12.5, 1.72, Math.PI / 2);  // ベルトの留め具
+  for (const [y, w] of [[13.3, 3.6], [14.0, 3.8], [14.7, 4.0]]) {
+    rb('frame', w, 0.55, 2.5, 0.2, 0, y, 0);                          // 段の付いた腹部
+    addBoxToGeoList(L.glow, w - 0.6, 0.08, 0.1, 0, y + 0.34, 1.22);
+  }
 
-  // 2. 左右脚部（堂々とした八の字立ち・多面装甲＆サイコフレーム露出）
-  [-1, 1].forEach(side => {
-    const lx = side * 2.8;
-    const yaw = -side * 0.1;
+  // 4. 胸：樽形の胴・中央のコア・吸気口・襟
+  rb('white', 6.0, 3.4, 3.9, 0.7, 0, 16.6, 0);
+  rb('teal', 4.2, 1.2, 0.6, 0.25, 0, 17.6, 1.85);
+  addCylinderToGeoList(L.glow, 0.75, 0.75, 0.25, 18, 0, 16.2, 2.0, Math.PI / 2);   // 発光コア
+  placeGeo(L.orange, new THREE.TorusGeometry(0.95, 0.16, 6, 20), 0, 16.2, 2.02);
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 3; k++) rb('frame', 1.1, 0.16, 0.3, 0.05, s * 1.9, 15.6 + k * 0.35, 1.95);  // 吸気口のルーバー
+  }
+  rb('frame', 3.6, 0.8, 3.0, 0.25, 0, 18.6, -0.1);
 
-    // ソール（足裏・つま先・フットカウル）
-    addBoxToGeoList(whiteGeos, 2.2, 1.0, 4.4, lx, 0.5, 0.2, 0, yaw, 0);
-    // アンクルガード（足首アーマーブロック）
-    addBoxToGeoList(whiteGeos, 2.4, 1.4, 2.6, lx, 1.6, -0.2, 0, yaw, 0);
-    // すねシンガード（前面エッジの効いた装甲）
-    addBoxToGeoList(whiteGeos, 2.2, 5.2, 2.6, lx, 4.8, 0.1, 0, yaw, 0);
-    // ふくらはぎ大型バーニアスラスターカウル
-    addBoxToGeoList(whiteGeos, 2.4, 4.2, 1.8, lx, 4.4, -1.2, -0.15, yaw, 0);
-    // 膝ニークラッシャーアーマー
-    addBoxToGeoList(whiteGeos, 1.8, 1.8, 1.4, lx, 7.6, 1.4, 0.1, yaw, 0);
-    // 太ももサイハイアーマー
-    addBoxToGeoList(whiteGeos, 2.0, 4.4, 2.2, lx, 9.8, 0.1, 0, yaw, 0);
+  // 5. 肩：球形の肩当て・橙の帯・投光器
+  for (const s of [-1, 1]) {
+    ball('white', 1.9, s * 4.3, 17.4, 0, 1, 0.9, 1.05);
+    placeGeo(L.orange, new THREE.TorusGeometry(1.75, 0.16, 6, 24), s * 4.3, 17.15, 0, Math.PI / 2, 0, s * 0.25);
+    addCylinderToGeoList(L.frame, 0.32, 0.32, 0.6, 10, s * 4.3, 19.2, 0.6, 0.6);
+    addCylinderToGeoList(L.visor, 0.26, 0.26, 0.08, 10, s * 4.3, 19.37, 0.86, 0.6);
+  }
 
-    // 脚部露出サイコフレーム（膝・すね側面）
-    addBoxToGeoList(psychoGeos, 1.4, 0.9, 0.8, lx, 7.8, 2.0, 0.1, yaw, 0);
-    addBoxToGeoList(psychoGeos, 0.4, 3.8, 1.6, side * 3.8, 4.8, 0.1, 0, yaw, 0);
+  // 6. 腕：右（-x）は高く挙げて手を振る、左（+x）は下ろして拳を握る
+  {
+    const sh = V(-4.6, 16.6, 0.1), el = V(-7.0, 16.4, 0.9), wr = V(-7.5, 19.9, 1.5);
+    addTaperBeam(L.teal, sh, el, 0.85, 0.72, 12);
+    ball('frame', 0.85, el.x, el.y, el.z);
+    addTaperBeam(L.white, el, wr, 1.0, 0.85, 12);
+    addTaperBeam(L.glow, V(el.x - 0.95, el.y + 0.4, el.z + 0.1), V(wr.x - 0.82, wr.y - 0.5, wr.z - 0.1), 0.08, 0.08, 4);
+    // 開いた手：手のひらと4本の指・親指
+    rb('frame', 1.3, 1.3, 0.5, 0.15, wr.x - 0.15, wr.y + 0.85, wr.z + 0.15, -0.2, 0, 0.12);
+    for (let f = 0; f < 4; f++) {
+      const fx = wr.x - 0.6 + f * 0.32;
+      addTaperBeam(L.frame, V(fx, wr.y + 1.45, wr.z + 0.1), V(fx - 0.2 + f * 0.12, wr.y + 2.45, wr.z - 0.1), 0.13, 0.1, 6);
+    }
+    addTaperBeam(L.frame, V(wr.x + 0.5, wr.y + 0.8, wr.z + 0.3), V(wr.x + 1.1, wr.y + 1.4, wr.z + 0.5), 0.15, 0.11, 6);
+  }
+  {
+    const sh = V(4.6, 16.6, 0.1), el = V(5.2, 13.5, 0.5), wr = V(5.45, 10.6, 1.2);
+    addTaperBeam(L.teal, sh, el, 0.85, 0.72, 12);
+    ball('frame', 0.85, el.x, el.y, el.z);
+    addTaperBeam(L.white, el, wr, 1.0, 0.85, 12);
+    addTaperBeam(L.glow, V(el.x + 0.95, el.y - 0.3, el.z), V(wr.x + 0.85, wr.y + 0.5, wr.z), 0.08, 0.08, 4);
+    rb('frame', 1.3, 1.3, 1.3, 0.35, wr.x, wr.y - 0.75, wr.z + 0.1);   // 拳
+    rb('orange', 1.1, 0.35, 1.5, 0.12, el.x + 0.1, el.y - 0.9, el.z + 0.2, 0.1); // 前腕の帯
+  }
 
-    // 膝関節＆足首メカフレーム
-    addBoxToGeoList(frameGeos, 1.6, 1.6, 1.6, lx, 7.4, 0.1);
-    addBoxToGeoList(frameGeos, 1.4, 1.2, 1.4, lx, 1.4, 0.1);
-  });
+  // 7. 首・頭：丸い兜・横一文字のバイザー・とさか・側頭部のセンサー
+  addCylinderToGeoList(L.frame, 0.7, 0.85, 1.0, 12, 0, 19.3, 0);
+  ball('white', 1.35, 0, 20.5, 0, 1, 0.95, 1.1);
+  {
+    // バイザー：兜の前面を横に巻く光の帯（前方 150°）
+    const visor = new THREE.CylinderGeometry(1.33, 1.3, 0.42, 24, 1, true, -Math.PI * 0.42, Math.PI * 0.84);
+    placeGeo(L.visor, visor, 0, 20.45, 0.05, 0, 0, 0, 1, 1, 1.12);
+    rb('frame', 2.4, 0.18, 1.0, 0.06, 0, 20.75, 1.0);                   // バイザーの庇
+  }
+  rb('teal', 0.28, 0.75, 2.6, 0.1, 0, 21.65, -0.1);                     // 前後に走るとさか
+  rb('orange', 0.3, 0.4, 0.6, 0.1, 0, 21.85, 1.1);
+  rb('frame', 1.6, 0.5, 1.2, 0.2, 0, 19.75, 0.75);                      // 口元の装甲
+  for (const s of [-1, 1]) {
+    addCylinderToGeoList(L.frame, 0.45, 0.45, 0.5, 12, s * 1.38, 20.4, 0, 0, 0, Math.PI / 2);
+    addCylinderToGeoList(L.glow, 0.22, 0.22, 0.06, 10, s * 1.65, 20.4, 0, 0, 0, Math.PI / 2);
+    addTaperBeam(L.white, V(s * 1.45, 20.8, -0.2), V(s * 1.75, 22.6, -0.9), 0.08, 0.03, 4); // アンテナ
+  }
 
-  // 3. 腰部（スカートアーマー＆連邦ブロック）
-  addBoxToGeoList(whiteGeos, 1.8, 2.4, 0.6, -1.1, 11.8, 1.6, 0.22, 0, 0); // フロントスカート左
-  addBoxToGeoList(whiteGeos, 1.8, 2.4, 0.6, 1.1, 11.8, 1.6, 0.22, 0, 0); // フロントスカート右
-  addBoxToGeoList(whiteGeos, 0.6, 2.2, 2.2, -2.6, 11.8, 0.1, 0, 0, 0.18); // サイドスカート左
-  addBoxToGeoList(whiteGeos, 0.6, 2.2, 2.2, 2.6, 11.8, 0.1, 0, 0, -0.18); // サイドスカート右
-  addBoxToGeoList(whiteGeos, 4.2, 2.6, 0.6, 0, 11.8, -1.5, -0.22, 0, 0); // リアスカート
-  addBoxToGeoList(accentGeos, 1.4, 1.4, 1.2, 0, 12.6, 1.6); // センターVブロック（赤）
+  // 8. 背中：背負い箱・排気筒・冷却フィン
+  rb('frame', 4.0, 4.0, 1.8, 0.4, 0, 16.4, -2.5);
+  rb('teal', 3.2, 2.6, 0.4, 0.15, 0, 16.6, -3.45);
+  for (const s of [-1, 1]) {
+    addTaperBeam(L.white, V(s * 1.3, 17.4, -2.8), V(s * 1.45, 20.6, -3.4), 0.55, 0.45, 12);
+    addCylinderToGeoList(L.glow, 0.36, 0.36, 0.1, 12, s * 1.46, 20.66, -3.41, -0.18);
+  }
+  for (let k = 0; k < 5; k++) addBoxToGeoList(L.frame, 3.0, 0.1, 0.6, 0, 14.9 + k * 0.32, -3.55);
 
-  // 4. 胴体（トルソー・チェスト＆サイコフレーム呼吸スリット）
-  addBoxToGeoList(whiteGeos, 4.2, 2.2, 3.2, 0, 13.8, 0); // 腹部カウル
-  addBoxToGeoList(whiteGeos, 6.4, 2.8, 4.2, 0, 16.2, 0.1); // 胸部メインブレスト装甲
-  addBoxToGeoList(whiteGeos, 4.4, 0.8, 2.8, 0, 17.8, 0); // 襟元カラー装甲
-  addBoxToGeoList(accentGeos, 1.2, 1.8, 1.2, 0, 15.6, 1.9); // コックピットハッチ（赤）
+  const mats = { white: whiteMat, teal: tealMat, orange: orangeMat, frame: frameMat, glow: glowMat, visor: visorMat,
+    island: sharedMat.concrete, rail: sharedMat.silverMetal };
+  for (const [k, list] of Object.entries(L)) {
+    const g = mergeGeos(list);
+    if (g) mechaStatue.add(new THREE.Mesh(g, mats[k]));
+  }
 
-  // 胸部エアインテークダクト（ゴールドイエロー）
-  [-1, 1].forEach(side => {
-    addBoxToGeoList(accentGeos, 1.4, 0.9, 0.5, side * 1.8, 15.6, 2.1);
-    // 胸部サイコフレームスリット
-    addBoxToGeoList(psychoGeos, 1.8, 1.2, 0.8, side * 1.8, 16.4, 2.1);
-  });
-  // 腹部中央サイコフレームリブ
-  addBoxToGeoList(psychoGeos, 1.6, 1.4, 0.6, 0, 14.0, 1.5);
-
-  // 5. 肩アーマー（大型ショルダースラスター）＆腕部
-  [-1, 1].forEach(side => {
-    const sx = side * 5.2;
-    // 肩アーマー本体＆サイコフレームスリット
-    addBoxToGeoList(whiteGeos, 3.4, 3.6, 4.2, sx, 16.8, 0);
-    addBoxToGeoList(whiteGeos, 0.6, 2.4, 3.6, side * 7.0, 16.8, 0);
-    addBoxToGeoList(psychoGeos, 2.6, 0.4, 3.4, sx, 18.7, 0); // 肩上面サイコフレーム
-    addBoxToGeoList(psychoGeos, 0.4, 1.8, 2.6, side * 7.2, 16.8, 0); // 肩側面サイコフレーム
-
-    // 上腕・前腕・マニピュレーター
-    const ax = side * 4.8;
-    addBoxToGeoList(whiteGeos, 1.8, 3.2, 2.0, ax, 13.8, 0); // 上腕
-    addBoxToGeoList(frameGeos, 1.6, 1.4, 1.6, ax, 12.0, 0); // 肘関節
-    addBoxToGeoList(whiteGeos, 2.0, 3.6, 2.4, side * 5.0, 10.4, 0.3); // 前腕
-    addBoxToGeoList(frameGeos, 1.4, 1.4, 1.4, side * 5.0, 8.2, 0.4); // 握り拳マニピュレーター
-  });
-
-  // 6. 頭部（ガンダムフェイス＆シャープなV字ブレードアンテナ）
-  addBoxToGeoList(whiteGeos, 2.2, 2.2, 2.6, 0, 19.4, 0.1); // ヘルメット
-  [-1, 1].forEach(side => {
-    addBoxToGeoList(whiteGeos, 0.4, 1.4, 1.6, side * 1.0, 18.9, 0.7); // 頬当て
-    // ツインアイカメラ（ゴールドイエロー/ミント発光）
-    addBoxToGeoList(accentGeos, 0.4, 0.28, 0.4, side * 0.45, 19.3, 1.25);
-    // シャープな大型ツインブレードアンテナ
-    const fin = new THREE.ConeGeometry(0.35, 4.6, 4);
-    fin.rotateZ(side * -1.05);
-    fin.translate(side * 1.6, 21.2, 1.2);
-    whiteGeos.push(fin);
-  });
-  // アゴの赤いチンガード＆額メインカメラ
-  addBoxToGeoList(accentGeos, 0.6, 0.7, 0.6, 0, 18.2, 1.2);
-  addBoxToGeoList(accentGeos, 0.5, 0.5, 0.5, 0, 20.6, 1.1);
-
-  // 7. バックパック（ランドセル・バーニアスラスター＆サーベル）
-  addBoxToGeoList(frameGeos, 4.4, 4.6, 2.2, 0, 16.0, -1.6);
-  addBoxToGeoList(psychoGeos, 3.2, 1.6, 0.5, 0, 16.0, -2.4); // バックパックサイコフレーム
-  [-1.2, 1.2].forEach(bx => {
-    addCylinderToGeoList(frameGeos, 0.7, 0.9, 1.4, 8, bx, 13.8, -2.6, -0.4, 0, 0); // バーニア
-    addCylinderToGeoList(frameGeos, 0.22, 0.26, 3.2, 6, bx * 1.2, 19.6, -2.0, -0.25, 0, 0); // ビームサーベル
-  });
-
-  // 各ジオメトリをマージしてパーツ追加（極小Draw call化）
-  const mWhite = mergeGeos(whiteGeos);
-  if (mWhite) mechaStatue.add(new THREE.Mesh(mWhite, whiteMat));
-  const mPsycho = mergeGeos(psychoGeos);
-  if (mPsycho) mechaStatue.add(new THREE.Mesh(mPsycho, psychoMat));
-  const mFrame = mergeGeos(frameGeos);
-  if (mFrame) mechaStatue.add(new THREE.Mesh(mFrame, sharedMat.steel));
-  const mAccent = mergeGeos(accentGeos);
-  if (mAccent) mechaStatue.add(new THREE.Mesh(mAccent, sharedMat.neonAmber));
-
-  // 8. アップライト光柱（サイアンビーム）
-  const beam = new THREE.Mesh(
-    new THREE.ConeGeometry(8, 38, 16, 1, true),
-    new THREE.MeshBasicMaterial({
-      color: 0x01cdfe,
-      transparent: true,
-      opacity: 0.12,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending
-    })
-  );
-  beam.position.y = 18;
-
-  mechaStatue.add(beam);
   mechaStatue.rotation.y = 0.48;
   mechaStatue.position.set(-34, 0, -165);
   group.add(mechaStatue);
@@ -153,12 +167,8 @@ export function buildMechaStatue({ group }) {
   return { mechaStatue, mechaPsychoMats };
 }
 
-// メカスタチューのサイコフレーム呼吸
+// 発光ラインの呼吸（シアン ↔ マゼンタ）
 export function updateMechaStatue({ mechaPsychoMats }, elapsed) {
-  const psychoMix = 0.5 + 0.5 * Math.sin(elapsed * 1.1);
-  mechaPsychoMats[0].color.setRGB(
-    (1.0 - psychoMix * 0.95) * 2.1,
-    (0.3 + psychoMix * 0.7) * 2.1,
-    (0.78 - psychoMix * 0.15) * 2.1
-  );
+  const k = 0.5 + 0.5 * Math.sin(elapsed * 1.1);
+  mechaPsychoMats[0].color.setRGB(k * 1.0 * 2.1, (0.9 - k * 0.6) * 2.1, (1.0 - k * 0.2) * 2.1);
 }
