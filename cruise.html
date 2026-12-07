@@ -272,6 +272,14 @@
             </div>
             <span class="text-[10px] font-mono text-cyan-300 text-right tabular-nums shrink-0">実速 <span class="actual-speed-readout">60</span> / 巡航 <span class="speed-readout-label">60 KM/H</span></span>
           </div>
+          <div data-mobile-quality-panel hidden class="render-quality-panel">
+            <div class="render-quality-heading">描画品質 <span>自動は負荷に合わせて調整</span></div>
+            <div class="render-quality-options" role="group" aria-label="描画品質">
+              <button type="button" data-render-quality="auto" aria-pressed="true" class="pill-active">自動</button>
+              <button type="button" data-render-quality="high" aria-pressed="false">高画質</button>
+              <button type="button" data-render-quality="light" aria-pressed="false">軽量</button>
+            </div>
+          </div>
         </div>
 
         <!-- ラジオパネル（80s高級カーステレオ） -->
@@ -448,6 +456,14 @@
     <div id="control-deck-wrap" class="hidden md:block w-full max-w-4xl mx-auto pointer-events-none">
       <div id="control-deck" class="city-glass hidden pointer-events-none rounded-3xl p-3 sm:p-4 flex flex-col gap-2.5 transition-all duration-300">
 
+          <div data-mobile-quality-panel hidden class="render-quality-panel">
+            <div class="render-quality-heading">描画品質 <span>自動は負荷に合わせて調整</span></div>
+            <div class="render-quality-options" role="group" aria-label="描画品質">
+              <button type="button" data-render-quality="auto" aria-pressed="true" class="pill-active">自動</button>
+              <button type="button" data-render-quality="high" aria-pressed="false">高画質</button>
+              <button type="button" data-render-quality="light" aria-pressed="false">軽量</button>
+            </div>
+          </div>
         <!-- 80s 車載デジタルFMチューナー -->
         <div class="vfd-screen rounded-2xl p-2 sm:p-2.5 flex flex-col gap-2">
           <div class="flex items-center justify-between gap-2">
