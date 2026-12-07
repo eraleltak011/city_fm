@@ -12,8 +12,7 @@ import {
   camera,
   chromaEffect,
   renderFrame, updateRenderQuality, prepareGraphics,
-  computeOptimalFov,
-  clearTransientRenderCache
+  computeOptimalFov
 } from './graphics.js';
 import { advanceCourse, CruiseLoop } from './session.js';
 import {
@@ -117,7 +116,7 @@ function animate(dt, elapsed, now) {
 
   // 1. 周回サーキット進行＆空間曲率（カーブ＆起伏）更新
   const lapLength = getLapDistance(state.location);
-  if (advanceCourse(state, dz, lapLength)) clearTransientRenderCache();
+  advanceCourse(state, dz, lapLength);
   const lapProgress = state.lapDistance / lapLength;
   const targetCurve = computeCourseCurvature(lapProgress, state.location);
   state.courseCurveX += (targetCurve.curveX - state.courseCurveX) * Math.min(1, dt * 2.2);
