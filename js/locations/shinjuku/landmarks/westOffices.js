@@ -15,9 +15,11 @@ export function buildWestOffices(ctx) {
       addBoxToGeoList(concrete, 23, 5, 30, x, 2.5, 0);
       addPodiumFacade({ conc: concrete, glass, metal, light },
         { cx: x, w: 23, d: 30, h: 5, faces: [[-side, 0], [0, 1], [0, -1]], bay: 3.8 });
-      for (let offset = -8; offset <= 8; offset += 4) {
-        addBoxToGeoList(concrete, 0.35, h, 27.5, x + offset, h / 2, 0);
+      // 縦のフィンは窓の柱間（3m）の境目にそろえる
+      for (let fx = Math.ceil((x - 8.5) / 3) * 3; fx < x + 8.5; fx += 3) {
+        addBoxToGeoList(concrete, 0.35, h - 5, 27.5, fx, 5 + (h - 5) / 2, 0);
       }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) addBoxToGeoList(concrete, 1.0, h - 5, 1.0, x + sx * 9.3, 5 + (h - 5) / 2, sz * 13.3);
     }
     merged(group, concrete, sharedMat.concrete);
     merged(group, windows, officeTowerMats[i % officeTowerMats.length]);

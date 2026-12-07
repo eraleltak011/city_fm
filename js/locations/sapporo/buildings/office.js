@@ -1,6 +1,6 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
-import { addRooftopSilhouette } from '../../../modelDetails.js';
+import { addRooftopSilhouette, facadeGrid, addFacadeRelief2 } from '../../../modelDetails.js';
 
 export function buildOfficeFactory(ctx) {
   const {
@@ -44,16 +44,17 @@ export function buildOfficeFactory(ctx) {
     addBoxToGeoList(concGeos, w + 1.4, 0.4, d + 0.6, 0, 3.7, 0);
     addBoxToGeoList(snowGeos, w + 1.4, 0.22, d + 0.6, 0, 4.0, 0);
     // 道路側の外壁：縦のフィン（マリオン）と角の柱、数階ごとの水平の庇。窓の面に奥行きを付ける。
+    // 柱間・階高は窓テクスチャに合わせる（フィンが窓の真ん中に来ないように）
     const faceX = -side * (w / 2 + 0.16);
-    const fins = Math.max(3, Math.round(d / 3.2));
-    for (let f = 0; f <= fins; f++) {
-      const z = -d / 2 + (d / fins) * f;
-      const edge = f === 0 || f === fins;
-      addBoxToGeoList(concGeos, edge ? 0.7 : 0.32, h, edge ? 0.7 : 0.26, faceX + (edge ? side * 0.2 : 0), 3.6 + h / 2, z);
-    }
-    for (let y = 3.6 + 9.6; y < h + 3.6 - 2; y += 9.6) {
-      addBoxToGeoList(concGeos, 0.55, 0.3, d + 0.4, faceX - side * 0.1, y, 0);
-      addBoxToGeoList(snowGeos, 0.5, 0.12, d + 0.3, faceX - side * 0.1, y + 0.2, 0);
+    const grid = facadeGrid(facade);
+    addFacadeRelief2({ fins: concGeos, corners: concGeos }, {
+      w, d, y0: 3.6, y1: 3.6 + h, faces: [[-side, 0], [0, 1], [0, -1]], bay: grid.bay, floor: grid.floor,
+      finDepth: 0.36, finW: 0.3, cornerSize: 0.9
+    });
+    const ledgeStep = grid.floor * 3;
+    for (let y = Math.ceil((3.6 + 6) / ledgeStep) * ledgeStep; y < h + 3.6 - 2; y += ledgeStep) {
+      addBoxToGeoList(concGeos, 0.55, 0.3, d + 0.4, faceX - side * 0.1, y + 0.3, 0);
+      addBoxToGeoList(snowGeos, 0.5, 0.12, d + 0.3, faceX - side * 0.1, y + 0.5, 0);
     }
     // ロビーの柱と回転扉の風除室
     for (let z = -d / 2 + 0.4; z <= d / 2 - 0.3; z += d / 4) addBoxToGeoList(concGeos, 0.45, 3.4, 0.45, -side * (w / 2 + 0.2), 1.7, z);

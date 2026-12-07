@@ -35,6 +35,8 @@ export function patchCurvedMaterial(mat) {
   if (!mat || patched.has(mat) || mat.isShaderMaterial || mat.isRawShaderMaterial) return;
   patched.add(mat);
   const prevCompile = mat.onBeforeCompile;
+  // 先に別の差し替え（窓の実寸貼りなど）を持つ材質は、その区別をキャッシュキーに残す
+  const prevKey = mat.hasOwnProperty('customProgramCacheKey') ? mat.customProgramCacheKey() : '';
   mat.onBeforeCompile = (shader, rendererRef) => {
     if (prevCompile) prevCompile(shader, rendererRef);
     if (!shader.vertexShader.includes('#include <project_vertex>')) return;
@@ -59,7 +61,8 @@ export function patchCurvedMaterial(mat) {
         `
       );
   };
-  mat.customProgramCacheKey = () => 'citypop_curved_world_v2';
+  const key = prevKey ? `citypop_curved_world_v2|${prevKey}` : 'citypop_curved_world_v2';
+  mat.customProgramCacheKey = () => key;
   mat.needsUpdate = true;
 }
 
