@@ -165,7 +165,7 @@ export function buildPassengerParts(type, { parked = false } = {}) {
   const half = L / 2;
   const wheelU = half - 1.07;
   const P = { paint: [], glass: [], dark: [], chrome: [], amber: [], head: [], grille: [],
-    plate: [], stripe: [], lantern: [], tail: [], blinkL: [], blinkR: [] };
+    plate: [], stripe: [], lantern: [], tail: [], blinkL: [], blinkR: [], cabin: [] };
   const front = -(half + 0.035); // 押し出しの面取りぶん外側
   const rear = half + 0.035;
   const vRoofFront = gh.vT;
@@ -235,7 +235,7 @@ export function buildPassengerParts(type, { parked = false } = {}) {
       const u = gh.uFB - 0.14;
       box(P.dark, 0.12, 0.035, 0.06, s * (gh.wB / 2 + 0.07), gh.vB + 0.06, -u);
       box(P.dark, 0.13, 0.11, 0.2, s * (gh.wB / 2 + 0.17), gh.vB + 0.09, -u + 0.02, 0, s * 0.12, 0);
-      box(P.glass, 0.09, 0.08, 0.02, s * (gh.wB / 2 + 0.17), gh.vB + 0.09, -u + 0.13, 0, s * 0.12, 0);
+      box(P.chrome, 0.09, 0.08, 0.02, s * (gh.wB / 2 + 0.17), gh.vB + 0.09, -u + 0.13, 0, s * 0.12, 0); // 鏡面
     }
   }
   const wiperY = gh.vB + 0.03;
@@ -339,7 +339,83 @@ export function buildPassengerParts(type, { parked = false } = {}) {
     box(P.lantern, 0.55, 0.2, 0.3, 0, gh.vT + 0.13, -(gh.uFT + gh.uRT) / 2 - 0.05);
   }
 
+  // ---- 7. 車内（透けるガラス越しに見える分だけ）----
+  if (!parked) addInterior(P, type, S, gh);
+
   return { parts: P, info: { hlY, hlX, tailY, tailX, wheelU, roofY: gh.vT } };
+}
+
+// ベルトラインより上に見える車内：床（内張り）・シートの背もたれとヘッドレスト・ダッシュボードと
+// メーターの灯り・ステアリング・リアトレイ、右ハンドルの運転手。cabin はシート地、dark は樹脂・人影。
+function addInterior(P, type, S, gh) {
+  const belt = gh.vB;
+  const inner = gh.wB - 0.12;
+  // ベルト高さの内張り（ボディ上面の車体色を隠す）。キャビンの範囲でいちばん高い上面に合わせる
+  const upperAt = u => {
+    const pts = S.upper;
+    for (let k = 0; k < pts.length - 1; k++) {
+      const [u0, v0] = pts[k], [u1, v1] = pts[k + 1];
+      if (u <= u0 && u >= u1 && u0 !== u1) return v0 + (v1 - v0) * (u - u0) / (u1 - u0);
+    }
+    return belt;
+  };
+  let floorY = Math.max(belt, upperAt(gh.uFB - 0.06), upperAt(gh.uRB + 0.06));
+  for (const [u, v] of S.upper) if (u < gh.uFB && u > gh.uRB) floorY = Math.max(floorY, v);
+  box(P.cabin, inner, 0.02, gh.uFB - gh.uRB - 0.12, 0, floorY + 0.012, -(gh.uFB + gh.uRB) / 2);
+  // ダッシュボード（フロントガラスの根元）とメーターフードの灯り
+  // 傾いたフロントガラスから前端が突き出ないよう、ガラスの勾配から奥行き位置を決める
+  const slope = (gh.uFB - gh.uFT) / (gh.vT - gh.vB);
+  const dashU = gh.uFB - slope * 0.17 - 0.03 - 0.21;
+  box(P.dark, inner, 0.16, 0.42, 0, belt + 0.08, -dashU);
+  const drvX = gh.wB * 0.24; // 右ハンドル
+  box(P.dark, 0.42, 0.1, 0.18, drvX, belt + 0.2, -(dashU - 0.18));
+  box(P.amber, 0.3, 0.035, 0.01, drvX, belt + 0.19, -(dashU - 0.275));
+  // ステアリング（運転手側に傾けた輪）とコラム
+  const wheelU = dashU - 0.42;
+  const wheelY = belt + 0.16;
+  const ring = new THREE.TorusGeometry(0.17, 0.022, 4, 14);
+  ring.rotateX(-0.45);
+  ring.translate(drvX, wheelY, -wheelU);
+  P.dark.push(ring);
+  P.dark.push(strutGeometry(drvX, wheelY - 0.02, -wheelU, drvX, belt + 0.02, -(dashU - 0.1), 0.05, 0.05));
+
+  // シート：背もたれ（後ろへ寝かせる）とヘッドレスト。屋根に当たらないよう高さを抑える
+  const headTop = gh.vT - 0.07;
+  const backTop = Math.min(belt + 0.42, headTop - 0.2);
+  const seat = (x, u, w, rest = true) => {
+    const h = backTop - belt + 0.25;
+    box(P.cabin, w, h, 0.14, x, belt - 0.25 + h / 2, -u, 0.16, 0, 0);
+    if (rest) box(P.cabin, Math.min(0.28, w * 0.6), headTop - backTop - 0.04, 0.11, x, (backTop + headTop) / 2 + 0.02, -(u - 0.06), 0.1, 0, 0);
+  };
+  const frontU = gh.uFT - 0.55;
+  for (const s of [-1, 1]) seat(s * gh.wB * 0.24, frontU, 0.5);
+  if (type === 1) {
+    // 2+2 の小さな後席（ヘッドレストなし）とトノカバー
+    seat(0, gh.uRB + 0.5, inner * 0.8, false);
+    box(P.dark, inner, 0.02, 0.5, 0, belt + 0.03, -(gh.uRB + 0.22));
+  } else if (type === 3) {
+    // 1BOX：2列目と3列目のベンチ
+    seat(0, frontU - 1.25, inner * 0.92);
+    seat(0, gh.uRB + 0.45, inner * 0.92);
+  } else {
+    // セダン・タクシー：後席のベンチとリアトレイ
+    const rearU = gh.uRB + 0.36;
+    seat(0, rearU, inner * 0.92);
+    box(P.dark, inner, 0.03, Math.max(0.1, rearU - gh.uRB - 0.12), 0, belt + 0.05, -(rearU + gh.uRB) / 2 - 0.04);
+    if (type === 2) box(P.chrome, inner, 0.02, 0.02, 0, belt + 0.3, -(frontU - 0.12)); // 防犯仕切りの棒
+  }
+
+  // 運転手（人影）：胴・頭・ステアリングへ伸ばした腕
+  const hipU = frontU + 0.18;
+  const shoulderY = Math.min(belt + 0.36, headTop - 0.3);
+  P.dark.push(strutGeometry(drvX, belt - 0.1, -(hipU + 0.05), drvX, shoulderY, -(hipU - 0.02), 0.38, 0.22));
+  const head = new THREE.SphereGeometry(0.1, 8, 6);
+  head.scale(0.9, 1.1, 1.0);
+  head.translate(drvX, Math.min(shoulderY + 0.17, headTop - 0.1), -(hipU + 0.02));
+  P.dark.push(head);
+  for (const s of [-1, 1]) {
+    P.dark.push(strutGeometry(drvX + s * 0.17, shoulderY - 0.04, -(hipU + 0.02), drvX + s * 0.14, wheelY, -(wheelU + 0.04), 0.07, 0.07));
+  }
 }
 
 // 対向車など、後ろ向きにするときに全部位を180°回す
@@ -352,7 +428,7 @@ export function rotatePartsHalfTurn(parts) {
 //   (x, z) に置き、rotY で向ける（0 で前が -z）。景観の乱数列を崩さないよう Math.random は使わない。
 const PARKED_ROLES = {
   paint: 'paint', stripe: 'paint', glass: 'glass', dark: 'dark', grille: 'dark', lantern: 'dark',
-  chrome: 'chrome', head: 'lens', plate: 'lens', amber: 'lens', tail: 'tail', blinkL: 'tail', blinkR: 'tail'
+  chrome: 'chrome', head: 'lens', plate: 'lens', amber: 'lens', tail: 'tail', blinkL: 'tail', blinkR: 'tail', cabin: 'dark'
 };
 export function addParkedCar(push, x, z, rotY = 0, type = 0) {
   const { parts, info } = buildPassengerParts(type, { parked: true });

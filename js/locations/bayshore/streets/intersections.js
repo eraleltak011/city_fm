@@ -64,7 +64,7 @@ export function buildIntersections({ group }) {
       window: [], lamp: [], bark: [], leaf: [] };
     const box = (k, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => addBoxToGeoList(geo[k], w, h, d, x, y, z, rx, ry, rz);
     const vista = new THREE.Group();
-    const vgeo = { cream: [], coral: [], teal: [], window: [], steel: [] };
+    const vgeo = { cream: [], coral: [], teal: [], window: [], steel: [], roof: [], kit: [] };
     const vbox = (k, w, h, d, x, y, z) => addBoxToGeoList(vgeo[k], w, h, d, x, y, z);
 
     // 1. 交差道路（右へ）と中央線・両側の歩道
@@ -151,6 +151,23 @@ export function buildIntersections({ group }) {
     }
 
     // 7. 横道の両岸の低層建物（奥へ続く店並み）と、突き当たりの看板ビル
+    //   窓は帯ではなく1枚ずつの開口＋水切り。階の境に胴蛇腹、屋上は濃色の防水面＋四周のパラペット、
+    //   塔屋・室外機・高架水槽で俯瞰したときの屋根の輪郭を崩す。
+    // 面に沿って窓を並べる（axis 'z' は z=plane の面で x 方向に並ぶ、'x' は x=plane の面で z 方向）
+    const punchRow = (axis, plane, n, c, span, y, ww = 1.5, wh = 1.3, pitch = 2.4) => {
+      const cols = Math.max(1, Math.floor((span - 0.8) / pitch));
+      const start = c - (cols - 1) * pitch / 2;
+      for (let k = 0; k < cols; k++) {
+        const t = start + k * pitch;
+        if (axis === 'z') {
+          vbox('window', ww, wh, 0.12, t, y, plane + n * 0.03);
+          vbox('steel', ww + 0.24, 0.1, 0.22, t, y - wh / 2 - 0.06, plane + n * 0.1);
+        } else {
+          vbox('window', 0.12, wh, ww, plane + n * 0.03, y, t);
+          vbox('steel', 0.22, 0.1, ww + 0.24, plane + n * 0.1, y - wh / 2 - 0.06, t);
+        }
+      }
+    };
     for (const bank of [-1, 1]) {
       for (let b = 0; b < BANK_BLOCKS.length; b++) {
         // 位置は固定し、幅・高さ・色だけを交差点と岸ごとに回す
@@ -160,44 +177,98 @@ export function buildIntersections({ group }) {
         const d = 10;
         const zc = bank * (CROSS_HALF + 3.4 + d / 2);
         const zFace = bank * (CROSS_HALF + 3.4);
+        const zBack = zFace + bank * d;
+        const roofY = h - 0.3;
+        const style = (b + idx + (bank > 0 ? 1 : 0)) % 3; // 0 ポツ窓 / 1 連窓＋縦桟 / 2 バルコニー
         vbox(color, w, h, d, x, h / 2 - 0.3, zc);
-        vbox('steel', w + 0.3, 0.3, d + 0.3, x, h - 0.15, zc);
-        // 横道を向く窓（階ごとの帯）と1階のショーウィンドウ
-        for (let y = 3.6; y < h - 1; y += 3.1) vbox('window', w * 0.8, 1.3, 0.12, x, y, zFace - bank * 0.04);
-        vbox('window', w * 0.86, 2.0, 0.14, x, 1.2, zFace - bank * 0.05);
-        // 本線側（x負）を向く側面の窓：運転席から斜めに見える
-        for (let y = 3.6; y < h - 1; y += 3.1) vbox('window', 0.12, 1.3, d * 0.7, x - w / 2 - 0.04, y, zc);
-        // 店先の庇
-        vbox(b % 2 ? 'teal' : 'coral', w * 0.9, 0.16, 1.6, x, 2.7, zFace - bank * 0.8);
-        // 窓の縦桟・屋上のパラペットと設備・本線側の角の柱
-        for (let mx = -w * 0.4 + w * 0.2; mx < w * 0.4 - 0.1; mx += w * 0.2) {
-          vbox('steel', 0.14, h - 4.2, 0.18, x + mx, 3.4 + (h - 4.2) / 2 - 0.4, zFace - bank * 0.1);
+        // 階の境の胴蛇腹（四周を少し張り出す）
+        for (let y = 2.95; y < roofY - 1.2; y += 3.1) vbox(color, w + 0.22, 0.2, d + 0.22, x, y, zc);
+        // 横道を向く面：様式ごとの窓
+        for (let y = 3.6 + 0.35; y < roofY - 1; y += 3.1) {
+          if (style === 1) {
+            vbox('window', w * 0.82, 1.3, 0.12, x, y, zFace - bank * 0.04);
+            for (let mx = -w * 0.41; mx <= w * 0.41 + 0.01; mx += w * 0.82 / 5) vbox('steel', 0.1, 1.34, 0.18, x + mx, y, zFace - bank * 0.1);
+            vbox('steel', w * 0.86, 0.1, 0.24, x, y - 0.71, zFace - bank * 0.12);
+          } else if (style === 2) {
+            punchRow('z', zFace, -bank, x, w, y, 1.9, 1.7, 3.0);
+            // バルコニーの床・手すり・仕切り板
+            vbox(color, w * 0.92, 0.16, 1.1, x, y - 1.0, zFace - bank * 0.55);
+            vbox('steel', w * 0.92, 0.06, 0.06, x, y - 0.0, zFace - bank * 1.08);
+            vbox(color, w * 0.92, 0.55, 0.06, x, y - 0.66, zFace - bank * 1.08);
+            for (let mx = -w * 0.46; mx <= w * 0.46 + 0.01; mx += w * 0.92 / 3) vbox('steel', 0.06, 1.0, 1.1, x + mx, y - 0.45, zFace - bank * 0.55);
+          } else {
+            punchRow('z', zFace, -bank, x, w, y);
+          }
         }
+        // 1階のショーウィンドウと縦桟、店先の庇
+        vbox('window', w * 0.86, 2.0, 0.14, x, 1.2, zFace - bank * 0.05);
+        for (let mx = -w * 0.43; mx <= w * 0.43 + 0.01; mx += w * 0.86 / 4) vbox('steel', 0.12, 2.1, 0.2, x + mx, 1.2, zFace - bank * 0.1);
+        vbox(b % 2 ? 'teal' : 'coral', w * 0.9, 0.16, 1.6, x, 2.7, zFace - bank * 0.8);
+        // 裏面・両側面のポツ窓（俯瞰や斜めから見える面）
+        for (let y = 3.6 + 0.35; y < roofY - 1; y += 3.1) {
+          punchRow('z', zBack, bank, x, w, y);
+          punchRow('x', x - w / 2, -1, zc, d, y);
+          punchRow('x', x + w / 2, 1, zc, d, y);
+        }
+        if (b === 0) { // 本線に面した角の店：側面にもショーウィンドウ
+          vbox('window', 0.14, 2.0, d * 0.7, x - w / 2 - 0.05, 1.2, zc - bank * 0.6);
+        }
+        // 本線側の角の柱・屋上の軒（コーニス）
         vbox('steel', 0.5, h, 0.5, x - w / 2 - 0.05, h / 2 - 0.3, zFace - bank * 0.05);
-        vbox(color, w + 0.1, 0.6, 0.25, x, h + 0.3, zFace);
-        vbox('steel', 2.2, 1.2, 1.8, x + w * 0.15, h + 0.6, zc + bank * 1.5);
-        vbox('steel', 0.12, 3.4, 0.12, x - w * 0.25, h + 1.7, zc);
-        vbox('steel', 1.3, 0.08, 0.08, x - w * 0.25, h + 2.9, zc);
+        vbox('steel', w + 0.3, 0.22, d + 0.3, x, roofY - 0.11, zc);
+        // 屋上：濃色の防水面、四周のパラペット、塔屋、室外機、高架水槽、アンテナ
+        vbox('roof', w - 0.5, 0.06, d - 0.5, x, roofY + 0.03, zc);
+        for (const s of [-1, 1]) {
+          vbox(color, w + 0.1, 0.7, 0.25, x, roofY + 0.35, zc + s * (d / 2 - 0.08));
+          vbox(color, 0.25, 0.7, d - 0.3, x + s * (w / 2 - 0.08), roofY + 0.35, zc);
+        }
+        const phX = x - w * 0.22, phZ = zc + bank * d * 0.18;
+        vbox(color, 2.6, 2.5, 2.8, phX, roofY + 1.25, phZ);
+        vbox('roof', 2.9, 0.12, 3.1, phX, roofY + 2.56, phZ);
+        vbox('kit', 0.9, 2.0, 0.08, phX + 0.5, roofY + 1.0, phZ - bank * 1.42);
+        for (let k = 0; k < 3; k++) vbox('kit', 0.85, 0.65, 0.5, x + w * 0.12 + k * 1.05, roofY + 0.38, zc - bank * (d / 2 - 1.2));
+        if (h >= 9) {
+          addCylinderToGeoList(vgeo.kit, 0.85, 0.85, 1.5, 10, x + w * 0.22, roofY + 1.75, zc + bank * 1.6);
+          for (const [dx, dz] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) {
+            vbox('steel', 0.08, 1.0, 0.08, x + w * 0.22 + dx, roofY + 0.5, zc + bank * 1.6 + dz);
+          }
+        }
+        vbox('steel', 0.12, 3.4, 0.12, phX, roofY + 4.2, phZ);
+        vbox('steel', 1.3, 0.08, 0.08, phX, roofY + 5.4, phZ);
       }
     }
     const endH = 22 + (idx % 3) * 5;
-    vbox('cream', 12, endH, 26, CROSS_END_X + 8, endH / 2 - 0.3, 0);
-    vbox('teal', 12.4, 0.6, 26.4, CROSS_END_X + 8, endH, 0);
-    for (let y = 3; y < endH - 2; y += 3.2) vbox('window', 0.14, 1.4, 22, CROSS_END_X + 1.95, y, 0);
+    const endX = CROSS_END_X + 8;
+    vbox('cream', 12, endH, 26, endX, endH / 2 - 0.3, 0);
+    vbox('teal', 12.4, 0.6, 26.4, endX, endH, 0);
+    vbox('roof', 11.4, 0.06, 25.4, endX, endH + 0.32, 0);
+    // 横道を向く面：ポツ窓のグリッドと縦の付け柱、1階のガラスのロビー
+    for (let y = 4.4; y < endH - 7; y += 3.2) punchRow('x', CROSS_END_X + 2, -1, 0, 26, y, 1.6, 1.4, 2.6);
+    for (let z = -12; z <= 12.01; z += 5.2) vbox('teal', 0.4, endH - 9.6, 0.5, CROSS_END_X + 1.85, 3.0 + (endH - 9.6) / 2, z);
+    for (let y = 3.0; y < endH - 6.5; y += 3.2) vbox('cream', 0.3, 0.2, 26.2, CROSS_END_X + 1.9, y, 0);
+    vbox('window', 0.14, 2.4, 20, CROSS_END_X + 1.95, 1.3, 0);
+    vbox('teal', 2.6, 0.2, 10, CROSS_END_X + 0.8, 2.85, 0);
+    vbox('steel', 0.2, 4.4, 16.5, CROSS_END_X + 1.62, endH - 4.2, 0); // 看板の背板
+    // 両側面（本線から斜めに見える）
+    for (let y = 4.4; y < endH - 2; y += 3.2) for (const s of [-1, 1]) punchRow('z', s * 13, s, endX, 12, y, 1.6, 1.4, 2.6);
+    // 屋上設備
+    vbox('kit', 4.5, 3.0, 6, endX + 1.5, endH + 1.8, -5);
+    for (let k = 0; k < 4; k++) vbox('kit', 1.0, 0.7, 0.7, endX - 2.5, endH + 0.7, 4 + k * 1.4);
     const [vt, vbg, vfg, vborder] = VISTA_SIGNS[idx % VISTA_SIGNS.length];
     const vistaSign = signPlane(createSignTexture(vt, vbg, vfg, vborder, false), 16, 4);
-    vistaSign.position.set(CROSS_END_X + 1.8, endH - 4.2, 0);
+    vistaSign.position.set(CROSS_END_X + 1.5, endH - 4.2, 0);
     vistaSign.rotation.y = -Math.PI / 2;
     vista.add(vistaSign);
-    addRoadLight(vista, CROSS_END_X + 1.8, endH - 4.2, 0, vborder, { edge: true, strength: 0.6 });
+    addRoadLight(vista, CROSS_END_X + 1.5, endH - 4.2, 0, vborder, { edge: true, strength: 0.6 });
 
     const mats = {
       asphalt: pal.asphalt, walk: pal.walk, white: sharedMat.neonWhite, line: pal.centerLine,
       steel: sharedMat.steel, concrete: sharedMat.concrete, cream: pal.cream, coral: pal.coral, teal: pal.teal,
       window: pal.window, lamp: pal.lamp, bark: modelMats.bark, leaf: modelMats.foliage
     };
+    const vistaMats = { steel: sharedMat.silverMetal, roof: sharedMat.roofFloor, kit: sharedMat.hvacBox };
     for (const [k, list] of Object.entries(geo)) addMerged(g, list, mats[k]);
-    for (const [k, list] of Object.entries(vgeo)) addMerged(vista, list, k === 'steel' ? sharedMat.silverMetal : mats[k]);
+    for (const [k, list] of Object.entries(vgeo)) addMerged(vista, list, vistaMats[k] || mats[k]);
     g.add(vista);
 
     // スマホで遠いときは、路面・横断歩道・信号灯だけ残す

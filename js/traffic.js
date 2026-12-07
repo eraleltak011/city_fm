@@ -190,6 +190,11 @@ const busUpperMat = modelMats.coachPaint;
 const busLowerMat = new THREE.MeshStandardMaterial({ color: 0x164670, roughness: 0.28, metalness: 0.52 });
 const taxiLanternMat = makeHDRNeonMat(0x01cdfe, 2.2); // 東京タクシーの青色行灯
 const taxiStripeMat = new THREE.MeshStandardMaterial({ color: 0xb3122b, roughness: 0.4, metalness: 0.3 }); // タクシーのドア帯
+// 乗用車の窓：薄いスモークで車内（シート・運転手）が透け、映り込みは残す
+const carGlassMat = new THREE.MeshPhysicalMaterial({ color: 0x1b3042, roughness: 0.06, metalness: 0.15,
+  clearcoat: 0.7, clearcoatRoughness: 0.1, envMapIntensity: 1.7, transparent: true, opacity: 0.52, depthWrite: false, side: THREE.DoubleSide }); // 両面：奥の窓越しにも色が乗る
+const cabinMat = new THREE.MeshStandardMaterial({ color: 0x5b4b57, roughness: 0.92, metalness: 0.02 }); // シートのモケット
+DETAIL_MATS.add(cabinMat); // 遠い車では車内を描かない
 const busDestMat = new THREE.MeshBasicMaterial({ map: createDestinationTexture(), toneMapped: false });
 busDestMat.color.setScalar(1.6); // 方向幕（文字の発光）
 
@@ -561,9 +566,9 @@ export function createTrafficCar(index, opts = {}) {
     const { parts, info } = buildPassengerParts(type);
     if (isOncoming) rotatePartsHalfTurn(parts);
     const partMats = {
-      paint: paintMat, glass: modelMats.glass, dark: blackTrimMat, chrome: chromeTrimMat,
+      paint: paintMat, glass: carGlassMat, dark: blackTrimMat, chrome: chromeTrimMat,
       amber: sharedMat.neonAmber, head: sharedMat.neonWhite, grille: grilleMat, plate: numberPlateMat,
-      stripe: taxiStripeMat, lantern: taxiLanternMat
+      stripe: taxiStripeMat, lantern: taxiLanternMat, cabin: cabinMat
     };
     for (const [key, mat] of Object.entries(partMats)) {
       const merged = mergeGeos(parts[key]);

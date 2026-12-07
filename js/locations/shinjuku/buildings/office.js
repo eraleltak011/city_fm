@@ -7,7 +7,7 @@ import {
   mergeGeos,
   addBoxToGeoList
 } from '../../../materials.js';
-import { mergeStaticGroup, addRooftopSilhouette } from '../../../modelDetails.js';
+import { mergeStaticGroup, addRooftopSilhouette, addPodiumFacade, getLobbyGlassMat } from '../../../modelDetails.js';
 import { markDetail } from '../mobileLod.js';
 
 // スロット (b, s, side) のオフィスビルを1棟作る。i = b * 4 + s、z はスロットの位置。
@@ -27,6 +27,10 @@ export function buildOfficeBuilding(ctx, { i, side, z }) {
   const bPodW = bw * 1.14;
   const bPodD = bd * 1.12;
   addBoxToGeoList(officeConcGeos, bPodW, bPodH, bPodD, 0, bPodH / 2, 0);
+  // 道路側と前後の面：明るいロビーのガラス・柱型・胴帯・玄関庇
+  const lobbyGlassGeos = [], lobbyLightGeos = [];
+  addPodiumFacade({ conc: officeConcGeos, glass: lobbyGlassGeos, metal: officeFrameGeos, light: lobbyLightGeos },
+    { w: bPodW, d: bPodD, h: bPodH, faces: [[-side, 0], [0, 1], [0, -1]] });
 
   // 2. メインタワー
   const bMidH = (bh - bPodH) * 0.68;
@@ -79,6 +83,8 @@ export function buildOfficeBuilding(ctx, { i, side, z }) {
   if (mergedOfficeConc) bg.add(new THREE.Mesh(mergedOfficeConc, sharedMat.concrete));
   const mergedOfficeFrame = mergeGeos(officeFrameGeos);
   if (mergedOfficeFrame) bg.add(new THREE.Mesh(mergedOfficeFrame, sharedMat.silverMetal));
+  bg.add(new THREE.Mesh(mergeGeos(lobbyGlassGeos), getLobbyGlassMat()));
+  bg.add(new THREE.Mesh(mergeGeos(lobbyLightGeos), sharedMat.neonWhite));
 
   // クーリングタワー ＆ アンテナ＋航空障害灯
   const cooling = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 2.0, 12), sharedMat.hvacBox);
