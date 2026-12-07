@@ -11,6 +11,7 @@ export function createQuietBuildingPalette() {
     metal: mat(0x74838b, { metalness: 0.45 }),
     glass: mat(0x496878, { emissive: 0xe9b879, emissiveIntensity: 0.18, roughness: 0.35, metalness: 0.25 }),
     asphalt: mat(0x333641), marking: mat(0xc4c5b9),
+    doorGlass: mat(0x263c43, { roughness: 0.3, metalness: 0.25 }),
     foliage: mat(0x42624d), car: mat(0x747f89, { roughness: 0.4, metalness: 0.32 }),
     parkingSign: new THREE.MeshBasicMaterial({ map: createSignTexture('P', '#173b65', '#ffffff', '#ffffff', false), toneMapped: false })
   };
@@ -37,6 +38,16 @@ export function buildQuietBuilding(ctx, { i, side, z, style }, palette) {
       box('glass', 0.12, 2.6, 4.8, side * front, 1.8, zz);
       box('wood', 1.4, 0.22, 5.9, side * (front - 0.45), 3.45, zz, 0, 0, -side * 0.1);
       for (const dz of [-2.2, 0, 2.2]) box('wood', 0.18, 2.6, 0.15, side * (front - 0.08), 1.8, zz + dz);
+      // 店ごとに入口とショーウィンドウを分ける。
+      const doorZ = zz - 1.15;
+      box('doorGlass', 0.1, 2.35, 1.45, side * (front - 0.14), 1.38, doorZ);
+      for (const dz of [-0.78, 0.78]) box('metal', 0.12, 2.45, 0.09, side * (front - 0.21), 1.38, doorZ + dz);
+      box('metal', 0.13, 0.08, 1.65, side * (front - 0.21), 2.63, doorZ);
+      box('metal', 0.13, 0.48, 0.06, side * (front - 0.28), 1.25, doorZ + 0.42);
+      box('concrete', 0.8, 0.09, 1.8, side * (front - 0.4), 0.1, doorZ);
+      // 窓の向こうの商品棚。
+      box('wood', 0.12, 0.09, 2.1, side * (front - 0.14), 1.1, zz + 1.0);
+      for (const dz of [0.3, 0.9, 1.5]) box('marking', 0.08, 0.35, 0.3, side * (front - 0.2), 1.3, zz + dz);
     }
     for (const zz of [-5, -2]) box('glass', 0.1, 1.2, 1.6, -side * 6.57, 5, zz);
   } else if (style === 'apartment') {

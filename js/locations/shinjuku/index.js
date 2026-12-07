@@ -27,6 +27,7 @@ const VISION_INTERVAL = MOBILE_LOD ? 100 : 65;
 const PLACE = {
   tocho: [570, 160],
   cocoon: [810, 120],
+  docomo: [2190, 150],
   vision: [3000, 100],
   kabukiArch: [3460, 100],
   godzilla: [3960, 140]
@@ -87,6 +88,7 @@ export function updateShinjuku(city, dt, elapsed, dz, beatEnergy, now) {
 
   placeInShinjuku(city.towers.tocho, PLACE.tocho[0], lapD, PLACE.tocho[1]);
   placeInShinjuku(city.towers.cocoon, PLACE.cocoon[0], lapD, PLACE.cocoon[1]);
+  placeInShinjuku(city.towers.docomo, PLACE.docomo[0], lapD, PLACE.docomo[1]);
   placeInShinjuku(city.vision.visionBuilding, PLACE.vision[0], lapD, PLACE.vision[1]);
   placeInShinjuku(city.kabukiArch, PLACE.kabukiArch[0], lapD, PLACE.kabukiArch[1]);
   placeInShinjuku(city.godzilla.godzillaPlaza, PLACE.godzilla[0], lapD, PLACE.godzilla[1]);
