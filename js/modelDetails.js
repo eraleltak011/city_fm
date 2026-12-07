@@ -82,10 +82,11 @@ export function addTreeCrown(list, x, y, z, size, seed = 0) {
 }
 
 // 既存の建物の材質別リストに追加するので、部品を増やしてもメッシュは増えない。
-export function addFacadeRelief(concrete, metal, width, depth, height, side = 1, seed = 0) {
+// frames = false：実寸貼りの窓テクスチャ（applyFacadeMapping）の面では窓枠を作らない（窓の格子とずれるため）
+export function addFacadeRelief(concrete, metal, width, depth, height, side = 1, seed = 0, frames = true) {
   const face = -side * (width / 2 + 0.04);
   // 道路に面した窓の出窓枠・水切り。薄い凹凸に環境光が当たる。
-  for (let y = 6; y < height - 1; y += 3.2) {
+  for (let y = 6; frames && y < height - 1; y += 3.2) {
     for (let z = -depth * 0.33; z <= depth * 0.34; z += depth / 3) {
       addBoxToGeoList(concrete, 0.34, 0.16, depth * 0.25, face, y, z);
       addBoxToGeoList(metal, 0.1, 1.65, 0.06, face - side * 0.12, y + 0.9, z - depth * 0.12);
@@ -348,4 +349,47 @@ export function getLobbyGlassMat() {
       roughness: 0.18, metalness: 0.55, envMapIntensity: 1.4 });
   }
   return lobbyGlassMat;
+}
+
+// 窓テクスチャ（applyFacadeMapping）の柱間・階高。外壁の凹凸をそれに合わせて置く
+export function facadeGrid(mat) {
+  const m = mat && mat.userData && mat.userData.facadeMapping;
+  return m ? { bay: m.tileW / m.bays, floor: m.tileH / m.floors } : { bay: 3.0, floor: 3.6 };
+}
+
+// 窓の面に奥行きを付ける：方立のフィン（柱間の境目＝物体座標で bay の倍数の位置）、
+// 階ごとの庇（ワールドの高さで floor の倍数のすぐ上）、角の柱。faces は外向き法線 [nx, nz] の配列。
+//   (cx, cz) は面を持つ箱の中心（窓の材質を貼ったメッシュの物体座標と同じ座標系で渡す）。
+//   fins / ledges / corners は材質別のジオメトリリスト（null なら作らない）。ledgeEvery 階ごとに庇。
+export function addFacadeRelief2({ fins = null, ledges = null, corners = null }, {
+  cx = 0, cz = 0, w, d, y0, y1, faces, bay = 3.0, floor = 3.6, ledgeEvery = 1,
+  finDepth = 0.32, finW = 0.16, ledgeDepth = 0.4, ledgeH = 0.16, cornerSize = 0.8, baseY = 0
+}) {
+  const H = y1 - y0;
+  for (const [nx, nz] of faces) {
+    const alongX = nz !== 0;
+    const n = nx || nz;
+    const half = (alongX ? w : d) / 2;
+    const c = alongX ? cx : cz;
+    const plane = alongX ? cz + nz * d / 2 : cx + nx * w / 2;
+    const at = (list, u, y, len, hgt, off, dep) => alongX
+      ? addBoxToGeoList(list, len, hgt, dep, u, y, plane + n * off)
+      : addBoxToGeoList(list, dep, hgt, len, plane + n * off, y, u);
+    if (fins) {
+      for (let k = Math.ceil((c - half + 0.5) / bay); k * bay < c + half - 0.5; k++) {
+        at(fins, k * bay, y0 + H / 2, finW, H, finDepth / 2, finDepth);
+      }
+    }
+    if (ledges) {
+      const step = floor * ledgeEvery;
+      for (let y = baseY + Math.ceil((y0 - baseY + 0.8) / step) * step; y < y1 - 0.8; y += step) {
+        at(ledges, c, y + 0.3, half * 2 + 0.1, ledgeH, ledgeDepth / 2, ledgeDepth);
+      }
+    }
+  }
+  if (corners) {
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      addBoxToGeoList(corners, cornerSize, H, cornerSize, cx + sx * (w / 2 - cornerSize * 0.3), y0 + H / 2, cz + sz * (d / 2 - cornerSize * 0.3));
+    }
+  }
 }

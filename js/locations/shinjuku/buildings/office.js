@@ -7,7 +7,7 @@ import {
   mergeGeos,
   addBoxToGeoList
 } from '../../../materials.js';
-import { mergeStaticGroup, addRooftopSilhouette, addPodiumFacade, getLobbyGlassMat } from '../../../modelDetails.js';
+import { mergeStaticGroup, addRooftopSilhouette, addPodiumFacade, getLobbyGlassMat, facadeGrid, addFacadeRelief2 } from '../../../modelDetails.js';
 import { markDetail } from '../mobileLod.js';
 
 // スロット (b, s, side) のオフィスビルを1棟作る。i = b * 4 + s、z はスロットの位置。
@@ -38,7 +38,8 @@ export function buildOfficeBuilding(ctx, { i, side, z }) {
   bMidMesh.position.y = bPodH + bMidH / 2;
   const trimA = [sharedMat.neonCyan, sharedMat.neonWhite, sharedMat.neonBlue, sharedMat.neonMint][variant];
   const trimB = [sharedMat.neonPink, sharedMat.neonAmber, sharedMat.neonWhite, sharedMat.neonCyan][(variant + i) % 4];
-  const bMidTrim = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.35, 0.4, bd + 0.35), trimA);
+  // 段の見切りは金属の笠木。光る縁取りは一部の塔の頂部だけに残す（ネオンの出し過ぎを抑える）
+  const bMidTrim = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.35, 0.4, bd + 0.35), sharedMat.parapetCap);
   bMidTrim.position.y = bPodH + bMidH;
   bg.add(bMidMesh, bMidTrim);
 
@@ -48,23 +49,21 @@ export function buildOfficeBuilding(ctx, { i, side, z }) {
   const bTopD = bd * 0.82;
   const bTopMesh = new THREE.Mesh(new THREE.BoxGeometry(bTopW, bTopH, bTopD), oMat);
   bTopMesh.position.y = bPodH + bMidH + bTopH / 2;
-  const bTopTrim = new THREE.Mesh(new THREE.BoxGeometry(bTopW + 0.35, 0.4, bTopD + 0.35), trimB);
+  const glowTop = (i + (side > 0 ? 1 : 0)) % 3 === 0;
+  const bTopTrim = new THREE.Mesh(new THREE.BoxGeometry(bTopW + 0.35, 0.4, bTopD + 0.35), glowTop ? trimB : sharedMat.parapetCap);
   bTopTrim.position.y = bPodH + bMidH + bTopH;
   bg.add(bTopMesh, bTopTrim);
 
-  // 4. 道路側窓面の垂直マリオン柱（縦リブフィン・80s高層ビルの陰影）
-  const finSpacing = 1.8;
-  const finCount = Math.floor(bd / finSpacing);
-  const finX = -side * (bw / 2 + 0.14);
-  for (let f = 0; f < finCount; f++) {
-    const fz = -bd / 2 + 1.0 + f * finSpacing;
-    addBoxToGeoList(officeFrameGeos, 0.18, bMidH + bTopH, 0.12, finX, bPodH + (bMidH + bTopH) / 2, fz);
-  }
-  const floorCount = Math.floor((bMidH + bTopH) / 3.4);
-  for (let floor = 1; floor < floorCount; floor++) {
-    const y = bPodH + ((bMidH + bTopH) / floorCount) * floor;
-    addBoxToGeoList(officeFrameGeos, bw * 0.94, 0.075, 0.10, -side * (bw / 2 + 0.06), y, 0, 0, Math.PI / 2, 0);
-  }
+  // 4. 外壁の凹凸：窓の柱間に合わせた方立のフィン、階ごとの庇、角の柱（窓テクスチャの格子とそろえる）
+  const grid = facadeGrid(oMat);
+  addFacadeRelief2({ fins: officeFrameGeos, ledges: officeConcGeos, corners: officeConcGeos }, {
+    w: bw, d: bd, y0: bPodH, y1: bPodH + bMidH, faces: [[-side, 0], [0, 1], [0, -1]],
+    bay: grid.bay, floor: grid.floor, ledgeEvery: 2, cornerSize: 0.9
+  });
+  addFacadeRelief2({ fins: officeFrameGeos, corners: officeConcGeos }, {
+    w: bTopW, d: bTopD, y0: bPodH + bMidH, y1: bPodH + bMidH + bTopH, faces: [[-side, 0]],
+    bay: grid.bay, floor: grid.floor, cornerSize: 0.7
+  });
 
   // 5. 屋上設備（機械室・パラペット）をジオメトリリストに追加
   const bRoofY = bPodH + bMidH + bTopH;
