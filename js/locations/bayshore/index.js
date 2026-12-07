@@ -24,6 +24,7 @@ import { buildBoats, updateBoats } from './sea/boats.js';
 import { buildWaterfront, updateWaterfront } from './landmarks/waterfront.js';
 import { buildStreetscape, updateStreetscape } from './streetscape/index.js';
 import { buildBuoys, updateBuoys } from './streetscape/buoys.js';
+import { buildStreets, updateStreets } from './streets/index.js';
 
 // skyline / landmarks / road: { group, update(dt, elapsed, …) }（互換窓口で組み立て済み）
 export function buildBayshore({ skyline, landmarks, road }) {
@@ -57,10 +58,13 @@ export function buildBayshore({ skyline, landmarks, road }) {
   const streetscape = buildStreetscape(ctx);
   const buoys = buildBuoys(ctx);
 
+  // 6. 地上区間の街路（新宿の街路を参考にした信号交差点・ペデストリアンデッキ・歩行者）
+  const streets = buildStreets(ctx);
+
   return {
     group, skyline, landmarks, road,
     viaduct, gantries, bridge, monorail, hotels,
-    fuji, liberty, mecha, ferris, tower, boats, waterfront, streetscape, buoys
+    fuji, liberty, mecha, ferris, tower, boats, waterfront, streetscape, buoys, streets
   };
 }
 
@@ -86,6 +90,7 @@ export function updateBayshore(city, dt, elapsed, dz) {
   updateWaterfront(city.waterfront, lapD);
   updateStreetscape(city.streetscape, lapD);
   updateBuoys(city.buoys, lapD);
+  updateStreets(city.streets, lapD, elapsed);
   city.landmarks.update(dt, elapsed, lapD);
   city.road.update(dt, elapsed, lapD);
   city.skyline.update(dt, elapsed, dz);
