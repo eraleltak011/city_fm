@@ -301,3 +301,51 @@ export function addRooftopSilhouette(list, width, depth, roofY, seed = 0, offset
     }
   }
 }
+
+// 高層ビルの低層部（基壇・ポディウム）の面に、明かりの点いたロビーのガラス、柱型、
+// ガラスの上の張り出した胴帯と軒下の照明、玄関の庇を付ける。のっぺりした箱に見えないように。
+// lists = { conc, glass, metal, light }（材質別のジオメトリリスト）。faces は外向き法線 [nx, nz] の配列。
+// 中心 (cx, cz)、幅 w（x 方向）・奥行き d（z 方向）・高さ h。entrance は玄関を付ける面の番号。
+export function addPodiumFacade(lists, { cx = 0, cz = 0, w, d, h, faces, entrance = 0, bay = 3.4 }) {
+  const box = (k, sx, sy, sz, x, y, z) => addBoxToGeoList(lists[k], sx, sy, sz, x, y, z);
+  const gH = Math.min(h - 1.4, 4.4); // ガラスの高さ
+  faces.forEach(([nx, nz], fi) => {
+    const alongX = nz !== 0; // 面が x 方向に伸びる
+    const n = nx || nz;
+    const span = alongX ? w : d;
+    const plane = alongX ? cz + nz * d / 2 : cx + nx * w / 2;
+    const c = alongX ? cx : cz;
+    // 面に沿った箱：u = 面に沿う位置、off = 面からの張り出し、len/dep = 沿う長さ/厚み
+    const fb = (k, u, y, len, hgt, off, dep) => alongX
+      ? box(k, len, hgt, dep, u, y, plane + n * off)
+      : box(k, dep, hgt, len, plane + n * off, y, u);
+    fb('glass', c, 0.25 + (gH - 0.25) / 2, span - 1.0, gH - 0.25, 0.04, 0.1);
+    fb('metal', c, 2.95, span - 1.0, 0.08, 0.1, 0.08);           // 欄間の横桟
+    fb('conc', c, 0.12, span + 0.4, 0.24, 0.3, 0.6);              // 足元の幅木
+    const bays = Math.max(2, Math.round(span / bay));
+    for (let k = 0; k <= bays; k++) {
+      const u = c - span / 2 + 0.35 + k * (span - 0.7) / bays;
+      if (!(fi === entrance && Math.abs(u - c) < 1.7)) fb('conc', u, gH / 2, 0.7, gH, 0.18, 0.46); // 柱型（玄関の前は抜く）
+      if (k < bays) fb('metal', u + (span - 0.7) / bays / 2, gH / 2 + 0.12, 0.07, gH - 0.24, 0.1, 0.08); // 方立
+    }
+    fb('conc', c, gH + (h - gH) / 2, span + 0.5, h - gH, 0.22, 0.5); // 張り出した胴帯
+    fb('light', c, gH - 0.04, span - 1.2, 0.06, 0.42, 0.08);       // 軒下の帯照明
+    fb('metal', c, h + 0.06, span + 0.6, 0.12, 0.25, 0.62);         // 笠木
+    if (fi === entrance) {
+      fb('metal', c, 3.3, 6.4, 0.24, 1.3, 2.6);                     // 玄関庇
+      fb('light', c, 3.16, 5.8, 0.04, 2.3, 0.1);
+      fb('light', c, 1.3, 2.4, 2.3, 0.1, 0.06);                     // 明るい自動ドア
+      fb('metal', c, 2.5, 2.7, 0.14, 0.14, 0.12);
+    }
+  });
+}
+
+let lobbyGlassMat = null;
+// ロビーのガラス（中の照明が透けて暖かく光る）。初回の呼び出しで1回だけ作る
+export function getLobbyGlassMat() {
+  if (!lobbyGlassMat) {
+    lobbyGlassMat = new THREE.MeshStandardMaterial({ color: 0x23323f, emissive: 0xffe2bc, emissiveIntensity: 0.24,
+      roughness: 0.18, metalness: 0.55, envMapIntensity: 1.4 });
+  }
+  return lobbyGlassMat;
+}
