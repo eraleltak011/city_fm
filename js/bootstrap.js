@@ -11,7 +11,6 @@ export async function boot({ loadApp = () => import('./main.js'), paint = nextPa
   const status = document.getElementById('boot-status');
   const progress = document.getElementById('boot-progress');
   const retry = document.getElementById('boot-retry');
-  const start = document.getElementById('start-btn');
   const stage = (value, message) => {
     if (progress) progress.value = value;
     if (status) status.textContent = message;
@@ -26,13 +25,7 @@ export async function boot({ loadApp = () => import('./main.js'), paint = nextPa
     stage(3, '出発の準備ができました');
     await paint();
     document.body.setAttribute('aria-busy', 'false');
-    if (start) {
-      start.disabled = false;
-      start.removeAttribute('aria-disabled');
-      // タイトルからの出発時は、ロード完了後に既存の開始処理へ進む。
-      const area = new URLSearchParams(window.location.search).get('area');
-      if (['odaiba', 'shinjuku', 'atami', 'sapporo'].includes(area)) start.click();
-    }
+    app.startCruise();
     if (screen) {
       screen.classList.add('boot-exiting');
       screen.setAttribute('aria-hidden', 'true');

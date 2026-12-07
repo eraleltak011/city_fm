@@ -66,7 +66,7 @@ applyWorldCurvature(
 initCockpit();
 
 // UIコントロール・イベント初期化
-initControls();
+export const startCruise = initControls();
 
 // 初期状態適用
 applyMood('midnight');

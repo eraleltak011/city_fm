@@ -81,53 +81,6 @@
     </div>
   </div>
 
-  <!-- 80s スタートタイトル画面オーバーレイ -->
-  <div id="title-screen" class="fixed inset-0 z-30 flex flex-col justify-between items-center p-6 sm:p-10 pointer-events-auto select-none">
-    <!-- 上部ロゴエリア -->
-    <div class="flex flex-col items-center text-center mt-2 sm:mt-6 max-w-xl w-full">
-      <div class="title-logo-badge rounded-3xl px-6 py-4 sm:px-8 sm:py-5 flex flex-col items-center backdrop-blur-xl border border-pink-400/40">
-        <div class="flex items-center gap-2 text-[10px] sm:text-xs font-bold tracking-[0.32em] text-cyan-300 uppercase mb-1">
-          <span class="w-2 h-2 rounded-full bg-pink-500 animate-pulse"></span>
-          <span>TOKYO HIGHWAY // 1989</span>
-          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-        </div>
-        <h1 class="title-logo-chrome text-3xl sm:text-5xl md:text-6xl font-black tracking-widest leading-none my-1">
-          TOKYO
-        </h1>
-        <div class="title-logo-chrome text-xl sm:text-3xl md:text-4xl font-extrabold tracking-[0.25em] leading-tight mb-2">
-          MIDNIGHT
-        </div>
-        <div class="flex items-center justify-center gap-2 text-[11px] sm:text-xs text-pink-200/90 font-semibold tracking-wider border-t border-white/15 pt-2 w-full">
-          <span>🌴 CITYPOP 1989</span>
-          <span class="text-white/30">•</span>
-          <span class="text-amber-300">FM 89.4 STEREO</span>
-          <span class="text-white/30">•</span>
-          <span>湾岸クルーズ</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- 画面中央 点滅する PLEASE START -->
-    <div class="flex flex-col items-center justify-center my-auto">
-      <button id="start-btn" type="button" disabled aria-disabled="true" class="arcade-start-btn rounded-2xl sm:rounded-3xl px-8 py-4 sm:px-12 sm:py-5 flex flex-col items-center cursor-pointer group">
-        <span class="arcade-blink-text font-display text-2xl sm:text-4xl font-black text-amber-300 tracking-[0.2em] uppercase">
-          PLEASE START
-        </span>
-        <span class="text-[10px] sm:text-xs text-cyan-300/85 font-mono tracking-widest mt-1.5 flex items-center gap-1.5">
-          <span>▶</span>
-          <span>CLICK OR TAP TO CRUISE</span>
-          <span>◀</span>
-        </span>
-      </button>
-    </div>
-
-    <!-- 下部インフォメーション -->
-    <div class="flex flex-col items-center text-center text-[10px] sm:text-xs text-slate-400/80 mb-2">
-      <div class="font-mono tracking-widest text-cyan-200/60 mb-0.5">INSERT COIN / FREE CRUISE</div>
-      <div class="text-[9px] sm:text-[10px] text-slate-500 tracking-wider">© 1989 METROPOLITAN EXPRESSWAY SYSTEM · RETRO 3D WEB AUDIO</div>
-    </div>
-  </div>
-
   <!-- メインHUDオーバーレイ -->
   <div id="hud-layer" class="relative z-10 w-full h-full flex flex-col justify-between p-3 sm:p-5 pointer-events-none opacity-0 transition-opacity duration-500">
 
