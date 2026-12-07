@@ -160,7 +160,15 @@ function launch() {
   setTimeout(() => { $('ts-launch').hidden = false; }, 700);
   setTimeout(() => { audio.fadeOutAll(1.2); flash(1, true); }, 1700);
   // 選択エリアをURLで渡すので、保存が使えない環境でも出発できる。
-  setTimeout(() => { window.location.href = `cruise.html?area=${encodeURIComponent(AREAS[areaIndex].id)}`; }, 2900);
+  setTimeout(() => {
+    const destination = new URL('cruise.html', window.location.href);
+    destination.searchParams.set('area', AREAS[areaIndex].id);
+    const current = new URLSearchParams(window.location.search);
+    for (const key of ['render', 'quality']) {
+      if (current.has(key)) destination.searchParams.set(key, current.get(key));
+    }
+    window.location.href = destination.href;
+  }, 2900);
 }
 
 let flashTimer = 0;

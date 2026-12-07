@@ -15,16 +15,27 @@ import {
   SMAAPreset
 } from 'postprocessing';
 import { CONFIG, MOODS, isMobileDevice } from './config.js';
+import { mobileRendering, readQuality, saveQuality } from './rendering/profile.js';
+import { AdaptiveResolution, resolutionLimits, normalizeQuality } from './rendering/quality.js';
+import { createMobilePipeline } from './rendering/mobile.js';
 
 export const canvas = document.getElementById('city-canvas');
 
 export const renderer = new THREE.WebGLRenderer({
   canvas,
-  antialias: false,
+  antialias: mobileRendering,
   powerPreference: 'high-performance',
   stencil: false
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CONFIG.MAX_DPR));
+let qualityMode = readQuality();
+function mobileLimits() {
+  return resolutionLimits(qualityMode, window.innerWidth, window.innerHeight,
+    window.devicePixelRatio || 1, Math.min(renderer.capabilities.maxTextureSize, renderer.getContext().getParameter(renderer.getContext().MAX_RENDERBUFFER_SIZE)));
+}
+const qualityController = mobileRendering ? new AdaptiveResolution(mobileLimits()) : null;
+export const mobileRendererEnabled = mobileRendering;
+document.body.classList.toggle('mobile-renderer', mobileRendering);
+renderer.setPixelRatio(mobileRendering ? qualityController.ratio : Math.min(window.devicePixelRatio || 1, CONFIG.MAX_DPR));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -50,7 +61,19 @@ export let composer = null;
 export let chromaEffect = null;
 export let usePostProcessing = false;
 
-try {
+let mobilePipeline = null;
+if (mobileRendering) {
+  try {
+    mobilePipeline = createMobilePipeline(renderer, scene, camera);
+    if (mobilePipeline) {
+      chromaEffect = { offset: mobilePipeline.offset };
+      renderer.toneMapping = THREE.NoToneMapping;
+    }
+  } catch (error) {
+    console.warn('Mobile renderer fallback:', error);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  }
+} else try {
   composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
   composer.addPass(new RenderPass(scene, camera));
 
@@ -74,7 +97,49 @@ try {
   renderer.toneMapping = THREE.NoToneMapping;
 } catch (err) {
   console.warn('Postprocessing fallback to WebGLRenderer:', err);
+  if (composer) composer.dispose();
+  composer = null;
+  chromaEffect = null;
   usePostProcessing = false;
+  renderer.autoClear = true;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+}
+
+const drawingSize = new THREE.Vector2();
+function resizeMobileTarget() {
+  if (!mobilePipeline) return;
+  renderer.getDrawingBufferSize(drawingSize);
+  mobilePipeline.setSize(drawingSize.x, drawingSize.y);
+}
+resizeMobileTarget();
+
+export const getRenderQualityMode = () => qualityMode;
+export function getRenderQuality() {
+  return { enabled: mobileRendering, mode: qualityMode, ratio: renderer.getPixelRatio(),
+    width: canvas.width, height: canvas.height, backend: mobilePipeline ? 'mobile-hdr' : (mobileRendering ? 'native' : 'desktop') };
+}
+export function setRenderQuality(mode) {
+  if (!mobileRendering) return;
+  qualityMode = normalizeQuality(mode);
+  saveQuality(qualityMode);
+  qualityController.configure(mobileLimits());
+  resizeGraphics();
+}
+export function updateRenderQuality(now, active) {
+  if (!mobileRendering || qualityMode !== 'auto') return;
+  if (qualityController.sample(now, active && !document.hidden)) {
+    renderer.setPixelRatio(qualityController.ratio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    resizeMobileTarget();
+  }
+}
+export function renderFrame(dt, filter, daylight) {
+  if (mobilePipeline) mobilePipeline.render(filter, daylight);
+  else if (usePostProcessing && composer) composer.render(dt);
+  else renderer.render(scene, camera);
+}
+export async function prepareGraphics() {
+  if (mobilePipeline) await mobilePipeline.compile();
 }
 
 // ライト
@@ -124,13 +189,16 @@ export function rebuildEnvironment(moodKey, location = '') {
 }
 
 // ウィンドウリサイズ対応
-window.addEventListener('resize', () => {
+function resizeGraphics() {
   const w = window.innerWidth, h = window.innerHeight;
   const aspect = w / h;
   camera.fov = computeOptimalFov(aspect);
   camera.aspect = aspect;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CONFIG.MAX_DPR));
+  if (mobileRendering) qualityController.configure(mobileLimits(), qualityMode === 'auto' ? qualityController.ratio : undefined);
+  renderer.setPixelRatio(mobileRendering ? qualityController.ratio : Math.min(window.devicePixelRatio || 1, CONFIG.MAX_DPR));
   renderer.setSize(w, h);
   if (composer) composer.setSize(w, h);
-});
+  resizeMobileTarget();
+}
+window.addEventListener('resize', resizeGraphics);
