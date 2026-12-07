@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { addBoxToGeoList, mergeGeos, createSignTexture } from '../../../materials.js';
 import { markDetail } from '../mobileLod.js';
+import { addParkedCar } from '../../../vehicleParts.js';
 
 export function createQuietBuildingPalette() {
   const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.82, ...extra });
@@ -68,12 +69,45 @@ export function buildQuietBuilding(ctx, { i, side, z, style }, palette) {
     box('glass', 0.1, 2.3, 7.5, roadFace * 6.57, 1.6, 0);
     box('metal', 0.15, h * 0.8, 0.15, side * 6.4, h * 0.4, 5.8);
     for (let f = 1; f < floors; f++) box('metal', 2.2, 0.18, 2.8, side * 6.9, f * 3.1, 5.4);
+    // バルコニーの細部：手すりの縦格子・室外機・窓のサッシ枠・物干し竿
+    for (let f = 1; f < floors; f++) {
+      const y = f * 3.1;
+      for (let zz = -5.8; zz <= 5.8; zz += 0.6) box('metal', 0.05, 0.85, 0.05, roadFace * 7.63, y + 0.52, zz);
+      for (const zz of [-4, 0, 4]) {
+        const ac = zz + ((f + i) % 2 ? -0.9 : 0.9);
+        box('concrete', 0.55, 0.62, 0.85, roadFace * 7.0, y + 0.42, ac);
+        box('metal', 0.04, 0.42, 0.42, roadFace * 7.29, y + 0.44, ac + 0.12);
+        box('metal', 0.08, 0.08, 2.8, roadFace * 6.62, y + 0.32, zz);
+        box('metal', 0.08, 0.08, 2.8, roadFace * 6.62, y + 2.0, zz);
+        box('metal', 0.08, 1.7, 0.06, roadFace * 6.62, y + 1.15, zz);
+      }
+      box('metal', 0.04, 0.04, 11.5, roadFace * 7.3, y + 2.35, 0);
+    }
+    // 通りの奥から見える妻側（+z）の小窓と庇
+    for (let f = 0; f < floors; f++) {
+      for (const xx of [-3.2, 2.4]) {
+        box('glass', 1.6, 1.1, 0.1, xx, f * 3.1 + 1.7, 6.55);
+        box('concrete', 2.0, 0.12, 0.45, xx, f * 3.1 + 2.4, 6.7);
+      }
+    }
+    // 1階の玄関（庇と郵便受け）と屋上の塔屋・高架水槽
+    box('concrete', 1.6, 0.18, 3.2, roadFace * 7.2, 2.95, 4.6);
+    box('doorGlass', 0.1, 2.2, 1.4, roadFace * 6.6, 1.1, 4.6);
+    box('metal', 0.12, 0.5, 0.9, roadFace * 6.62, 1.2, 3.3);
+    box('concrete', 3.2, 2.4, 3.2, side * 2.5, h + 1.2, -3.5);
+    box('roof', 3.5, 0.2, 3.5, side * 2.5, h + 2.5, -3.5);
+    box('metal', 1.6, 1.4, 1.6, side * 2.5, h + 3.3, -3.5);
+    for (const zz of [-3, 3]) box('concrete', 1.0, 0.7, 0.8, -side * 2.5, h + 0.55, zz);
   } else {
     // 建物を置かない駐車場。小さな車と植え込みで、沿道に抜けを作る。
     box('asphalt', 14, 0.12, 15, 0, 0.08, 0);
     for (const zz of [-5, 0, 5]) box('marking', 10, 0.025, 0.12, 0, 0.155, zz);
-    box('car', 4.0, 1.15, 2.0, 1.3 * side, 0.78, -2.5);
-    box('glass', 2.0, 0.55, 1.85, 1.3 * side, 1.55, -2.5);
+    // 白線の区画に、鼻先を奥へ向けて2台（セダンと1BOX）
+    // 描画コールを増やさないよう、既存の材質へ割り当てる（消灯したテールは煉瓦色）
+    const roles = { paint: 'car', glass: 'doorGlass', dark: 'asphalt', chrome: 'metal', lens: 'marking', tail: 'brick' };
+    const push = (role, geo) => (lists[roles[role]] ||= []).push(geo);
+    addParkedCar(push, 1.3 * side, -2.5, side > 0 ? -Math.PI / 2 : Math.PI / 2, (i % 2) * 3);
+    if (i % 3 !== 1) addParkedCar(push, 1.6 * side, 2.5, side > 0 ? -Math.PI / 2 : Math.PI / 2, i % 2 ? 0 : 2);
     for (const zz of [-5.8, 5.8]) box('foliage', 1.6, 1.0, 2.3, side * 5.8, 0.55, zz);
     box('metal', 0.15, 3.8, 0.15, roadFace * 6, 1.9, 5.8);
   }

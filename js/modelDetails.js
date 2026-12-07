@@ -145,34 +145,25 @@ export function addShopShowcase(parent, width, depth, side, seed) {
   parent.add(window);
 }
 
+// バス・トラックの車体の細部（乗用車は vehicleParts.js でボディと一緒に作る）
 export function addVehicleCoachwork(group, width, length, type, direction, chrome, rubber) {
+  if (type < 4) return;
   const metal = [], dark = [];
   for (const side of [-1, 1]) {
     const x = side * (width / 2 + 0.025);
-    if (type < 4) {
-      // ドアのパネル継ぎ目と埋め込みハンドル。
-      for (const z of type === 1 ? [0.55 * direction] : [-0.65, 0.65]) {
-        addBoxToGeoList(dark, 0.015, 0.42, 0.014, x, 0.48, z);
-        addBoxToGeoList(metal, 0.04, 0.045, 0.22, x + side * 0.02, 0.66, z - direction * 0.22);
-      }
-      addBoxToGeoList(metal, 0.05, 0.045, length * 0.52, x, 0.77, 0);
-    } else {
-      // バスの窓柱／トラック荷台の波板リブ。
-      const count = type === 4 ? 7 : 12;
-      for (let i = 0; i < count; i++) {
-        const z = type === 4 ? -length * 0.34 + i * length * 0.68 / (count - 1)
-          : -direction * length / 2 + direction * (0.6 + i * 0.4);
-        addBoxToGeoList(type === 4 ? dark : metal, 0.035, type === 4 ? 0.94 : 2.1,
-          type === 4 ? 0.1 : 0.035, x, type === 4 ? 2.22 : 1.96, z);
-      }
+    // バスの窓柱／トラック荷台の波板リブ。
+    const count = type === 4 ? 7 : 12;
+    for (let i = 0; i < count; i++) {
+      const z = type === 4 ? -length * 0.34 + i * length * 0.68 / (count - 1)
+        : -direction * length / 2 + direction * (0.6 + i * 0.4);
+      addBoxToGeoList(type === 4 ? dark : metal, 0.035, type === 4 ? 0.94 : 2.1,
+        type === 4 ? 0.1 : 0.035, x, type === 4 ? 2.22 : 1.96, z);
     }
   }
-  // ワイパーはフロント面に。対向・同方向で正しい前後へ向ける。
-  const front = direction * (type === 4 ? length / 2 + 0.08
-    : type === 5 ? length / 2 - 0.95 : length * (type === 3 ? 0.36 : 0.28));
+  // ワイパーはフロントガラスの下端に。対向・同方向で正しい前後へ向ける。
+  const front = direction * (length / 2 + (type === 4 ? 0.08 : 0.08));
   for (const x of [-width * 0.2, width * 0.2]) {
-    addBoxToGeoList(dark, width * 0.24, 0.025, 0.025, x,
-      type === 4 ? 1.55 : type === 5 ? 1.45 : 0.8, front, 0, 0, -0.12);
+    addBoxToGeoList(dark, width * 0.24, 0.025, 0.025, x, type === 4 ? 1.55 : 1.6, front, 0, 0, -0.12);
   }
   const mergedMetal = mergeGeos(metal);
   const mergedDark = mergeGeos(dark);
