@@ -31,6 +31,8 @@ import {
 } from './environment.js';
 import { updateBayshore, getBayshoreSectionLabel } from './bayshore.js';
 import { shinjukuSectionAt } from './shinjukuSections.js';
+import { BAYSHORE_SECTIONS, sectionIndexAt as bayshoreSectionIndexAt } from './bayshoreSections.js';
+import { updateDistrictGrade, showDistrictTitle } from './districtGrade.js';
 import { updateShinjuku, updateShinjukuVision } from './shinjuku.js';
 import { updateAtami, getAtamiSectionLabel, atamiMoonRoad } from './atami.js';
 import { updateSapporo, getSapporoSectionLabel } from './sapporo.js';
@@ -93,6 +95,7 @@ const lapReadout = document.getElementById('lap-readout');
 const lapPctReadout = document.getElementById('lap-pct-readout');
 
 let fpsFrames = 0;
+let lastShinjukuSection = null;
 let lastTunnelShake = 0;
 let lastFpsTime = performance.now();
 
@@ -128,6 +131,18 @@ function animate() {
   state.courseSlopeY += (targetCurve.slopeY - state.courseSlopeY) * Math.min(1, dt * 2.2);
   courseUniforms.uCurveX.value = state.courseCurveX;
   courseUniforms.uSlopeY.value = state.courseSlopeY;
+
+  // 区間ごとの空気の色と、新宿の区間タイトル（他のエリアは各エリアの更新で出す）
+  const sectionKey = state.location === 'shinjuku' ? shinjukuSectionAt(state.lapDistance).key
+    : state.location === 'bayshore' ? BAYSHORE_SECTIONS[bayshoreSectionIndexAt(state.lapDistance)].key : null;
+  updateDistrictGrade(dt, state.location, sectionKey);
+  if (state.location === 'shinjuku') {
+    if (lastShinjukuSection !== null && sectionKey !== lastShinjukuSection && state.isStarted) {
+      const sec = shinjukuSectionAt(state.lapDistance);
+      showDistrictTitle('shinjuku', sec.label, sec.name);
+    }
+    lastShinjukuSection = sectionKey;
+  } else lastShinjukuSection = null;
 
   retroSun.position.x = (state.celestialBaseX || 0) + state.courseCurveX * 42000;
   retroSun.position.y = (state.celestialBaseY || 120) + state.courseSlopeY * 22000;

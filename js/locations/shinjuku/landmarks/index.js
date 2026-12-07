@@ -5,11 +5,12 @@
 // =========================================================================
 import * as THREE from 'three';
 import { modelMats } from '../../../modelDetails.js';
-import { placeInShinjuku } from '../../../shinjukuSections.js';
+import { placeInShinjuku, SHINJUKU_STREET_LANDMARKS } from '../../../shinjukuSections.js';
 import { buildLandmarkLightMaterials, buildStreetLandmarkMaterials } from '../materials.js';
 import { buildWestOffices } from './westOffices.js';
 import { buildStation } from './station.js';
-import { buildRailway, updateRailway } from './railway.js';
+import { buildRailway, buildRailBridge, updateRailway } from './railway.js';
+import { buildExpressway, updateExpressway } from './expressway.js';
 import { buildIsetan } from './isetan.js';
 import { buildHanazono } from './hanazono.js';
 import { buildOmoide, updateOmoide } from './omoide.js';
@@ -39,8 +40,12 @@ export function buildStreetLandmarks() {
   const westStation = buildWestStation(ctx);
   const eastShops = buildEastShops(ctx);
   const southShops = buildSouthShops(ctx);
+  // 頭上を横切る都市高速と、南口の鉄道橋（電車が行き交う）
+  const expressway = buildExpressway(ctx);
+  const southRail = buildRailBridge(ctx, SHINJUKU_STREET_LANDMARKS.southRailL.distance, '新宿駅 南口 // JR LINES', 120);
 
-  return { group, fixtures, station, railway, isetan, hanazono, omoide, stationExits, goldenGai, westStation, eastShops, southShops };
+  return { group, fixtures, station, railway, isetan, hanazono, omoide, stationExits, goldenGai, westStation, eastShops, southShops,
+    expressway, southRail };
 }
 
 export function updateStreetLandmarks(landmarks, distance, elapsed) {
@@ -52,5 +57,7 @@ export function updateStreetLandmarks(landmarks, distance, elapsed) {
         -item.group.position.z > item.group.userData.mobileVisibleDistance) item.group.visible = false;
   }
   updateRailway(landmarks.railway, elapsed);
+  updateRailway(landmarks.southRail, elapsed + 23);
+  updateExpressway(landmarks.expressway, elapsed);
   updateOmoide(landmarks.omoide, elapsed);
 }

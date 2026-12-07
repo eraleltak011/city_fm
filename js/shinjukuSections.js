@@ -3,6 +3,8 @@ import { CONFIG } from './config.js';
 
 export const SHINJUKU_LAP = CONFIG.LAP_DISTANCE_BY_LOCATION.shinjuku;
 export const SHINJUKU_OGUARD_POSITION = 4530;
+// 都市高速の高架（landmarks/expressway.js と同じ位置）
+export const SHINJUKU_EXPRESSWAY_DIP = 1970;
 // 実際の地理より走行中の見え方を優先。交差道路の間の街区に収める。
 export const SHINJUKU_STREET_LANDMARKS = {
   lumine: { distance: 2010, side: -1, halfDepth: 24 },
@@ -20,7 +22,12 @@ export const SHINJUKU_STREET_LANDMARKS = {
   hanazono: { distance: 3210, side: -1, halfDepth: 38 },
   godzilla: { distance: 3960, side: -1, halfDepth: 24 },
   goldenGai: { distance: 3690, side: -1, halfDepth: 52 },
-  omoide: { distance: 4650, side: -1, halfDepth: 52 }
+  omoide: { distance: 4650, side: -1, halfDepth: 52 },
+  // ルミネ・ニュウマンを避けた高架位置。橋脚と高架が通る両側の街区を空ける。
+  expresswayL: { distance: SHINJUKU_EXPRESSWAY_DIP, side: -1, halfDepth: 9 },
+  expresswayR: { distance: SHINJUKU_EXPRESSWAY_DIP, side: 1, halfDepth: 9 },
+  southRailL: { distance: 2295, side: -1, halfDepth: 7 },
+  southRailR: { distance: 2295, side: 1, halfDepth: 7 }
 };
 
 export function shinjukuLandmarkOccupies(distance, x) {
@@ -63,6 +70,9 @@ export function computeShinjukuCurvature(d) {
   const blend = t * t * (3 - 2 * t);
   curvature.curveX = prev.curve + (section.curve - prev.curve) * blend;
   curvature.slopeY = prev.slope + (section.slope - prev.slope) * blend;
+  // 都市高速をくぐる：手前 170m で下り、くぐった先で上る（S字の勾配）
+  const dip = (distance - (SHINJUKU_EXPRESSWAY_DIP - 170)) / 300;
+  if (dip > 0 && dip < 1) curvature.slopeY += -0.00011 * Math.sin(dip * Math.PI * 2);
   return curvature;
 }
 
