@@ -31,6 +31,11 @@ const LOCATION_ATMOSPHERE = {
     rim: 0x8fd0ff, rimMix: 0.55     // 海から差す月明かりの青
   }
 };
+const ATAMI_SUNSET_ATMOSPHERE = {
+  fog: 0xd2a095, fogMix: 0.85, fogDensityMul: 0.5,
+  water: 0x526e79, waterMix: 0.85,
+  key: 0xffc496, keyMix: 0.8, rim: 0xb5cbd6, rimMix: 0.8
+};
 const LOCATION_DAY_ATMOSPHERE = {
   atami: {
     fog: 0xa0daec, fogMix: 0.3, fogDensityMul: 0.7,
@@ -40,13 +45,15 @@ const LOCATION_DAY_ATMOSPHERE = {
 };
 export function applyLocationAtmosphere() {
   const m = MOODS[state.mood];
-  const a = (m.daylight ? LOCATION_DAY_ATMOSPHERE : LOCATION_ATMOSPHERE)[state.location];
+  const atamiSunset = state.location === 'atami' && state.mood === 'sunset';
+  const a = atamiSunset ? ATAMI_SUNSET_ATMOSPHERE : (m.daylight ? LOCATION_DAY_ATMOSPHERE : LOCATION_ATMOSPHERE)[state.location];
   scene.fog.color.setHex(m.fogColor);
   scene.fog.density = m.fogDensity;
   waterPlane.material.color.setHex(m.waterColor);
   waterPlane.material.roughness = m.daylight ? 0.24 : 0.14;
   waterPlane.material.metalness = m.daylight ? 0.22 : 0.82;
-  waterPlane.material.envMapIntensity = m.daylight ? 1.2 : 1.8;
+  waterPlane.material.envMapIntensity = m.daylight ? 1.2 : (atamiSunset ? 1.0 : 1.8);
+  if (atamiSunset) { waterPlane.material.roughness = 0.3; waterPlane.material.metalness = 0.35; }
   keyLight.color.setHex(m.keyColor);
   rimLight.color.setHex(m.rimColor);
   if (a) {
@@ -61,10 +68,10 @@ export function applyLocationAtmosphere() {
   const atami = state.location === 'atami';
   if (atami) {
     state.celestialBaseX = state.mood === 'sunset' ? -105 : -118;
-    state.celestialBaseY = m.daylight ? 185 : (state.mood === 'sunset' ? 40 : 66);
-    retroSun.scale.multiplyScalar(m.daylight ? 1 : (state.mood === 'sunset' ? 0.8 : 1.7));
+    state.celestialBaseY = m.daylight ? 185 : (state.mood === 'sunset' ? 36 : 66);
+    retroSun.scale.multiplyScalar(m.daylight || state.mood === 'sunset' ? 1 : 1.7);
     atamiMoonRoad.material.color.setHex(m.daylight ? 0xe6fff5 :
-      (state.mood === 'sunset' ? 0xff8a5a : (state.mood === 'snow' ? 0xcfe2ff : 0xffd98a))).multiplyScalar(m.daylight ? 1 : 1.5);
+      (state.mood === 'sunset' ? 0xffc18e : (state.mood === 'snow' ? 0xcfe2ff : 0xffd98a))).multiplyScalar(m.daylight || atamiSunset ? 1 : 1.5);
   }
   setAtamiDaylight(!!m.daylight);
   atamiMoonRoad.visible = atami;
@@ -75,7 +82,7 @@ export function applyMood(moodKey) {
   state.mood = moodKey;
   const m = MOODS[moodKey];
   updateSkyTexture(moodKey);
-  rebuildEnvironment(moodKey);
+  rebuildEnvironment(moodKey, state.location);
   hemiLight.color.setHex(m.hemiSky);
   hemiLight.groundColor.setHex(m.hemiGround);
   hemiLight.intensity = m.hemiIntensity ?? 1;
@@ -162,7 +169,9 @@ export function nextLocation(current) {
 export function commitLocation(locKey) {
   const meta = LOCATION_META[locKey];
   if (!meta) return;
-  const enteringSapporo = locKey === 'sapporo' && state.location !== 'sapporo';
+  const oldLocation = state.location;
+  const enteringSapporo = locKey === 'sapporo' && oldLocation !== 'sapporo';
+  const enteringAtami = locKey === 'atami' && oldLocation !== 'atami';
   state.location = locKey;
   bayshoreGroup.visible = locKey === 'bayshore';
   shinjukuGroup.visible = locKey === 'shinjuku';
@@ -172,7 +181,14 @@ export function commitLocation(locKey) {
   state.lapDistance = 0;
   state.lapCount = 1;
   if (enteringSapporo) applyMood('snow');
-  else applyLocationAtmosphere();
+  else if (enteringAtami) applyMood('sunset');
+  else {
+    if ((oldLocation === 'atami') !== (locKey === 'atami')) {
+      updateSkyTexture(state.mood);
+      rebuildEnvironment(state.mood, locKey);
+    }
+    applyLocationAtmosphere();
+  }
 
   const lapEl = document.getElementById('lap-readout');
   const lapPctEl = document.getElementById('lap-pct-readout');

@@ -90,8 +90,10 @@ scene.add(rimLight);
 // プロシージャルPBR環境マップ生成（PMREM）
 export const pmrem = new THREE.PMREMGenerator(renderer);
 let envRT = null;
-export function rebuildEnvironment(moodKey) {
-  const m = MOODS[moodKey];
+export function rebuildEnvironment(moodKey, location = '') {
+  const atamiSunset = moodKey === 'sunset' && location === 'atami';
+  const base = MOODS[moodKey];
+  const m = atamiSunset ? { ...base, skyTop: '#31557d', skyMid: '#c88081', skyHorizon: '#ffd0a0', skyGround: '#dca995' } : base;
   const envScene = new THREE.Scene();
   const c = document.createElement('canvas');
   c.width = 256; c.height = 128;
@@ -104,9 +106,9 @@ export function rebuildEnvironment(moodKey) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 128);
   // 昼は白い空の反射、夜はネオン反射帯。
-  ctx.fillStyle = m.daylight ? 'rgba(255, 255, 245, 0.35)' : 'rgba(255, 113, 206, 0.85)';
+  ctx.fillStyle = m.daylight ? 'rgba(255, 255, 245, 0.35)' : (atamiSunset ? 'rgba(255, 216, 177, 0.25)' : 'rgba(255, 113, 206, 0.85)');
   ctx.fillRect(20, 68, 70, 8);
-  ctx.fillStyle = m.daylight ? 'rgba(230, 247, 255, 0.3)' : 'rgba(1, 205, 254, 0.9)';
+  ctx.fillStyle = m.daylight ? 'rgba(230, 247, 255, 0.3)' : (atamiSunset ? 'rgba(174, 199, 209, 0.2)' : 'rgba(1, 205, 254, 0.9)');
   ctx.fillRect(150, 62, 85, 8);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

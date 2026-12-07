@@ -14,7 +14,9 @@ export const skyTexture = new THREE.CanvasTexture(skyCanvas);
 skyTexture.colorSpace = THREE.SRGBColorSpace;
 
 export function updateSkyTexture(moodKey) {
-  const m = MOODS[moodKey];
+  const base = MOODS[moodKey];
+  const m = moodKey === 'sunset' && state.location === 'atami'
+    ? { ...base, skyTop: '#31557d', skyMid: '#c88081', skyHorizon: '#ffd0a0', skyGround: '#dca995' } : base;
   const g = skyCtx.createLinearGradient(0, 0, 0, 256);
   g.addColorStop(0.0, m.skyTop);
   g.addColorStop(0.45, m.skyMid);
@@ -24,7 +26,7 @@ export function updateSkyTexture(moodKey) {
   skyCtx.fillStyle = g;
   skyCtx.fillRect(0, 0, 32, 256);
   skyTexture.needsUpdate = true;
-  starField.visible = !m.daylight;
+  starField.visible = !m.daylight && !(moodKey === 'sunset' && state.location === 'atami');
 }
 
 export const skyDome = new THREE.Mesh(
@@ -82,6 +84,23 @@ export function updateCelestial(moodKey) {
     ctx.fillStyle = '#fff9df';
     ctx.beginPath();
     ctx.arc(256, 256, 75, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (moodKey === 'sunset' && state.location === 'atami') {
+    // 穏やかな海辺の夕日。都市の縞入りレトロサンとは描き分ける。
+    state.celestialBaseX = -105;
+    state.celestialBaseY = 36;
+    retroSun.scale.set(0.43, 0.43, 0.43);
+    const halo = ctx.createRadialGradient(256, 256, 65, 256, 256, 250);
+    halo.addColorStop(0, 'rgba(255, 213, 158, 0.55)');
+    halo.addColorStop(1, 'rgba(255, 165, 114, 0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, 512, 512);
+    const disc = ctx.createLinearGradient(0, 145, 0, 367);
+    disc.addColorStop(0, '#fff2c9');
+    disc.addColorStop(1, '#ffb883');
+    ctx.fillStyle = disc;
+    ctx.beginPath();
+    ctx.arc(256, 256, 108, 0, Math.PI * 2);
     ctx.fill();
   } else if (moodKey === 'sunset') {
     state.celestialBaseX = 0;

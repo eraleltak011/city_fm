@@ -19,7 +19,7 @@ export function buildTerrainContext(ctx) {
   // -------------------------------------------------------------------------
   const seawallMat = new THREE.MeshStandardMaterial({ color: 0x1d1c2a, roughness: 0.8, metalness: 0.12 });
   const railMat = new THREE.MeshStandardMaterial({ color: 0xc9d4e6, roughness: 0.35, metalness: 0.7 });
-  const seawallNeonMat = makeHDRNeonMat(0xffa850, 1.6);
+  const seawallNeonMat = new THREE.MeshStandardMaterial({ color: 0x777568, roughness: 0.8 });
   const embankMat = new THREE.MeshStandardMaterial({ color: 0x15141f, roughness: 0.88, metalness: 0.1 });
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 0.95, metalness: 0.02, emissive: 0x0b0806, emissiveIntensity: 0.6 });
   const tetraMat = new THREE.MeshStandardMaterial({ color: 0x8b8a86, roughness: 0.9, metalness: 0.02, emissive: 0x15141a, emissiveIntensity: 0.5 });

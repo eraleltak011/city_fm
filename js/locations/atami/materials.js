@@ -26,12 +26,12 @@ export function buildAtamiMaterials(ctx) {
     cable: new THREE.MeshBasicMaterial({ color: 0x4a5068 }),
     gondola: new THREE.MeshStandardMaterial({ color: 0xc8283c, roughness: 0.4, metalness: 0.4 })
   };
-  const lanternMat = makeHDRNeonMat(0xff3a2a, 2.2);
-  const norenMat = makeHDRNeonMat(0xffa450, 1.25);
-  const shopWindowMat = makeHDRNeonMat(0xffd9a0, 1.5);
+  const lanternMat = makeHDRNeonMat(0xffad6a, 0.9);
+  const norenMat = new THREE.MeshStandardMaterial({ color: 0x66505a, roughness: 0.95, side: THREE.DoubleSide });
+  const shopWindowMat = makeHDRNeonMat(0xffd9a0, 0.8);
   const lobbyGlassMat = new THREE.MeshStandardMaterial({ color: 0x1a1420, roughness: 0.2, metalness: 0.6, emissive: 0xffb070, emissiveIntensity: 0.32 });
   const sodiumLampMat = makeHDRNeonMat(0xffb35a, 2.3);
-  const beachUplightMat = makeHDRNeonMat(0x5a6bff, 2.4);
+  const beachUplightMat = makeHDRNeonMat(0xffd49a, 0.55);
   const houseLightMat = makeHDRNeonMat(0xffcf8a, 1.6);
   const castleGoldMat = makeHDRNeonMat(0xffcc55, 2.0);
   const mastLightMat = makeHDRNeonMat(0xf2f6ff, 2.4);

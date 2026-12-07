@@ -1,6 +1,7 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
 import { mergeStaticGroup } from '../../../modelDetails.js';
+import { markAtamiDetail } from '../mobileLod.js';
 
 export function buildBuildings(ctx) {
   const {
@@ -12,6 +13,8 @@ export function buildBuildings(ctx) {
     hillY,
     atamiGroup,
     createOnsenShop,
+    createRyokan,
+    atamiHotelMats,
     createHotel,
   } = ctx;
   const atamiBuildings = [];
@@ -19,20 +22,24 @@ export function buildBuildings(ctx) {
   for (let i = 0; i < 16; i++) {
     const z = -i * 30 - 8;
     let obj;
-    if (i % 3 === 1) {
+    if (i % 6 === 4) {
+      obj = createRyokan(Math.floor(i / 6));
+      obj.position.set(14.5, 0.2, z);
+    } else if (i % 3 === 1) {
       obj = createOnsenShop(9 + (i % 2) * 3, 7, i);
       obj.position.set(13.7, 0.2, z);
     } else {
       const w = 11 + (i % 4) * 2;
       obj = createHotel({
         w, d: 14 + (i % 3) * 3, h: 10 + (i % 5) * 4,
-        matIdx: i, signIdx: i, beacon: i % 4 === 0, billboard: i % 5 === 2 ? i : -1
+        matIdx: i, signIdx: i, beacon: i % 4 === 0
       });
       obj.position.set(17.5 + w / 2 + (i % 2) * 2.5, 0.2, z);
     }
     obj.userData.kind = 'town';
     atamiGroup.add(obj);
     mergeStaticGroup(obj);
+    markAtamiDetail(obj, [atamiMat.hotelBase, atamiMat.shopWood, ...atamiHotelMats]);
     atamiBuildings.push(obj);
   }
 
@@ -48,6 +55,7 @@ export function buildBuildings(ctx) {
     obj.userData.kind = 'hillside';
     atamiGroup.add(obj);
     mergeStaticGroup(obj);
+    markAtamiDetail(obj, [atamiMat.hotelBase, atamiMat.shopWood, ...atamiHotelMats]);
     atamiBuildings.push(obj);
   }
 

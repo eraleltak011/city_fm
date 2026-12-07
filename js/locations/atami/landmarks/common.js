@@ -23,8 +23,8 @@ export function buildLandmarkContext(ctx) {
   const whiteMat = new THREE.MeshStandardMaterial({ color: 0xeef2fa, roughness: 0.45, metalness: 0.1, emissive: 0x6f7fa8, emissiveIntensity: 0.35 });
   const darkConcrete = new THREE.MeshStandardMaterial({ color: 0x1a1928, roughness: 0.8, metalness: 0.15 });
   const warmGlass = new THREE.MeshStandardMaterial({ color: 0x1a1420, roughness: 0.2, metalness: 0.6, emissive: 0xffb070, emissiveIntensity: 0.4 });
-  const moonGold = makeHDRNeonMat(0xffd76a, 2.4);
-  const uplightBlue = makeHDRNeonMat(0x5a6bff, 2.4);
+  const moonGold = new THREE.MeshStandardMaterial({ color: 0xc5a262, roughness: 0.45, metalness: 0.5 });
+  const uplightBlue = makeHDRNeonMat(0xffd9a0, 0.55);
 
   return {
     atamiLandmarkGroup,

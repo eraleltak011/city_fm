@@ -10,7 +10,6 @@ export function buildHotelFactory(ctx) {
     createSignTexture,
     makeHDRNeonMat,
     aviationBeaconMat,
-    buildRooftopBillboard,
     mergeGeos,
     addBoxToGeoList,
     atamiMat,
@@ -19,25 +18,24 @@ export function buildHotelFactory(ctx) {
   } = ctx;
   const hotelSignTexts = ['ホテル潮騒', '熱海温泉', '湯の宿 月光', 'HOTEL ATAMI', '海の見える宿', 'ホテル渚', '観光ホテル', '♨ 大浴場'];
   const hotelSignTexs = hotelSignTexts.map((t, i) => {
-    const palettes = [['#2a0718', '#ffffff', '#ff4fc6'], ['#04162a', '#ffffff', '#01cdfe'], ['#2a1404', '#fff2c8', '#ffb35a']];
+    const palettes = [['#30221b', '#fff1d6', '#b69a6e'], ['#26333b', '#fff4db', '#aab5b1'], ['#49352a', '#fff2d5', '#d5aa78']];
     const [bg, fg, border] = palettes[i % palettes.length];
     return createSignTexture(t, bg, fg, border, false);
   });
 
   const hotelVSignTexs = hotelSignTexts.map((t, i) => {
-    const palettes = [['#2a0718', '#ffffff', '#ff4fc6'], ['#04162a', '#ffffff', '#01cdfe'], ['#2a1404', '#fff2c8', '#ffb35a']];
+    const palettes = [['#30221b', '#fff1d6', '#b69a6e'], ['#26333b', '#fff4db', '#aab5b1'], ['#49352a', '#fff2d5', '#d5aa78']];
     const [bg, fg, border] = palettes[i % palettes.length];
     return createSignTexture(t.replace(/\s/g, ''), bg, fg, border, true, { subText: '♨' });
   });
   const canopyGlowMat = makeHDRNeonMat(0xffd9a0, 1.7);
 
   // 温泉ホテル：ロビー階＋客室棟（variant 1 は上層セットバック）＋海側バルコニー＋車寄せ＋縦型袖看板＋屋上機器
-  function createHotel({ w, d, h, matIdx, signIdx, beacon = false, billboard = -1 }) {
+  function createHotel({ w, d, h, matIdx, signIdx, beacon = false }) {
     const g = new THREE.Group();
     const concGeos = [];
     const neonGeos = [];
     const steelGeos = [];
-    const neonMat = [sharedMat.neonPink, sharedMat.neonCyan, sharedMat.neonAmber][matIdx % 3];
     const variant = (matIdx + signIdx) % 3;
     const facade = atamiHotelMats[matIdx % atamiHotelMats.length];
 
@@ -60,6 +58,19 @@ export function buildHotelFactory(ctx) {
       const fy = 3.8 + fl * floorH;
       addBoxToGeoList(concGeos, 0.9, 0.2, d + 0.3, -w / 2 - 0.45, fy, 0);
       addBoxToGeoList(concGeos, 0.08, 0.6, d + 0.3, -w / 2 - 0.86, fy + 0.4, 0);
+    }
+    // 進行方向から見える妻面にも、深い客室バルコニーを重ねる。
+    for (let y = 7; y < 3.8 + lowH - 1; y += floorH) {
+      addBoxToGeoList(concGeos, w + 0.5, 0.22, 1.15, 0, y, d / 2 + 0.5);
+      addBoxToGeoList(concGeos, w + 0.5, 0.7, 0.12, 0, y + 0.48, d / 2 + 1.02);
+      for (let x = -w / 2 + 2; x < w / 2; x += 3.5)
+        addBoxToGeoList(concGeos, 0.18, 2.7, 0.9, x, y + 1.45, d / 2 + 0.45);
+    }
+    // 低層の宴会場と階段状のテラスで、大型観光ホテルらしい量感を作る。
+    if (variant === 2) {
+      addBoxToGeoList(concGeos, w * 0.5, 6.5, d * 0.75, w * 0.54, 3.25, -d * 0.08);
+      addBoxToGeoList(concGeos, w * 0.54, 0.45, d * 0.8, w * 0.54, 6.7, -d * 0.08);
+      addBoxToGeoList(concGeos, w * 0.35, 3.5, d * 0.55, w * 0.52, 8.65, -d * 0.08);
     }
     // 側面の縦フィン（階段室の縦ライン）
     addBoxToGeoList(concGeos, w * 0.12, lowH, 0.5, w * 0.2, 3.8 + lowH / 2, d / 2 + 0.25);
@@ -86,7 +97,25 @@ export function buildHotelFactory(ctx) {
       roofY += upH;
     }
 
-    // 屋上パラペット＆機械室＆外周ネオン
+    // 一部の温泉ホテルは、客室棟の上に瓦の切妻屋根を載せる。
+    if (matIdx % 4 === 0) {
+      const roofGeos = [];
+      const pitch = 0.30;
+      const half = topW / 2 + 0.8;
+      const slab = half / Math.cos(pitch);
+      const rise = half * Math.tan(pitch);
+      addBoxToGeoList(roofGeos, slab, 0.28, topD + 1.4, topX - half / 2, roofY + rise / 2 + 0.55, 0, 0, 0, pitch);
+      addBoxToGeoList(roofGeos, slab, 0.28, topD + 1.4, topX + half / 2, roofY + rise / 2 + 0.55, 0, 0, 0, -pitch);
+      addBoxToGeoList(roofGeos, 0.45, 0.4, topD + 1.6, topX, roofY + rise + 0.65, 0);
+      // 瓦の列は同じメッシュにまとめる。
+      for (let z = -topD / 2; z <= topD / 2; z += 1.25) {
+        addBoxToGeoList(roofGeos, slab, 0.07, 0.08, topX - half / 2, roofY + rise / 2 + 0.73, z, 0, 0, pitch);
+        addBoxToGeoList(roofGeos, slab, 0.07, 0.08, topX + half / 2, roofY + rise / 2 + 0.73, z, 0, 0, -pitch);
+      }
+      g.add(new THREE.Mesh(mergeGeos(roofGeos), atamiMat.shopRoof));
+    }
+
+    // 屋上パラペット＆機械室
     addBoxToGeoList(concGeos, topW + 0.3, 0.9, topD + 0.3, topX, roofY + 0.45, 0);
     addBoxToGeoList(concGeos, topW * 0.36, 2.4, topD * 0.32, topX + topW * 0.15, roofY + 1.2, topD * 0.18);
     addBoxToGeoList(neonGeos, topW + 0.4, 0.16, 0.16, topX, roofY + 0.95, topD / 2 + 0.2);
@@ -123,7 +152,7 @@ export function buildHotelFactory(ctx) {
     }
 
     g.add(new THREE.Mesh(mergeGeos(concGeos), atamiMat.hotelBase));
-    g.add(new THREE.Mesh(mergeGeos(neonGeos), neonMat));
+    g.add(new THREE.Mesh(mergeGeos(neonGeos), atamiMat.hotelBase));
     // 屋上の輪郭（室外機・アンテナ）。看板の裏側（山側）寄りに置く。
     addRooftopSilhouette(steelGeos, topW * 0.6, topD - 1.2, roofY + 0.9, matIdx * 7 + signIdx + w, topX + topW * 0.15);
     const ms = mergeGeos(steelGeos);
@@ -138,12 +167,6 @@ export function buildHotelFactory(ctx) {
     sign.position.set(topX - topW / 2 - 0.2, roofY + 2.4, 0);
     sign.rotation.y = -Math.PI / 2 + 0.32;
     g.add(sign);
-
-    if (billboard >= 0 && variant !== 1) {
-      const bb = buildRooftopBillboard(Math.min(d * 0.85, 10), 4.4, billboard, -Math.PI / 2 + 0.2);
-      bb.position.set(w * 0.18, roofY + 0.9, -d * 0.1);
-      g.add(bb);
-    }
 
     if (beacon) {
       const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 4.2, 8), sharedMat.silverMetal);
