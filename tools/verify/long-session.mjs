@@ -14,8 +14,19 @@ for (const hz of [20, 30, 50, 60, 90, 120, 144, 165, 240]) {
   const loop = new CruiseLoop((dt, time) => { assert.ok(dt >= 0 && dt <= 0.05); frames++; elapsed = time; }, { request: () => 1, cancel() {} });
   loop.start();
   for (let i = 0; i <= hz * 10; i++) loop.tick(i * 1000 / hz);
-  assert.equal(frames, Math.min(hz, 60) * 10 + 1);
-  assert.ok(Math.abs(elapsed - 10) < 1e-8, 'Pacing must preserve simulation speed');
+  assert.equal(frames, hz * 10 + 1, 'Do not drop display callbacks to force a fixed frame rate');
+  assert.ok(Math.abs(elapsed - 10) < 1e-8, 'Display sync must preserve simulation speed');
+}
+// 平均fpsだけでなく、可変リフレッシュや揺らぎのある各コールバックの間隔も確認する。
+for (const hz of [30, 60, 90, 120, 144, 165, 240]) {
+  let frames = 0, previous = 0;
+  const loop = new CruiseLoop((dt, elapsed, now) => {
+    assert.ok(Math.abs(dt - (now - previous) / 1000) < 1e-9);
+    previous = now; frames++;
+  }, { request: () => 1, cancel() {} });
+  loop.start();
+  for (let i = 0; i <= hz * 10; i++) loop.tick(i * 1000 / hz + Math.sin(i * 3.1) * 0.8);
+  assert.equal(frames, hz * 10 + 1, 'Every callback must update even with timestamp jitter');
 }
 const position = { lapDistance: 0 };
 let wraps = 0;
@@ -26,7 +37,7 @@ assert.deepEqual(Object.keys(position), ['lapDistance']);
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const callbacks = new Map(), events = new Map();
-let nextId = 0, now = 0, cleanups = 0, renders = 0;
+let nextId = 0, now = 0, renders = 0;
 const request = cb => { const id = ++nextId; callbacks.set(id, cb); return id; };
 const cancel = id => callbacks.delete(id);
 function pump(ms = 50) {
@@ -66,12 +77,13 @@ synthetic('three/addons/geometries/RoundedBoxGeometry.js', RoundedBox);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1.6, 0.2, 900);
 scene.fog = new THREE.FogExp2(0x182036, 0.004);
 const renderer = { extensions: { has: () => false }, autoClear: true, compileAsync: async () => {},
+  renderLists: { dispose() { assert.fail('Do not evict reusable render lists during cruising or area changes'); } },
   info: { render: { calls: 1 } }, getRenderTarget: () => null, setRenderTarget() {}, render() {} };
 synthetic(path.join(root, 'js/graphics.js'), { scene, camera, renderer, canvas: element(),
   hemiLight: new THREE.HemisphereLight(), keyLight: new THREE.DirectionalLight(), rimLight: new THREE.DirectionalLight(),
   mobileRendererEnabled: false, getRenderQualityMode: () => 'auto', setRenderQuality() {},
   chromaEffect: { offset: new THREE.Vector2() }, rebuildEnvironment() {}, computeOptimalFov: () => 56,
-  renderFrame() { renders++; }, prepareGraphics: async () => {}, updateRenderQuality() {}, clearTransientRenderCache() { cleanups++; } });
+  renderFrame() { renders++; }, prepareGraphics: async () => {}, updateRenderQuality() {} });
 function getModule(name) {
   if (cache.has(name)) return cache.get(name);
   const mod = new vm.SourceTextModule(fs.readFileSync(name, 'utf8'), { context, identifier: name });
@@ -97,6 +109,9 @@ assert.equal(main.namespace.startRendering(), boot, 'Starting twice must not cre
 main.namespace.startCruise();
 assert.equal(state.isStarted, true);
 assert.equal(callbacks.size, 1);
+const beforeHighHz = renders;
+for (let i = 0; i < 240; i++) pump(1000 / 144);
+assert.equal(renders - beforeHighHz, 240, 'The actual main loop must render on every 144Hz callback');
 // 非表示中はrAFを残さず、長い中断後も位置が飛ばない。復帰の繰り返しでもループは1本。
 const distance = state.lapDistance, rendered = renders;
 document.hidden = true; events.get('visibilitychange')();
@@ -143,10 +158,8 @@ for (const location of ['bayshore', 'shinjuku', 'atami', 'sapporo']) {
     // 全区間を実際のmainループで通過し、境界直前からも通常の移動量で次周へ入る。
     for (let d = 0; d < length; d += 25) { state.lapDistance = d; pump(); }
     state.lapDistance = length - 0.001;
-    const before = cleanups;
     pump();
     assert.ok(state.lapDistance >= 0 && state.lapDistance < length);
-    assert.equal(cleanups, before + 1, 'Clear transient caches at every lap boundary');
     const current = resources();
     for (let kind = 0; kind < 2; kind++) {
       const added = [...current[kind]].filter(value => !baseline[kind].has(value));
@@ -172,4 +185,4 @@ for (const location of ['bayshore', 'shinjuku', 'atami', 'sapporo']) {
   assert.equal('lapCount' in state, false);
   console.log(`PASS: ${location}, 20 course cycles, stable scene/geometry/material/texture instances.`);
 }
-console.log(`PASS: ${lapsTested} course cycles through the real main loop, 20–240Hz frame pacing, 1-hour background stop/resume, single rAF loop, hidden-screen updates, bounded UV offsets. GPU memory/FPS/heat are not measured.`);
+console.log(`PASS: ${lapsTested} course cycles without render-list eviction, every rAF at 20–240Hz including timestamp jitter, 1-hour background stop/resume, single rAF loop, hidden-screen updates, bounded UV offsets. GPU memory/FPS/heat are not measured.`);

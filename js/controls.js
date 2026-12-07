@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { FILTER_CONFIG, FILTER_ORDER } from './filters.js';
 import { CONFIG, MOODS, BAND_CONFIG } from './config.js';
 import { state, showToast } from './state.js';
-import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect, mobileRendererEnabled, getRenderQualityMode, setRenderQuality, clearTransientRenderCache } from './graphics.js';
+import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect, mobileRendererEnabled, getRenderQualityMode, setRenderQuality } from './graphics.js';
 import { updateSkyTexture, updateCelestial, waterPlane, roadMat, retroSun } from './environment.js';
 import { bayshoreGroup, bayshorePedestrians } from './bayshore.js';
 import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
@@ -186,7 +186,6 @@ export function commitLocation(locKey) {
   sapporoGroup.visible = locKey === 'sapporo';
   waterPlane.visible = locKey === 'bayshore' || locKey === 'atami';
   state.lapDistance = 0;
-  clearTransientRenderCache();
   if (enteringSapporo) applyMood('snow');
   else if (enteringAtami) applyMood('sunset');
   else {

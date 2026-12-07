@@ -161,7 +161,7 @@ assert.equal(desktop.graphics.renderer.getPixelRatio(), 1.5);
 assert.equal(desktop.graphics.composer.passes.length, 3);
 desktop.graphics.renderFrame(1 / 60, 'none', false);
 assert.equal(desktop.calls[0].composer, 1 / 60);
-// 一時リストを解放しても、共有シーン・GPU素材・描画経路を破壊しない。
+// 描画を繰り返しても、描画リストと共有素材を破棄しない。
 const cachedList = desktop.graphics.renderer.renderLists.get(desktop.graphics.scene, 0);
 const material = new THREE.MeshBasicMaterial(), geometry = new THREE.BoxGeometry();
 let materialDisposed = false, geometryDisposed = false;
@@ -169,8 +169,8 @@ material.addEventListener('dispose', () => { materialDisposed = true; });
 geometry.addEventListener('dispose', () => { geometryDisposed = true; });
 const mesh = new THREE.Mesh(geometry, material);
 desktop.graphics.scene.add(mesh);
-for (let i = 0; i < 100; i++) desktop.graphics.clearTransientRenderCache();
-assert.notEqual(desktop.graphics.renderer.renderLists.get(desktop.graphics.scene, 0), cachedList);
+for (let i = 0; i < 100; i++) desktop.graphics.renderFrame(1 / 60, 'none', false);
+assert.equal(desktop.graphics.renderer.renderLists.get(desktop.graphics.scene, 0), cachedList);
 assert.equal(mesh.parent, desktop.graphics.scene);
 assert.equal(materialDisposed || geometryDisposed, false);
 for (let i = 0; i < 40; i++) desktop.graphics.rebuildEnvironment(i % 2 ? 'midnight' : 'daylight');
@@ -197,5 +197,5 @@ const blocked = await loadGraphics({ search: '?quality=invalid', blockedStorage:
 assert.equal(blocked.graphics.getRenderQualityMode(), 'auto');
 blocked.graphics.setRenderQuality('high');
 assert.equal(blocked.graphics.getRenderQualityMode(), 'high');
-console.log('PASS: pixel budgets, adaptive stability, portrait/landscape resize, quality persistence, blocked storage, HDR/fallback paths, render-state recovery, legacy and desktop pipelines, transient-list cleanup, environment disposal/failure recovery.');
+console.log('PASS: pixel budgets, adaptive stability, portrait/landscape resize, quality persistence, blocked storage, HDR/fallback paths, render-state recovery, legacy and desktop pipelines, render-list reuse, environment disposal/failure recovery.');
 console.log('390×844 / DPR 3: legacy 487×1055; auto initial 780×1688; high 1170×2532. GPU appearance/FPS not measured by this test.');
