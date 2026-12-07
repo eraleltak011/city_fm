@@ -1,5 +1,6 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { showDistrictTitle } from '../../districtGrade.js';
 import { isMobileDevice } from '../../config.js';
 import { buildAtamiMaterials } from './materials.js';
 import { buildHillsideProfile } from './hillside.js';
@@ -132,7 +133,7 @@ export function buildAtami(ctx) {
     if (secIdx !== currentSectionIndex) {
       const entered = currentSectionIndex !== -1;
       currentSectionIndex = secIdx;
-      if (entered && state.isStarted && state.location === 'atami') showToast(`♨️ ${ATAMI_SECTIONS[secIdx].name}`);
+      if (entered && state.isStarted && state.location === 'atami') showDistrictTitle('atami', ATAMI_SECTIONS[secIdx].label, ATAMI_SECTIONS[secIdx].name);
     }
 
     // 湯けむり：ゆっくり立ち昇りながら膨らんで消える

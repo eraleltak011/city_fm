@@ -7,6 +7,7 @@
 //   遠景スカイライン・区間ランドマーク・道路形式の構造は、それぞれの互換窓口が先に組み立てて渡す。
 // =========================================================================
 import * as THREE from 'three';
+import { showDistrictTitle } from '../../districtGrade.js';
 import { scene } from '../../graphics.js';
 import { state, showToast } from '../../state.js';
 import { BAYSHORE_SECTIONS, LANDMARK_COURSE_POS, sectionIndexAt, placeOnCourse } from '../../bayshoreSections.js';
@@ -25,6 +26,7 @@ import { buildWaterfront, updateWaterfront } from './landmarks/waterfront.js';
 import { buildStreetscape, updateStreetscape } from './streetscape/index.js';
 import { buildBuoys, updateBuoys } from './streetscape/buoys.js';
 import { buildStreets, updateStreets } from './streets/index.js';
+import { buildBayLife, updateBayLife } from './bayLife.js';
 
 // skyline / landmarks / road: { group, update(dt, elapsed, …) }（互換窓口で組み立て済み）
 export function buildBayshore({ skyline, landmarks, road }) {
@@ -61,10 +63,13 @@ export function buildBayshore({ skyline, landmarks, road }) {
   // 6. 地上区間の街路（新宿の街路を参考にした信号交差点・ペデストリアンデッキ・歩行者）
   const streets = buildStreets(ctx);
 
+  // 7. 湾の上で動くもの・遠景（旅客機・花火・吊り橋の遠景・湾岸線のトラス橋とコンテナ船）
+  const bayLife = buildBayLife(ctx);
+
   return {
     group, skyline, landmarks, road,
     viaduct, gantries, bridge, monorail, hotels,
-    fuji, liberty, mecha, ferris, tower, boats, waterfront, streetscape, buoys, streets
+    fuji, liberty, mecha, ferris, tower, boats, waterfront, streetscape, buoys, streets, bayLife
   };
 }
 
@@ -106,7 +111,7 @@ export function updateBayshore(city, dt, elapsed, dz) {
     const entered = currentSectionIndex !== -1;
     currentSectionIndex = secIdx;
     if (entered && state.isStarted && state.location === 'bayshore') {
-      showToast(`🌉 ${BAYSHORE_SECTIONS[secIdx].name}`);
+      showDistrictTitle('bayshore', BAYSHORE_SECTIONS[secIdx].label, BAYSHORE_SECTIONS[secIdx].name);
     }
   }
 
@@ -115,4 +120,5 @@ export function updateBayshore(city, dt, elapsed, dz) {
   updateMechaStatue(city.mecha, elapsed);
   updateMonorail(city.monorail, dt, dz);
   updateBoats(city.boats, dt, elapsed, dz);
+  updateBayLife(city.bayLife, elapsed, lapD);
 }

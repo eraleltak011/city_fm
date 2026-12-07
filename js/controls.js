@@ -12,6 +12,7 @@ import { bayshoreGroup, bayshorePedestrians } from './bayshore.js';
 import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
 import { atamiGroup, setAtamiWet, setAtamiDaylight, atamiMoonRoad } from './atami.js';
 import { sapporoGroup } from './sapporo.js';
+import { captureGradeBase } from './districtGrade.js';
 import { radioState, updateRadioHUD, turnRadioOn, turnRadioOff, tuneStation, playStaticNoise, loadStationList, selectStationFromList } from './radio.js';
 import { rainSystem, snowSystem } from './events.js';
 
@@ -75,6 +76,8 @@ export function applyLocationAtmosphere() {
   }
   setAtamiDaylight(!!m.daylight);
   atamiMoonRoad.visible = atami;
+  // 区間ごとの空気の色は、ここで決まった色を基準に重ねる
+  captureGradeBase(!!m.daylight);
 }
 
 export function applyMood(moodKey) {

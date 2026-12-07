@@ -6,7 +6,8 @@
 // =========================================================================
 import * as THREE from 'three';
 import { state } from '../../state.js';
-import { placeInShinjuku } from '../../shinjukuSections.js';
+import { placeInShinjuku, wrapShinjuku, SHINJUKU_LAP } from '../../shinjukuSections.js';
+import { aviationBeaconMat } from '../../materials.js';
 import { scene } from '../../graphics.js';
 import { buildStreetLandmarks, updateStreetLandmarks } from './landmarks/index.js';
 import { buildSidewalks, buildIntersections, updateSidewalks, updateIntersections } from './streets.js';
@@ -19,6 +20,20 @@ import { buildTowers } from './landmarks/towers.js';
 import { buildSideStreets, updateSideStreets } from './sideStreets.js';
 import { buildFootbridges, updateFootbridges } from './footbridges.js';
 import { MOBILE_LOD } from './mobileLod.js';
+
+// 超高層の遠景：都庁（＋西新宿の高層ビル群）・コクーン・通信塔は、手前 3,000m から街の奥に見せる。
+//   SKY_FAR より遠いあいだは SKY_FAR の位置に立たせ（遠くの山のようにほとんど動かない）、
+//   そこから近づくにつれ本来の位置へ。霧は遠いほど薄く（uFogScale）、SKY_NEAR で普通の霧に戻る。
+// （西新宿のビル群は都庁より最大170m奥にあるので、カメラの描画限界 900m に収まる SKY_FAR にする）
+const SKY_AHEAD = 3000, SKY_FAR = 700, SKY_NEAR = 340, SKY_FAR_FOG = 0.32;
+function placeSkylineTower(object, coursePosition, lapDistance, behind) {
+  let relative = wrapShinjuku(coursePosition - lapDistance);
+  if (relative > SHINJUKU_LAP - behind) relative -= SHINJUKU_LAP;
+  object.visible = relative < SKY_AHEAD;
+  object.position.z = -Math.min(relative, SKY_FAR);
+  const t = Math.min(1, Math.max(0, (relative - SKY_NEAR) / (SKY_FAR - SKY_NEAR)));
+  object.userData.fogScale.value = 1 - (1 - SKY_FAR_FOG) * t * t * (3 - 2 * t);
+}
 
 // 3Dビジョンの描き直し間隔（ms）。スマホはキャンバス描画の負荷を下げる
 const VISION_INTERVAL = MOBILE_LOD ? 100 : 65;
@@ -86,9 +101,10 @@ export function updateShinjuku(city, dt, elapsed, dz, beatEnergy, now) {
   updateIntersections(city.streets, elapsed, dz, WRAP_LIMIT);
   updateSideStreets(city.sideStreets, dz, WRAP_LIMIT);
 
-  placeInShinjuku(city.towers.tocho, PLACE.tocho[0], lapD, PLACE.tocho[1]);
-  placeInShinjuku(city.towers.cocoon, PLACE.cocoon[0], lapD, PLACE.cocoon[1]);
-  placeInShinjuku(city.towers.docomo, PLACE.docomo[0], lapD, PLACE.docomo[1]);
+  placeSkylineTower(city.towers.tocho, PLACE.tocho[0], lapD, PLACE.tocho[1]);
+  placeSkylineTower(city.towers.cocoon, PLACE.cocoon[0], lapD, PLACE.cocoon[1]);
+  placeSkylineTower(city.towers.docomo, PLACE.docomo[0], lapD, PLACE.docomo[1]);
+  for (let i = 0; i < city.towers.beaconMats.length; i++) city.towers.beaconMats[i].color.copy(aviationBeaconMat.color);
   placeInShinjuku(city.vision.visionBuilding, PLACE.vision[0], lapD, PLACE.vision[1]);
   placeInShinjuku(city.kabukiArch, PLACE.kabukiArch[0], lapD, PLACE.kabukiArch[1]);
   placeInShinjuku(city.godzilla.godzillaPlaza, PLACE.godzilla[0], lapD, PLACE.godzilla[1]);
