@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { sharedMat, addBoxToGeoList } from '../../../materials.js';
 import { merged, sign, fixture } from './helpers.js';
+import { SHINJUKU_OGUARD_POSITION } from '../../../shinjukuSections.js';
 
 export function buildRailway(ctx) {
   const { warm, green } = ctx.mats;
@@ -34,7 +35,7 @@ export function buildRailway(ctx) {
   merged(train, stripes, green);
   merged(train, windows, warm);
   railway.add(train);
-  fixture(ctx, railway, 4530, 150);
+  fixture(ctx, railway, SHINJUKU_OGUARD_POSITION, 150);
   return { railway, train };
 }
 

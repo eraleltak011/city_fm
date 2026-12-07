@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../../config.js';
 import { sharedMat, createSignTexture } from '../../materials.js';
-import { BAYSHORE_SECTIONS, sectionIndexAt, wrapLap } from '../../bayshoreSections.js';
+import { BAYSHORE_SECTIONS, LANDMARK_COURSE_POS, sectionIndexAt, wrapLap } from '../../bayshoreSections.js';
 import { TUNNEL_START, TUNNEL_END } from './landmarks/tunnel.js';
 import { wrapZ } from './common.js';
 import { nearBayshoreStreet } from './streets/layout.js';
@@ -61,7 +61,10 @@ export function buildGantries({ group }) {
         new THREE.MeshBasicMaterial({ map: gantrySignTexs[(i / 3) % gantrySignTexs.length], side: THREE.DoubleSide, toneMapped: false })
       );
       sign.position.set(0, 8.85, 0.29);
-      g.add(beam, signBack, sign);
+      const signPanel = new THREE.Group();
+      signPanel.add(beam, signBack, sign);
+      g.add(signPanel);
+      g.userData.signPanel = signPanel;
       g.userData.sign = sign;
       g.userData.signSlot = (i / 3) % 2;
       g.userData.signSection = -1;
@@ -82,7 +85,12 @@ export function updateGantries({ bayshoreGantries, sectionSignTexs }, dz, lapDis
     const gd = wrapLap(lapDistance - gt.position.z);
     // トンネル内は天井を突き抜けるので出さない
     // 地上区間の交差点・ペデストリアンデッキでは柱が横断歩道・デッキと重なるので出さない
-    gt.visible = (gd < TUNNEL_START - 6 || gd > TUNNEL_END + 6) && !nearBayshoreStreet(gd, 6);
+    const bridgeOffset = wrapLap(gd - LANDMARK_COURSE_POS.bridge + CONFIG.LAP_DISTANCE_BY_LOCATION.bayshore / 2)
+      - CONFIG.LAP_DISTANCE_BY_LOCATION.bayshore / 2;
+    // 吊り橋の主塔・ケーブル区間では柱も外し、それ以外の橋上では重複する案内板だけ消す。
+    gt.visible = (gd < TUNNEL_START - 6 || gd > TUNNEL_END + 6)
+      && !nearBayshoreStreet(gd, 6) && Math.abs(bridgeOffset) > 82;
+    if (gt.userData.signPanel) gt.userData.signPanel.visible = BAYSHORE_SECTIONS[sectionIndexAt(gd)].road !== 'bridge';
     if (gt.userData.sign) {
       const si = sectionIndexAt(gd);
       if (si !== gt.userData.signSection) {
