@@ -5,6 +5,8 @@ export const SHINJUKU_LAP = CONFIG.LAP_DISTANCE_BY_LOCATION.shinjuku;
 export const SHINJUKU_OGUARD_POSITION = 4530;
 // 実際の地理より走行中の見え方を優先。交差道路の間の街区に収める。
 export const SHINJUKU_STREET_LANDMARKS = {
+  lumine: { distance: 2010, side: -1, halfDepth: 24 },
+  newoman: { distance: 2250, side: -1, halfDepth: 25 },
   isetan: { distance: 2610, side: 1, halfDepth: 38 },
   // 3Dビジョン・ゴジラ広場は index.js の PLACE と同じ周回位置。沿道ビルを退かせて見通しを確保する。
   vision: { distance: 3000, side: 1, halfDepth: 12 },
