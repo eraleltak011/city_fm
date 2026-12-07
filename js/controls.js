@@ -501,21 +501,10 @@ export function initControls() {
   const hudLayer = document.getElementById('hud-layer');
   const exitZenBtn = document.getElementById('exit-zen-btn');
   const zenBtn = document.getElementById('zen-btn');
-  const titleScreen = document.getElementById('title-screen');
-  const startBtn = document.getElementById('start-btn');
-
-  // スタート画面からメインクルーズへ移行
+  // ロード完了後にメインクルーズへ移行
   function startCruise() {
     if (!state.isReady || state.isStarted) return;
     state.isStarted = true;
-
-    // 1. タイトル画面をスムーズにフェードアウト・拡大演出
-    if (titleScreen) {
-      titleScreen.classList.add('title-screen-hidden');
-      setTimeout(() => {
-        titleScreen.style.display = 'none';
-      }, 750);
-    }
 
     // 2. デフォルトの運転席視点でクルーズを開始
     state.cameraMode = 'cockpit';
@@ -538,57 +527,6 @@ export function initControls() {
 
     // 4. トースト通知
     showToast('🌃 TOKYO 1989 // MIDNIGHT CRUISE');
-  }
-
-  const handleStartCruise = (e) => {
-    if (e) {
-      e.stopPropagation();
-    }
-    startCruise();
-  };
-
-  if (startBtn) {
-    startBtn.addEventListener('click', handleStartCruise);
-    startBtn.addEventListener('touchend', (e) => {
-      e.preventDefault();
-      handleStartCruise(e);
-    });
-    startBtn.addEventListener('pointerup', handleStartCruise);
-  }
-
-  if (titleScreen) {
-    let titleTouchPos = { x: 0, y: 0, time: 0 };
-    titleScreen.addEventListener('touchstart', (e) => {
-      if (e.touches && e.touches[0]) {
-        titleTouchPos = {
-          x: e.touches[0].clientX,
-          y: e.touches[0].clientY,
-          time: performance.now()
-        };
-      }
-    }, { passive: true });
-
-    titleScreen.addEventListener('touchend', (e) => {
-      if (state.isStarted) return;
-      const t = e.changedTouches && e.changedTouches[0];
-      if (t) {
-        const dx = Math.abs(t.clientX - titleTouchPos.x);
-        const dy = Math.abs(t.clientY - titleTouchPos.y);
-        const dt = performance.now() - titleTouchPos.time;
-        // 大きなドラッグスワイプでなければタイトル画面タップで確実にスタート
-        if (dx < 40 && dy < 40 && dt < 800) {
-          handleStartCruise(e);
-        }
-      } else {
-        handleStartCruise(e);
-      }
-    });
-
-    titleScreen.addEventListener('click', (e) => {
-      if (!state.isStarted) {
-        handleStartCruise(e);
-      }
-    });
   }
 
   // 初期状態ではHUD内のボタンを無効化（スタート前）
@@ -630,13 +568,7 @@ export function initControls() {
 
   // キーボードショートカット
   window.addEventListener('keydown', (e) => {
-    if (!state.isStarted) {
-      if (e.key === ' ' || e.key === 'Enter') {
-        e.preventDefault();
-        startCruise();
-      }
-      return;
-    }
+    if (!state.isStarted) return;
     if (e.key.toLowerCase() === 'l') applyLocation(nextLocation(state.location), true);
     else if (e.key.toLowerCase() === 'm') { state.isRadioOn ? turnRadioOff() : turnRadioOn(state.radioBand); }
     else if (e.key.toLowerCase() === 'f') {
@@ -664,11 +596,6 @@ export function initControls() {
   // 視点移動ドラッグ判定（HUD非表示時はどこ触っても視点移動、表示時はHUDないところ触ったら視点移動）
   function shouldStartDrag(target) {
     if (!target || !(target instanceof Element)) return true;
-    // スタート画面中：タイトル画面上の操作はタップによるスタートを優先するためドラッグ除外
-    if (!state.isStarted) {
-      if (target.closest('#start-btn, #title-screen')) return false;
-      return true;
-    }
     // Zenモード（HUD非表示）時：解除ボタン以外は全画面どこでも視点移動
     if (state.isZen) {
       return !target.closest('#exit-zen-btn');
@@ -698,17 +625,6 @@ export function initControls() {
     state.lastPointer = { x, y };
   }
   function onUp(e) {
-    if (state.isDragging) {
-      // スタート前で、タップ判定（移動が小さく短時間）の場合は画面どこでもスタート
-      if (!state.isStarted) {
-        const dt = performance.now() - state.pointerDownTime;
-        const dx = Math.abs(state.lastPointer.x - state.pointerStart.x);
-        const dy = Math.abs(state.lastPointer.y - state.pointerStart.y);
-        if (dt < 600 && dx < 30 && dy < 30) {
-          startCruise();
-        }
-      }
-    }
     state.isDragging = false;
     document.body.classList.remove('dragging-camera');
   }
@@ -733,4 +649,5 @@ export function initControls() {
   applyFilter(state.screenFilter || 'tokyo_static');
   commitLocation(state.location);
   setCruiseSpeed(state.speedKmh);
+  return startCruise;
 }

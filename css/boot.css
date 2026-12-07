@@ -22,7 +22,6 @@
 #boot-progress::-webkit-progress-value { background: linear-gradient(90deg, #6edee4, #f5a5ce); transition: width 250ms ease; }
 #boot-progress::-moz-progress-bar { background: #9dd9e4; }
 #boot-retry { padding: 10px 20px; margin-top: 12px; color: #e8edf8; background: #283448; border: 1px solid #78dfe5; border-radius: 10px; cursor: pointer; font: inherit; }
-#start-btn:disabled { cursor: wait; }
 @keyframes boot-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .boot-orbit { animation: none; }
