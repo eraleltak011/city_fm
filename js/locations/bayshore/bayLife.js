@@ -77,6 +77,17 @@ const BURSTS = 3, PARTICLES = 150, BURST_LIFE = 2.8, BURST_EVERY = 3.2;
 const FIREWORK_COLORS = [0xff4fc6, 0x7ad8ff, 0xffd060, 0xb0ff80, 0xff7040, 0xffffff];
 function buildFireworks(group, noCurve) {
   const bursts = [];
+  // 火の粉を丸くぼかす小さなテクスチャ（四角い点にしない）
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g2 = c.getContext('2d');
+  const grad = g2.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.35, 'rgba(255,255,255,0.8)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g2.fillStyle = grad;
+  g2.fillRect(0, 0, 32, 32);
+  const spark = new THREE.CanvasTexture(c);
   for (let b = 0; b < BURSTS; b++) {
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(PARTICLES * 3);
@@ -89,7 +100,7 @@ function buildFireworks(group, noCurve) {
       const sp = 0.85 + 0.15 * Math.sin(k * 7.1);
       dirs[k * 3] = Math.cos(th) * r * sp; dirs[k * 3 + 1] = y * sp; dirs[k * 3 + 2] = Math.sin(th) * r * sp;
     }
-    const mat = new THREE.PointsMaterial({ size: 6, sizeAttenuation: true, color: 0xffffff, transparent: true,
+    const mat = new THREE.PointsMaterial({ size: 6, sizeAttenuation: true, color: 0xffffff, transparent: true, map: spark,
       opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false });
     const pts = new THREE.Points(geo, mat);
     pts.frustumCulled = false;

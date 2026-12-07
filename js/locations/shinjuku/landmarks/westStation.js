@@ -35,8 +35,8 @@ export function buildWestStation(ctx) {
   const taxiLists = { paint: [], glass: [], dark: [], chrome: [], lens: [], tail: [] };
   const lanterns = [];
   const push = (role, geo) => taxiLists[role].push(geo);
-  for (let k = 0; k < 7; k++) {
-    const z = -32 + k * 6.2;
+  for (let k = 0; k < 5; k++) {
+    const z = -38 + k * 6.2;
     addParkedCar(push, -13.2, z, 0, 2);
     addBoxToGeoList(lanterns, 0.42, 0.2, 0.22, -13.2, 1.66, z + 0.25);
   }
