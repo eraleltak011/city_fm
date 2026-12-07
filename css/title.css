@@ -1,0 +1,412 @@
+/* スタート画面（試作）。本編の css/style.css とは独立。 */
+:root {
+  --glow: #ff5fc1;
+  --accent: #4ff3ff;
+  --hor: #ff4f9a;
+  --gold: #ffd27a;
+  --ink: #f4f1ff;
+  --dim: rgba(230, 222, 255, 0.62);
+  --panel: rgba(10, 6, 30, 0.58);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; width: 100%; height: 100%; overflow: hidden;
+  background: #05021a; color: var(--ink);
+  font-family: 'Noto Sans JP', system-ui, sans-serif;
+  user-select: none; -webkit-user-select: none; overscroll-behavior: none;
+}
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+#title-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+body.no-webgl #title-canvas { display: none; }
+body.no-webgl {
+  background:
+    radial-gradient(ellipse 120% 60% at 70% 100%, var(--hor), transparent 60%),
+    linear-gradient(180deg, #04021a 0%, #2b0d55 60%, #ff4f9a 100%);
+}
+
+.ts-scanlines {
+  position: fixed; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: overlay; opacity: .5;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 3px);
+}
+.ts-letterbox {
+  position: fixed; left: 0; right: 0; height: 0; z-index: 2; background: #000; pointer-events: none;
+  transition: height 1.4s var(--ease);
+}
+.ts-letterbox--top { top: 0; }
+.ts-letterbox--bottom { bottom: 0; }
+body[data-state="photo"] .ts-letterbox,
+body[data-state="launch"] .ts-letterbox { height: 9vh; }
+
+/* ---- 起動中 ---- */
+#ts-boot {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 18px;
+  background: #05021a; transition: opacity .6s ease;
+  font: 500 11px/1 'Share Tech Mono', monospace; letter-spacing: .4em; color: #8fe9f5;
+}
+#ts-boot.is-done { opacity: 0; pointer-events: none; }
+.ts-boot-ring {
+  width: 38px; height: 38px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.1); border-top-color: #ff7ccf; border-right-color: #6ff0ff;
+  animation: ts-spin 1s linear infinite;
+}
+@keyframes ts-spin { to { transform: rotate(360deg); } }
+
+/* ---- 全体レイアウト ---- */
+#ts-ui {
+  position: fixed; inset: 0; z-index: 5;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto auto;
+  grid-template-areas: "top" "logo" "action" "bottom";
+  padding: calc(18px + var(--safe-t)) clamp(18px, 5vw, 72px) calc(14px + var(--safe-b));
+  pointer-events: none;
+  transition: opacity .8s ease, transform 1.2s var(--ease), filter .8s ease;
+}
+#ts-ui > * { pointer-events: auto; }
+#ts-ui::before {
+  /* 文字の読みやすさのため、左側だけ夜景を少し沈める */
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 70% at 18% 55%, rgba(4, 1, 16, .55), transparent 70%),
+    linear-gradient(0deg, rgba(4, 1, 16, .55), transparent 22%);
+  transition: opacity .6s ease;
+}
+body[data-state="area"] #ts-ui::before {
+  background: linear-gradient(0deg, rgba(4, 1, 16, .75), rgba(4, 1, 16, .2) 55%, transparent 75%);
+}
+body[data-state="photo"] #ts-ui { opacity: 0; transform: scale(1.02); }
+body[data-state="photo"] #ts-ui > * { pointer-events: none; }
+body[data-state="launch"] #ts-ui { opacity: 0; transform: scale(1.12); filter: blur(6px); transition-duration: .9s; }
+
+/* ---- 上部VFD ---- */
+.ts-top { grid-area: top; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ts-vfd {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 8px 14px; border-radius: 10px;
+  background: linear-gradient(180deg, rgba(3, 12, 20, .78), rgba(6, 18, 30, .62));
+  border: 1px solid rgba(110, 240, 255, .18);
+  box-shadow: inset 0 0 18px rgba(80, 255, 220, .06), 0 6px 22px rgba(0, 0, 0, .35);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  font-family: 'Share Tech Mono', monospace;
+  opacity: 0; transform: translateY(-12px);
+  transition: opacity .8s ease .2s, transform .8s var(--ease) .2s;
+}
+body.is-ready .ts-vfd { opacity: 1; transform: none; }
+.ts-vfd-label { font-size: 9px; letter-spacing: .3em; color: rgba(120, 255, 220, .55); }
+.ts-vfd-value {
+  font-size: 15px; letter-spacing: .12em; color: #7dffd9;
+  text-shadow: 0 0 6px rgba(80, 255, 200, .7), 0 0 16px rgba(80, 255, 200, .35);
+  white-space: pre;
+}
+.ts-vfd-value small { font-size: 9px; margin-left: 3px; color: rgba(125, 255, 217, .7); }
+.ts-stereo {
+  font-size: 9px; letter-spacing: .2em; padding: 2px 6px; border-radius: 4px;
+  color: rgba(255, 120, 180, .35); border: 1px solid rgba(255, 120, 180, .2);
+}
+.ts-stereo.is-on { color: #ff8cc6; border-color: rgba(255, 140, 200, .7); text-shadow: 0 0 8px #ff5fb0; box-shadow: 0 0 10px rgba(255, 95, 176, .3); }
+.ts-eq { display: flex; align-items: flex-end; gap: 2px; height: 18px; }
+.ts-eq i {
+  display: block; width: 3px; height: 100%; border-radius: 1px; transform-origin: bottom;
+  background: linear-gradient(0deg, #6ff0ff, #ff7ccf);
+  box-shadow: 0 0 6px rgba(255, 124, 207, .5);
+  transform: scaleY(.1);
+}
+
+/* ---- ロゴ ---- */
+.ts-logo {
+  grid-area: logo; align-self: center; justify-self: start;
+  position: relative; padding-top: 2vh;
+  width: min(640px, 100%);
+}
+.ts-logo > * { opacity: 0; }
+.ts-logo { transition: opacity .5s ease, transform .6s var(--ease); }
+body[data-state="area"] .ts-logo { opacity: 0; transform: translateY(-20px) scale(.96); pointer-events: none; }
+body.is-ready .ts-logo > * { animation: ts-rise 1.2s var(--ease) forwards; }
+body.is-ready .ts-logo-kicker { animation-delay: .5s; }
+body.is-ready .ts-logo-main { animation: ts-chrome-in 1.6s var(--ease) .7s forwards; }
+body.is-ready .ts-logo-script { animation: ts-script-in 1.4s var(--ease) 1.5s forwards; }
+body.is-ready .ts-logo-sub { animation-delay: 1.9s; }
+@keyframes ts-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes ts-chrome-in {
+  0% { opacity: 0; transform: scaleY(.2) translateY(30px); filter: blur(8px) brightness(3); letter-spacing: .5em; }
+  60% { opacity: 1; filter: blur(0) brightness(1.6); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+@keyframes ts-script-in {
+  0% { opacity: 0; clip-path: inset(-30% 100% -30% -10%); }
+  100% { opacity: 1; clip-path: inset(-30% -10% -30% -10%); }
+}
+
+.ts-logo-kicker {
+  display: flex; align-items: center; gap: 10px; margin: 0 0 6px 4px;
+  font: 700 10px/1 'Orbitron', sans-serif; letter-spacing: .38em; color: var(--accent);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.ts-logo-kicker b { width: 5px; height: 5px; border-radius: 50%; background: var(--glow); box-shadow: 0 0 8px var(--glow); }
+
+.ts-logo-main {
+  position: relative; margin: 0; line-height: .86;
+  font: 900 clamp(64px, 13vw, 168px)/0.86 'Orbitron', sans-serif;
+  letter-spacing: .04em; font-style: italic;
+  /* 80年代のクローム：空→地平線→地面の反射 */
+  background: linear-gradient(180deg,
+    #ffffff 0%, #d8f2ff 22%, #7fc8ff 44%, #1b1446 50%, #ff5fb4 53%, #ffb2d9 66%, #fff1c9 86%, #ffffff 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 1px rgba(255, 255, 255, .55);
+  filter: drop-shadow(0 2px 0 #2b0b4f) drop-shadow(0 6px 0 #1a0636) drop-shadow(0 0 30px color-mix(in srgb, var(--glow) 45%, transparent));
+}
+.ts-logo-main::after {
+  /* 走る光沢 */
+  content: attr(data-text); position: absolute; inset: 0;
+  background: linear-gradient(110deg, transparent 40%, rgba(255,255,255,.95) 50%, transparent 60%) no-repeat;
+  background-size: 250% 100%; background-position: 160% 0;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 0; animation: ts-sheen 6s ease-in-out 2.6s infinite;
+}
+@keyframes ts-sheen { 0%, 70% { background-position: 160% 0; } 100% { background-position: -60% 0; } }
+
+.ts-logo-script {
+  position: relative; display: inline-block; margin: -0.42em 0 0 34%; padding: 0 .25em; transform: rotate(-7deg);
+  font: 400 clamp(54px, 9.5vw, 124px)/1 'Mr Dafoe', 'Brush Script MT', cursive;
+  color: #fff; white-space: nowrap;
+  text-shadow:
+    0 0 4px #fff, 0 0 12px var(--glow), 0 0 26px var(--glow), 0 0 52px var(--glow),
+    3px 4px 0 rgba(30, 6, 50, .6);
+}
+body.is-ready .ts-logo-script { animation: ts-script-in 1.4s var(--ease) 1.5s forwards, ts-neon 7s linear 3s infinite; }
+@keyframes ts-neon {
+  0%, 92%, 100% { opacity: 1; }
+  93% { opacity: .55; } 94% { opacity: 1; } 96% { opacity: .7; } 97% { opacity: 1; }
+}
+
+.ts-logo-sub {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px;
+  margin: 6px 0 0 6px;
+  font: 700 clamp(11px, 1.3vw, 14px)/1.2 'Orbitron', sans-serif; letter-spacing: .52em; color: var(--gold);
+  text-shadow: 0 0 12px rgba(255, 190, 90, .55);
+}
+.ts-logo-jp { font: 700 12px/1.2 'Noto Sans JP', sans-serif; letter-spacing: .3em; color: rgba(255, 220, 240, .78); text-shadow: none; }
+
+/* ---- PRESS START ---- */
+.ts-attract { grid-area: action; justify-self: start; padding: 0 0 6vh 4px; }
+.ts-press {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  padding: 10px 0; background: none; border: 0; cursor: pointer; outline: none;
+  opacity: 0; animation: ts-rise 1s var(--ease) 2.4s forwards;
+}
+.ts-press-main {
+  font: 900 clamp(22px, 3vw, 34px)/1 'Orbitron', sans-serif; letter-spacing: .34em; color: #fff;
+  text-shadow: 0 0 10px var(--accent), 0 0 30px color-mix(in srgb, var(--accent) 60%, transparent);
+  animation: ts-blink 1.6s steps(1, end) 3.4s infinite;
+}
+.ts-press-sub { font: 400 11px/1 'Share Tech Mono', monospace; letter-spacing: .4em; color: var(--dim); }
+.ts-press:focus-visible .ts-press-main { text-decoration: underline; text-underline-offset: 8px; }
+@keyframes ts-blink { 0%, 62% { opacity: 1; } 63%, 100% { opacity: .15; } }
+
+/* ---- パネル共通 ---- */
+.ts-panel {
+  grid-area: action; justify-self: start; align-self: end;
+  width: min(440px, 100%); margin-bottom: 4vh;
+  background: linear-gradient(135deg, rgba(20, 10, 52, .72), rgba(8, 4, 26, .5));
+  border: 1px solid rgba(255, 255, 255, .1);
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px));
+  backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  padding: 16px 10px 12px;
+  animation: ts-panel-in .55s var(--ease);
+  position: relative;
+}
+.ts-panel::before {
+  content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 2px;
+  background: linear-gradient(90deg, var(--glow), var(--accent), transparent);
+}
+@keyframes ts-panel-in { from { opacity: 0; transform: translateX(-24px); clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); } }
+.ts-panel-head, .ts-area-head {
+  display: flex; align-items: baseline; gap: 12px; padding: 0 12px 10px;
+  font: 700 10px/1 'Orbitron', sans-serif; letter-spacing: .4em; color: var(--accent);
+}
+.ts-panel-head-jp { font: 500 10px/1 'Noto Sans JP', sans-serif; letter-spacing: .2em; color: var(--dim); }
+
+/* ---- メニュー ---- */
+.ts-menu ul { list-style: none; margin: 0; padding: 0; }
+.ts-menu li {
+  position: relative; display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px;
+  padding: 13px 16px 13px 12px; cursor: pointer; outline: none;
+  transition: color .2s ease, transform .3s var(--ease);
+}
+.ts-menu li::before {
+  content: ''; position: absolute; inset: 2px 0; z-index: -1;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--glow) 55%, transparent), color-mix(in srgb, var(--accent) 18%, transparent) 70%, transparent);
+  transform: scaleX(0); transform-origin: left; transition: transform .35s var(--ease);
+}
+.ts-menu li::after {
+  content: '▶'; position: absolute; left: -10px; font-size: 10px; color: #fff; opacity: 0;
+  text-shadow: 0 0 8px var(--accent); transition: opacity .2s, left .3s var(--ease);
+}
+.ts-menu li.is-active { transform: translateX(10px); }
+.ts-menu li.is-active::before { transform: scaleX(1); }
+.ts-menu li.is-active::after { opacity: 1; left: -4px; animation: ts-nudge .9s ease-in-out infinite; }
+@keyframes ts-nudge { 50% { transform: translateX(3px); } }
+.ts-mi-no { font: 500 11px/1 'Share Tech Mono', monospace; color: var(--dim); }
+.ts-mi-en { font: 700 clamp(15px, 1.6vw, 18px)/1 'Orbitron', sans-serif; letter-spacing: .16em; color: rgba(255,255,255,.72); transition: color .2s, text-shadow .2s; }
+.ts-mi-jp { font: 500 11px/1 'Noto Sans JP', sans-serif; letter-spacing: .12em; color: var(--dim); }
+.ts-menu li.is-active .ts-mi-en { color: #fff; text-shadow: 0 0 12px color-mix(in srgb, var(--glow) 80%, transparent); }
+.ts-menu li.is-active .ts-mi-jp, .ts-menu li.is-active .ts-mi-no { color: #fff; }
+#ts-menu-sound { font-family: 'Orbitron', sans-serif; letter-spacing: .2em; }
+
+/* ---- エリア選択 ---- */
+.ts-area {
+  grid-area: logo / logo / action / action; align-self: end; justify-self: stretch;
+  margin-bottom: 3vh; animation: ts-rise .5s var(--ease);
+}
+.ts-area-head { padding-left: 2px; }
+.ts-area-cards {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(10px, 1.4vw, 18px);
+}
+.ts-card {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; text-align: left;
+  min-height: 250px; padding: 132px 16px 16px; cursor: pointer; outline: none;
+  background: linear-gradient(180deg, rgba(14, 8, 36, .55), rgba(8, 4, 22, .82));
+  border: 1px solid rgba(255,255,255,.1); border-radius: 4px;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  opacity: .62; transform: translateY(10px) scale(.97);
+  transition: opacity .3s ease, transform .45s var(--ease), border-color .3s, box-shadow .3s;
+  animation: ts-rise .6s var(--ease) backwards;
+}
+.ts-card:nth-child(2) { animation-delay: .06s; }
+.ts-card:nth-child(3) { animation-delay: .12s; }
+.ts-card:nth-child(4) { animation-delay: .18s; }
+.ts-card.is-active {
+  opacity: 1; transform: translateY(-6px) scale(1);
+  border-color: color-mix(in srgb, var(--ac) 70%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ac) 40%, transparent), 0 18px 50px -10px color-mix(in srgb, var(--c2) 70%, transparent);
+}
+.ts-card-art {
+  position: absolute; left: 0; right: 0; top: 0; height: 120px; overflow: hidden;
+  background: linear-gradient(180deg, var(--c1) 0%, color-mix(in srgb, var(--c1) 40%, var(--c2)) 60%, var(--c2) 100%);
+}
+.ts-card-sun {
+  position: absolute; left: 50%; top: 26px; width: 74px; height: 74px; margin-left: -37px; border-radius: 50%;
+  background: linear-gradient(180deg, #fff6d0, var(--c2));
+  -webkit-mask: repeating-linear-gradient(180deg, #000 0 8px, transparent 8px 11px);
+  mask: repeating-linear-gradient(180deg, #000 0 8px, transparent 8px 11px);
+  opacity: .9; transition: transform .6s var(--ease);
+}
+.ts-card.is-active .ts-card-sun { transform: translateY(-6px); }
+.ts-card-city {
+  position: absolute; left: 0; right: 0; bottom: 24px; height: 46px; background: #07031a;
+  clip-path: polygon(0 100%, 0 60%, 6% 60%, 6% 30%, 12% 30%, 12% 50%, 18% 50%, 18% 10%, 23% 10%, 23% 45%, 30% 45%, 30% 25%, 36% 25%, 36% 65%, 44% 65%, 44% 0, 48% 0, 48% 40%, 56% 40%, 56% 20%, 62% 20%, 62% 55%, 70% 55%, 70% 35%, 77% 35%, 77% 15%, 82% 15%, 82% 50%, 90% 50%, 90% 30%, 96% 30%, 96% 60%, 100% 60%, 100% 100%);
+}
+.ts-card-sea {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 24px;
+  background: repeating-linear-gradient(180deg, color-mix(in srgb, var(--c2) 50%, #000) 0 2px, #07031a 2px 5px);
+}
+.ts-card-no { font: 500 11px/1 'Share Tech Mono', monospace; color: var(--ac); letter-spacing: .2em; }
+.ts-card-en { margin-top: 6px; font: 900 clamp(13px, 1.25vw, 17px)/1.15 'Orbitron', sans-serif; letter-spacing: .1em; color: #fff; }
+.ts-card-jp { margin-top: 4px; font: 700 13px/1.3 'Noto Sans JP', sans-serif; letter-spacing: .14em; color: rgba(255,255,255,.85); }
+.ts-card-tag { margin-top: 8px; font: 400 11px/1.6 'Noto Sans JP', sans-serif; color: var(--dim); }
+.ts-card-mark {
+  position: absolute; right: 10px; top: 10px; padding: 3px 7px; border-radius: 3px;
+  font: 700 8px/1 'Orbitron', sans-serif; letter-spacing: .2em; color: #08031a; background: var(--ac);
+  opacity: 0; transition: opacity .3s;
+}
+.ts-card.is-current .ts-card-mark { opacity: 1; }
+
+/* ---- 下部 ---- */
+.ts-bottom { grid-area: bottom; display: flex; flex-direction: column; gap: 10px; }
+.ts-hints { display: flex; gap: 18px; min-height: 18px; font: 400 10px/1 'Share Tech Mono', monospace; letter-spacing: .2em; color: var(--dim); }
+.ts-hints kbd {
+  display: inline-block; margin-right: 6px; padding: 3px 6px; border-radius: 3px;
+  border: 1px solid rgba(255,255,255,.25); color: #fff; font: inherit; background: rgba(255,255,255,.06);
+}
+.ts-ticker {
+  display: flex; align-items: center; gap: 12px; height: 30px; padding: 0 4px 0 0;
+  border-top: 1px solid rgba(255,255,255,.12);
+  opacity: 0; transition: opacity 1s ease 1.2s;
+}
+body.is-ready .ts-ticker { opacity: 1; }
+.ts-ticker-badge {
+  flex: none; padding: 3px 7px; border-radius: 3px;
+  font: 700 9px/1 'Orbitron', sans-serif; letter-spacing: .2em; color: #fff;
+  background: linear-gradient(90deg, #ff2f6d, #ff6cbf); box-shadow: 0 0 12px rgba(255, 60, 140, .6);
+  animation: ts-onair 2s ease-in-out infinite;
+}
+@keyframes ts-onair { 50% { box-shadow: 0 0 2px rgba(255, 60, 140, .2); opacity: .8; } }
+.ts-ticker-track {
+  flex: 1; min-width: 0; overflow: hidden;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.ts-ticker-track p {
+  display: inline-block; margin: 0; padding-left: 100%; white-space: nowrap;
+  font: 400 12px/30px 'Noto Sans JP', sans-serif; letter-spacing: .12em; color: rgba(255, 230, 245, .78);
+  animation: ts-marquee 46s linear infinite;
+}
+@keyframes ts-marquee { to { transform: translateX(-100%); } }
+.ts-speed { flex: none; font: 400 11px/1 'Share Tech Mono', monospace; letter-spacing: .15em; color: var(--dim); }
+.ts-speed b { font: 700 16px/1 'Orbitron', sans-serif; color: #fff; letter-spacing: .05em; text-shadow: 0 0 10px var(--accent); }
+
+/* ---- 鑑賞モード・出発演出 ---- */
+.ts-photo-hint {
+  position: fixed; left: 50%; bottom: calc(9vh + 14px); z-index: 6; transform: translateX(-50%);
+  font: 400 10px/1 'Share Tech Mono', monospace; letter-spacing: .3em; color: rgba(255,255,255,.55);
+  animation: ts-rise .8s var(--ease) .6s backwards, ts-fade-late 1s ease 4s forwards;
+}
+@keyframes ts-fade-late { to { opacity: 0; } }
+.ts-flash { position: fixed; inset: 0; z-index: 40; background: #fff; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+.ts-launch {
+  position: fixed; inset: 0; z-index: 30; display: grid; place-content: center; justify-items: center; gap: 10px;
+  pointer-events: none; animation: ts-rise .5s var(--ease);
+}
+.ts-launch-kicker { margin: 0; font: 700 10px/1 'Orbitron', sans-serif; letter-spacing: .5em; color: var(--accent); }
+.ts-launch-title {
+  margin: 0; font: 900 italic clamp(28px, 5vw, 56px)/1 'Orbitron', sans-serif; letter-spacing: .12em; color: #fff;
+  text-shadow: 0 0 20px var(--glow), 0 0 50px var(--glow);
+}
+.ts-launch-bar { width: min(300px, 60vw); height: 2px; background: rgba(255,255,255,.15); overflow: hidden; }
+.ts-launch-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--glow), var(--accent)); transform-origin: left; animation: ts-load 1.9s var(--ease) forwards; }
+@keyframes ts-load { from { transform: scaleX(0); } }
+
+/* ---- 小さい画面 ---- */
+@media (max-width: 900px) {
+  .ts-area-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ts-card { min-height: 0; padding: 92px 12px 12px; }
+  .ts-card-art { height: 80px; }
+  .ts-card-sun { width: 50px; height: 50px; margin-left: -25px; top: 14px; }
+  .ts-card-city { height: 30px; bottom: 16px; }
+  .ts-card-sea { height: 16px; }
+  .ts-card-tag { display: none; }
+}
+@media (max-width: 640px) {
+  #ts-ui { padding-left: 16px; padding-right: 16px; }
+  .ts-vfd { padding: 6px 9px; gap: 6px; }
+  .ts-vfd-value { font-size: 12px; }
+  .ts-vfd--right .ts-vfd-label, .ts-stereo { display: none; }
+  .ts-logo { justify-self: center; text-align: center; align-self: start; padding-top: 7vh; }
+  .ts-logo-kicker { justify-content: center; margin-left: 0; font-size: 8px; letter-spacing: .28em; }
+  .ts-logo-script { margin-left: 18%; }
+  .ts-logo-sub { justify-content: center; margin-left: 0; letter-spacing: .36em; }
+  .ts-attract { justify-self: center; padding-bottom: 8vh; }
+  .ts-press { align-items: center; }
+  .ts-panel { justify-self: center; }
+  .ts-hints { display: none; }
+  .ts-speed { display: none; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .ts-logo-main { font-size: clamp(48px, 9vw, 96px); }
+  .ts-logo-script { font-size: clamp(40px, 7vw, 76px); }
+  .ts-card { padding-top: 76px; }
+  .ts-card-art { height: 66px; }
+  .ts-card-tag { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .ts-logo > *, .ts-press, .ts-vfd, .ts-ticker { opacity: 1 !important; transform: none !important; }
+}
