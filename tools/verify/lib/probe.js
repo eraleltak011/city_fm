@@ -232,8 +232,9 @@
     const { state, controls } = await load();
     switch (action.type) {
       case 'start': {
+        // 旧スタート画面のボタン。cruise.html はロード完了と同時に走り出すので、無ければ何もしない
         const btn = document.getElementById('start-btn');
-        btn.click();
+        if (btn) btn.click();
         return state.isStarted;
       }
       case 'location':

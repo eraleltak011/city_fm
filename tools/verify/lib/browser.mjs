@@ -102,12 +102,16 @@ export async function runApp({ root, outDir, steps, log = console.log }) {
 
     // ---- 起動：時刻を止めたまま rAF を1回ずつ回し、スタートボタンが押せるまで待つ ----
     const bootStart = Date.now();
-    await page.goto(server.url, { waitUntil: 'load' });
+    // 走行画面は cruise.html（index.html はタイトル画面）。無い古いコミットは index.html の旧スタート画面
+    const cruise = fs.existsSync(path.join(root, 'cruise.html'));
+    await page.goto(server.url + (cruise ? 'cruise.html' : ''), { waitUntil: 'load' });
     let pumps = 0;
     for (;;) {
       const ready = await page.evaluate(() => {
         const btn = document.getElementById('start-btn');
-        return !!btn && !btn.disabled;
+        if (btn) return !btn.disabled;
+        const screen = document.getElementById('boot-screen');
+        return !!screen && (screen.hidden || screen.classList.contains('boot-exiting'));
       });
       if (ready) break;
       if (Date.now() - bootStart > 600000) throw new Error('起動が10分以内に終わりませんでした');

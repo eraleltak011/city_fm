@@ -135,6 +135,12 @@ CPU側で変更前と頂点位置・法線・UV・窓テクスチャ・色を照
 - **区間進入トースト**の `currentSectionIndex` は `index.js` のモジュールスコープにあり、街を切り替えても保持される。
 - ガントリーの標識テクスチャの区間（`userData.signSection`）も保持される。
 
+## 沿道ビルの出し分け・湾の上の動くもの
+
+- `buildings/hotels.js`：30m 間隔の16区画に4通りの外観（ホテル／形違いのホテル／ガラスの塔／低層）を作り、`chooseHotelLook` が周回位置と区間（台場＝ホテル、青海＝塔、有明＝低層）で1つだけ見せる。各ビルの `userData` に `slot`・`look`。
+- `bayLife.js`：旅客機・花火・吊り橋の遠景（曲率の対象外。`skylineNoCurveMeshes` に入れる）と、湾岸線のトラス橋とコンテナ船（`GATE_BRIDGE_POS`、`placeOnCourse`）。
+- 区間に入ったときは `showDistrictTitle`（`js/districtGrade.js`）で大きなタイトルを出す。区間ごとの空気の色は `main.js` から `updateDistrictGrade`。
+
 ## 検証
 
 ```sh

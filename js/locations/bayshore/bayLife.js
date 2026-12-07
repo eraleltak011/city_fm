@@ -102,9 +102,8 @@ function buildFireworks(group, noCurve) {
   return bursts;
 }
 const FIREWORK_SECTIONS = new Set(['daiba', 'aomi']);
-function updateFireworks(bursts, elapsed, lapD) {
+function updateFireworks(bursts, elapsed, key) {
   const night = !MOODS[state.mood].daylight;
-  const key = BAYSHORE_SECTIONS[sectionIndexAt(lapD)].key;
   const active = night && FIREWORK_SECTIONS.has(key);
   for (let b = 0; b < bursts.length; b++) {
     const pts = bursts[b];
@@ -256,10 +255,11 @@ export function buildBayLife({ group }) {
 }
 
 export function updateBayLife(parts, elapsed, lapD) {
-  const tunnel = BAYSHORE_SECTIONS[sectionIndexAt(lapD)].key === 'tunnel';
+  const key = BAYSHORE_SECTIONS[sectionIndexAt(lapD)].key;
+  const tunnel = key === 'tunnel';
   updatePlanes(parts.planes, elapsed);
   if (tunnel) parts.planes.forEach(p => { p.visible = false; });
-  updateFireworks(parts.fireworks, elapsed, tunnel ? -1 : lapD);
+  updateFireworks(parts.fireworks, elapsed, key);
   parts.bridge.group.visible = !tunnel && bridgeBackdropVisible(lapD);
   parts.bridge.beacon.color.copy(aviationBeaconMat.color);
   placeOnCourse(parts.gate.group, GATE_BRIDGE_POS, lapD, 120);
