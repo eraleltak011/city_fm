@@ -537,7 +537,7 @@ export function initControls() {
     }
 
     // 4. トースト通知
-    showToast('🌴 TOKYO 1989 // BAYSIDE MIDNIGHT CRUISE');
+    showToast('🌃 TOKYO 1989 // MIDNIGHT CRUISE');
   }
 
   const handleStartCruise = (e) => {
