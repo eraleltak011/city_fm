@@ -5,6 +5,7 @@ import { sharedMat, createSignTexture } from '../../materials.js';
 import { BAYSHORE_SECTIONS, sectionIndexAt, wrapLap } from '../../bayshoreSections.js';
 import { TUNNEL_START, TUNNEL_END } from './landmarks/tunnel.js';
 import { wrapZ } from './common.js';
+import { nearBayshoreStreet } from './streets/layout.js';
 import { addRoadLight } from '../../roadGlow.js';
 
 // セクションごとの案内標識（ガントリーの周回位置に応じて差し替え）
@@ -80,7 +81,8 @@ export function updateGantries({ bayshoreGantries, sectionSignTexs }, dz, lapDis
     wrapZ(gt, dz, CONFIG.ARCH_COUNT * CONFIG.ARCH_SPACING, 42);
     const gd = wrapLap(lapDistance - gt.position.z);
     // トンネル内は天井を突き抜けるので出さない
-    gt.visible = gd < TUNNEL_START - 6 || gd > TUNNEL_END + 6;
+    // 地上区間の交差点・ペデストリアンデッキでは柱が横断歩道・デッキと重なるので出さない
+    gt.visible = (gd < TUNNEL_START - 6 || gd > TUNNEL_END + 6) && !nearBayshoreStreet(gd, 6);
     if (gt.userData.sign) {
       const si = sectionIndexAt(gd);
       if (si !== gt.userData.signSection) {

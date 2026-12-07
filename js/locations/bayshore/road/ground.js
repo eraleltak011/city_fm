@@ -4,6 +4,7 @@ import { sharedMat, makeHDRNeonMat, mergeGeos, addBoxToGeoList } from '../../../
 import { modelMats, treeCrownGeometry, treeTrunkGeometry } from '../../../modelDetails.js';
 import { LANDMARK_COURSE_POS } from '../../../bayshoreSections.js';
 import { SEG_PER_M, WATER_Y, collectRuns } from './common.js';
+import { nearBayshoreStreet } from '../streets/layout.js';
 
 const RAMP_LEN = 46;
 
@@ -62,14 +63,20 @@ export function buildGroundRuns({ group }) {
     if (ramp) g.add(new THREE.Mesh(ramp, landMat));
 
     // 街灯（右歩道・左プロムナード）＆街路樹（InstancedMesh）
+    //   交差点・ペデストリアンデッキ（streets/layout.js）の前後は、横断歩道や階段と重ならないよう空ける
     const lampStep = 25;
-    const lampN = Math.floor(len / lampStep);
+    const lampZs = [];
+    for (let i = 0; i < Math.floor(len / lampStep); i++) {
+      const z = -i * lampStep - 6;
+      if (!nearBayshoreStreet(run.start - z, 10)) lampZs.push(z);
+    }
+    const lampN = lampZs.length;
     const poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.14, 7, 6), sharedMat.steel, lampN * 2);
     const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(1.3, 0.22, 0.5), streetLampMat, lampN * 2);
     const dm = new THREE.Object3D();
     let k = 0;
     for (let i = 0; i < lampN; i++) {
-      const z = -i * lampStep - 6;
+      const z = lampZs[i];
       [[14.4, -1], [-21.2, 1]].forEach(([x, dir]) => {
         dm.position.set(x, 3.4, z); dm.rotation.set(0, 0, 0); dm.updateMatrix();
         poles.setMatrixAt(k, dm.matrix);
@@ -79,16 +86,21 @@ export function buildGroundRuns({ group }) {
       });
     }
     const treeStep = 12.5;
-    const treeN = Math.floor(len / treeStep);
+    const treeIdx = [];
+    for (let i = 0; i < Math.floor(len / treeStep); i++) {
+      if (!nearBayshoreStreet(run.start + i * treeStep + 12, 14)) treeIdx.push(i);
+    }
+    const treeN = treeIdx.length;
     const trunks = new THREE.InstancedMesh(treeTrunkGeometry, trunkMat, treeN);
     const leaves = new THREE.InstancedMesh(treeCrownGeometry, leafMat, treeN);
-    for (let i = 0; i < treeN; i++) {
+    for (let n = 0; n < treeN; n++) {
+      const i = treeIdx[n];
       const z = -i * treeStep - 12;
       const s = 0.85 + ((i * 37) % 10) * 0.04;
       dm.position.set(11.6, 1.0, z); dm.rotation.set(0, 0, 0); dm.scale.set(1, 1, 1); dm.updateMatrix();
-      trunks.setMatrixAt(i, dm.matrix);
+      trunks.setMatrixAt(n, dm.matrix);
       dm.position.set(11.6, 2.9 * s, z); dm.rotation.set(0, i * 0.7, 0); dm.scale.set(s * 1.6, s * 1.7, s * 1.6); dm.updateMatrix();
-      leaves.setMatrixAt(i, dm.matrix);
+      leaves.setMatrixAt(n, dm.matrix);
     }
     dm.scale.set(1, 1, 1);
     [poles, heads, trunks, leaves].forEach(m => { m.frustumCulled = false; g.add(m); });

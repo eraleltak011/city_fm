@@ -1,6 +1,7 @@
 // 生成は build…() の呼び出し時だけ（読み込み時には何も作らない）。元の bayshore.js から行範囲ごとに移した。
 import * as THREE from 'three';
-import { sharedMat, aviationBeaconMat } from '../../../materials.js';
+import { sharedMat, aviationBeaconMat, mergeGeos, addBoxToGeoList } from '../../../materials.js';
+import { addBeam } from './common.js';
 
 // 湾岸レインボー吊り橋×2基（主塔基礎ピア・吊り下げワイヤー・アンカーブロック・航空障害灯・補剛トラス）
 export function buildRainbowBridge({ group }) {
@@ -9,36 +10,78 @@ export function buildRainbowBridge({ group }) {
   const rainbowCableMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   const rainbowTowerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   let rainbowLamps = null;
+  // 主塔は夜に白く照らし上げられた鋼、補剛トラスは少し暗い灰色（どちらも自発光を足して夜でも形が読める）
+  const towerWhiteMat = new THREE.MeshStandardMaterial({ color: 0xe9eef5, roughness: 0.45, metalness: 0.35,
+    emissive: 0x7a8aa6, emissiveIntensity: 0.55 });
+  const trussMat = new THREE.MeshStandardMaterial({ color: 0xa8b2c2, roughness: 0.5, metalness: 0.5,
+    emissive: 0x39445c, emissiveIntensity: 0.6 });
   const _rbColor = new THREE.Color();
   function createSuspensionBridge(zPos) {
     const lampPositions = [];
     const bg = new THREE.Group();
-    const towerGeo = new THREE.BoxGeometry(2.2, 54, 2.6);
+    // 主塔の部材（白い鋼製）を材質ごとに集めて最後に結合する
+    const towerGeos = [], concreteGeos = [], ledGeos = [], stripGeos = [];
+    // 上へ細くなる角柱（箱の上面の頂点だけ幅・奥行きを詰める）
+    const taperedColumn = (list, wb, db, wt, dt, h, x, y, z) => {
+      const geo = new THREE.BoxGeometry(wb, h, db);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getY(i) > 0) { pos.setX(i, pos.getX(i) * wt / wb); pos.setZ(i, pos.getZ(i) * dt / db); }
+      }
+      geo.translate(x, y, z);
+      list.push(geo);
+    };
 
     // 主塔・基礎ケーソン・航空障害灯
     [-12.2, 12.2].forEach(x => {
-      // 海中深く打ち込まれたコンクリート基礎ケーソン
-      const caisson = new THREE.Mesh(new THREE.BoxGeometry(5.4, 14, 7.2), sharedMat.concrete);
-      caisson.position.set(x, -3.5, 0);
-      // 巨大主塔
-      const tower = new THREE.Mesh(towerGeo, sharedMat.silverMetal);
-      tower.position.set(x, 23, 0);
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.26, 50, 2.7), rainbowTowerMat);
-      strip.position.set(x, 23, 0);
-      // 主塔頂部・赤色航空障害灯
+      const out = Math.sign(x);
+      // 海中深く打ち込まれた基礎ケーソンと、水面上の面取りした台座
+      addBoxToGeoList(concreteGeos, 6.2, 14, 8.4, x, -4.5, 0);
+      addBoxToGeoList(concreteGeos, 5.0, 1.2, 7.0, x, 2.9, 0);
+      // 脚は2本の柱を細い溝で分けた形（溝に虹色の照明が通る）。下ほど太く、上で細い
+      for (const half of [-1, 1]) {
+        taperedColumn(towerGeos, 1.25, 3.1, 0.95, 2.3, 47.5, x + half * 0.78, 3.5 + 47.5 / 2, 0);
+      }
+      // 頂部のケーブルサドル覆い（少し張り出した冠）と小さな屋根
+      addBoxToGeoList(towerGeos, 2.9, 2.2, 3.0, x, 52.2, 0);
+      addBoxToGeoList(towerGeos, 3.2, 0.35, 3.3, x, 53.45, 0);
+      addBoxToGeoList(towerGeos, 2.2, 0.8, 2.4, x + out * 0.1, 51.0, 0);
+      // 外側の面の縦の化粧リブ
+      addBoxToGeoList(towerGeos, 0.18, 44, 0.3, x + out * 1.95, 25.5, 1.1);
+      addBoxToGeoList(towerGeos, 0.18, 44, 0.3, x + out * 1.95, 25.5, -1.1);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.26, 48, 2.5), rainbowTowerMat);
+      strip.position.set(x, 27.5, 0);
+      // 主塔頂部・赤色航空障害灯（冠の上と、外側の角）
       const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.48, 8, 8), aviationBeaconMat);
-      beacon.position.set(x, 50.8, 0);
-      bg.add(caisson, tower, strip, beacon);
+      beacon.position.set(x, 54.2, 0);
+      bg.add(strip, beacon);
     });
 
-    // 主塔水平ブレース梁（ネオン装飾付き）
-    [17, 34, 48].forEach(y => {
-      const cross = new THREE.Mesh(new THREE.BoxGeometry(25.2, 1.5, 1.6), sharedMat.silverMetal);
-      cross.position.set(0, y, 0);
-      const led = new THREE.Mesh(new THREE.BoxGeometry(24.8, 0.28, 1.75), sharedMat.neonPink);
-      led.position.set(0, y, 0);
-      bg.add(cross, led);
+    // 主塔の水平梁：上段は下面がアーチ形の深い梁、中段・下段は箱桁。脚との取り付きにハンチ
+    [[17, 1.5], [34, 1.7], [48.4, 2.6]].forEach(([y, h], bi) => {
+      addBoxToGeoList(towerGeos, 22.4, h, 1.9, 0, y, 0);
+      addBoxToGeoList(towerGeos, 22.6, 0.22, 2.1, 0, y + h / 2 + 0.05, 0); // 天端の水切り
+      for (const s of [-1, 1]) {
+        // 脚の内側のハンチ（斜めの補剛）
+        addBoxToGeoList(towerGeos, 2.6, 0.9, 1.8, s * 9.6, y - h / 2 - 0.55, 0, 0, 0, s * 0.62);
+      }
+      if (bi === 2) {
+        // 上段の梁の下面のアーチ
+        for (let k = 0; k < 12; k++) {
+          const a0 = Math.PI * k / 12, a1 = Math.PI * (k + 1) / 12;
+          const p0 = new THREE.Vector3(Math.cos(a0) * 10.5, y - h / 2 - Math.sin(a0) * 2.6, 0);
+          const p1 = new THREE.Vector3(Math.cos(a1) * 10.5, y - h / 2 - Math.sin(a1) * 2.6, 0);
+          addBeam(towerGeos, p0, p1, 0.75, 4);
+        }
+      }
+      addBoxToGeoList(ledGeos, 21.8, 0.24, 2.0, 0, y - h / 2 + 0.1, 0);
     });
+    {
+      const m = mergeGeos(towerGeos);
+      m.computeVertexNormals();
+      bg.add(new THREE.Mesh(m, towerWhiteMat), new THREE.Mesh(mergeGeos(concreteGeos), sharedMat.concrete),
+        new THREE.Mesh(mergeGeos(ledGeos), sharedMat.neonPink));
+    }
 
     // 立体メインケーブル＆アンカーブロック＆吊り下げワイヤー
     [-12.2, 12.2].forEach(x => {
@@ -75,14 +118,27 @@ export function buildRainbowBridge({ group }) {
       }
     });
 
-    // 道路側面の補剛トラス桁
-    [-11.4, 11.4].forEach(tx => {
-      const truss = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.6, 144), sharedMat.steel);
-      truss.position.set(tx, 1.2, 0);
-      const tNeon = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.22, 144), sharedMat.neonCyan);
-      tNeon.position.set(tx, 2.4, 0);
-      bg.add(truss, tNeon);
-    });
+    // 道路側面の補剛トラス桁：上弦材・下弦材・垂直材・斜材（ワーレントラス）と、桁下の横構
+    {
+      const trussGeos = [];
+      const P = 4; // 格間長
+      [-11.4, 11.4].forEach(tx => {
+        const top = 2.6, bot = -0.4;
+        addBoxToGeoList(trussGeos, 0.55, 0.5, 144, tx, top, 0);
+        addBoxToGeoList(trussGeos, 0.6, 0.6, 144, tx, bot, 0);
+        for (let z = -72; z < 72; z += P) {
+          const up = ((z + 72) / P) % 2 === 0;
+          addBeam(trussGeos, new THREE.Vector3(tx, up ? bot : top, z), new THREE.Vector3(tx, up ? top : bot, z + P), 0.13, 4);
+          addBeam(trussGeos, new THREE.Vector3(tx, bot, z), new THREE.Vector3(tx, top, z), 0.1, 4);
+        }
+        const tNeon = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.2, 144), sharedMat.neonCyan);
+        tNeon.position.set(tx, top + 0.32, 0);
+        bg.add(tNeon);
+      });
+      // 桁下の横桁（道路の下をくぐる横方向の梁）
+      for (let z = -72; z <= 72; z += 8) addBoxToGeoList(trussGeos, 22.8, 0.45, 0.4, 0, -0.55, z);
+      bg.add(new THREE.Mesh(mergeGeos(trussGeos), trussMat));
+    }
 
     // ケーブル上のランプ列（InstancedMesh・色を毎フレーム流す）
     const lampCount = lampPositions.length / 3;

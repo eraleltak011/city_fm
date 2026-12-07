@@ -8,7 +8,7 @@ import { CONFIG, MOODS, BAND_CONFIG } from './config.js';
 import { state, showToast } from './state.js';
 import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect } from './graphics.js';
 import { updateSkyTexture, updateCelestial, waterPlane, roadMat, retroSun } from './environment.js';
-import { bayshoreGroup } from './bayshore.js';
+import { bayshoreGroup, bayshorePedestrians } from './bayshore.js';
 import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
 import { atamiGroup, setAtamiWet, setAtamiDaylight, atamiMoonRoad } from './atami.js';
 import { sapporoGroup } from './sapporo.js';
@@ -103,6 +103,10 @@ export function applyMood(moodKey) {
   // 新宿の歩行者に雨・雪の傘を自動開閉！
   for (let i = 0; i < pedestrians.length; i++) {
     pedestrians[i].userData.umbrella.visible = m.showRain || !!m.showSnow;
+  }
+  // お台場の地上区間の歩行者も同じく
+  for (let i = 0; i < bayshorePedestrians.length; i++) {
+    bayshorePedestrians[i].userData.umbrella.visible = m.showRain || !!m.showSnow;
   }
 
   document.querySelectorAll('.mood-btn').forEach(btn => {
