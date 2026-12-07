@@ -6,6 +6,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
+import { WebGLRenderLists } from '../../node_modules/three/src/renderers/webgl/WebGLRenderLists.js';
 import { resolutionLimits, AdaptiveResolution } from '../../js/rendering/quality.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -38,12 +39,15 @@ fast.configure(resolutionLimits('auto', 844, 390, 3), fast.ratio);
 assert.equal(fast.ratio, before, 'Rotation must preserve the current resolution when it fits');
 
 async function loadGraphics({ mobile = true, search = '', hdr = true, complete = true, blockedStorage = false, failComposer = false } = {}) {
-  const calls = [], warnings = [], listeners = new Map(), stored = new Map();
+  const calls = [], warnings = [], listeners = new Map(), stored = new Map(), environments = [];
   const canvas = { width: 0, height: 0 };
   const window = { innerWidth: mobile ? 390 : 1440, innerHeight: mobile ? 844 : 900, devicePixelRatio: 3,
     location: { search }, addEventListener(name, fn) { listeners.set(name, fn); } };
   const context = vm.createContext({ console: { ...console, warn: (...args) => warnings.push(args) }, URLSearchParams, window, navigator: { userAgent: mobile ? 'Android' : 'Desktop' },
-    document: { hidden: false, getElementById: () => canvas, body: { classList: { toggle() {} } } },
+    document: { hidden: false, getElementById: () => canvas, body: { classList: { toggle() {} } },
+      createElement: () => ({ width: 0, height: 0, getContext: () => ({
+        createLinearGradient: () => ({ addColorStop() {} }), fillRect() {}
+      }) }) },
     localStorage: { getItem(k) { if (blockedStorage) throw Error('Storage blocked'); return stored.get(k) ?? null; },
       setItem(k, v) { if (blockedStorage) throw Error('Storage blocked'); stored.set(k, v); } }
   });
@@ -52,6 +56,7 @@ async function loadGraphics({ mobile = true, search = '', hdr = true, complete =
       this.options = options; this.capabilities = { maxTextureSize: 4096 }; this.autoClear = true; this.ratio = 1; this.target = null;
       this.extensions = { has: () => hdr };
       this.info = { autoReset: true, reset() {} };
+      this.renderLists = new WebGLRenderLists();
       this.gl = { FRAMEBUFFER: 1, FRAMEBUFFER_COMPLETE: 2, MAX_RENDERBUFFER_SIZE: 3,
         checkFramebufferStatus: () => complete ? 2 : 0, getParameter: () => 4096 };
     }
@@ -73,7 +78,20 @@ async function loadGraphics({ mobile = true, search = '', hdr = true, complete =
     setSize() {}
   }
   class Effect { constructor(options) { Object.assign(this, options); } }
-  const three = { ...THREE, WebGLRenderer: Renderer, PMREMGenerator: class {} };
+  class PMREM {
+    fromScene(scene) {
+      const dome = scene.children[0], target = new THREE.WebGLRenderTarget(16, 16);
+      const entry = { scene, target, geometryDisposed: false, materialDisposed: false, textureDisposed: false, targetDisposed: false };
+      dome.geometry.addEventListener('dispose', () => { entry.geometryDisposed = true; });
+      dome.material.addEventListener('dispose', () => { entry.materialDisposed = true; });
+      dome.material.map.addEventListener('dispose', () => { entry.textureDisposed = true; });
+      target.addEventListener('dispose', () => { entry.targetDisposed = true; });
+      environments.push(entry);
+      if (this.fail) throw Error('PMREM failed');
+      return target;
+    }
+  }
+  const three = { ...THREE, WebGLRenderer: Renderer, PMREMGenerator: PMREM };
   const pp = { EffectComposer: Composer, RenderPass: Effect, EffectPass: Effect, ChromaticAberrationEffect: Effect,
     VignetteEffect: Effect, ToneMappingEffect: Effect, ToneMappingMode: { ACES_FILMIC: 1 }, SMAAEffect: Effect, SMAAPreset: { HIGH: 1 } };
   const cache = new Map();
@@ -92,7 +110,7 @@ async function loadGraphics({ mobile = true, search = '', hdr = true, complete =
   const module = getModule(path.join(root, 'js/graphics.js'));
   await module.link((specifier, ref) => cache.get(specifier) || getModule(path.resolve(path.dirname(ref.identifier), specifier)));
   await module.evaluate();
-  return { graphics: module.namespace, calls, warnings, window, listeners, canvas, stored };
+  return { graphics: module.namespace, calls, warnings, window, listeners, canvas, stored, environments };
 }
 
 const mobile = await loadGraphics();
@@ -143,6 +161,30 @@ assert.equal(desktop.graphics.renderer.getPixelRatio(), 1.5);
 assert.equal(desktop.graphics.composer.passes.length, 3);
 desktop.graphics.renderFrame(1 / 60, 'none', false);
 assert.equal(desktop.calls[0].composer, 1 / 60);
+// 一時リストを解放しても、共有シーン・GPU素材・描画経路を破壊しない。
+const cachedList = desktop.graphics.renderer.renderLists.get(desktop.graphics.scene, 0);
+const material = new THREE.MeshBasicMaterial(), geometry = new THREE.BoxGeometry();
+let materialDisposed = false, geometryDisposed = false;
+material.addEventListener('dispose', () => { materialDisposed = true; });
+geometry.addEventListener('dispose', () => { geometryDisposed = true; });
+const mesh = new THREE.Mesh(geometry, material);
+desktop.graphics.scene.add(mesh);
+for (let i = 0; i < 100; i++) desktop.graphics.clearTransientRenderCache();
+assert.notEqual(desktop.graphics.renderer.renderLists.get(desktop.graphics.scene, 0), cachedList);
+assert.equal(mesh.parent, desktop.graphics.scene);
+assert.equal(materialDisposed || geometryDisposed, false);
+for (let i = 0; i < 40; i++) desktop.graphics.rebuildEnvironment(i % 2 ? 'midnight' : 'daylight');
+for (const [i, env] of desktop.environments.entries()) {
+  assert.ok(env.geometryDisposed && env.materialDisposed && env.textureDisposed);
+  assert.equal(env.scene.children.length, 0);
+  assert.equal(env.targetDisposed, i < desktop.environments.length - 1);
+}
+const currentEnvironment = desktop.graphics.scene.environment;
+desktop.graphics.pmrem.fail = true;
+assert.throws(() => desktop.graphics.rebuildEnvironment('midnight'), /PMREM failed/);
+assert.equal(desktop.graphics.scene.environment, currentEnvironment, 'Failed rebuild must preserve the previous environment');
+assert.equal(desktop.environments.at(-2).targetDisposed, false);
+assert.ok(desktop.environments.at(-1).geometryDisposed && desktop.environments.at(-1).materialDisposed && desktop.environments.at(-1).textureDisposed);
 const failedDesktop = await loadGraphics({ mobile: false, failComposer: true });
 assert.equal(failedDesktop.warnings.length, 1);
 assert.equal(failedDesktop.graphics.usePostProcessing, false);
@@ -155,5 +197,5 @@ const blocked = await loadGraphics({ search: '?quality=invalid', blockedStorage:
 assert.equal(blocked.graphics.getRenderQualityMode(), 'auto');
 blocked.graphics.setRenderQuality('high');
 assert.equal(blocked.graphics.getRenderQualityMode(), 'high');
-console.log('PASS: pixel budgets, adaptive stability, portrait/landscape resize, quality persistence, blocked storage, HDR/fallback paths, render-state recovery, legacy and desktop pipelines.');
+console.log('PASS: pixel budgets, adaptive stability, portrait/landscape resize, quality persistence, blocked storage, HDR/fallback paths, render-state recovery, legacy and desktop pipelines, transient-list cleanup, environment disposal/failure recovery.');
 console.log('390×844 / DPR 3: legacy 487×1055; auto initial 780×1688; high 1170×2532. GPU appearance/FPS not measured by this test.');
