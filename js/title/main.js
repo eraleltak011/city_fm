@@ -159,8 +159,8 @@ function launch() {
   if (scene) scene.startLaunch();
   setTimeout(() => { $('ts-launch').hidden = false; }, 700);
   setTimeout(() => { audio.fadeOutAll(1.2); flash(1, true); }, 1700);
-  // 本編へ。選んだエリアは localStorage（cityfm.title.area）に残す
-  setTimeout(() => { window.location.href = 'index.html'; }, 2900);
+  // 選択エリアをURLで渡すので、保存が使えない環境でも出発できる。
+  setTimeout(() => { window.location.href = `cruise.html?area=${encodeURIComponent(AREAS[areaIndex].id)}`; }, 2900);
 }
 
 let flashTimer = 0;

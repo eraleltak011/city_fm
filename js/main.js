@@ -70,7 +70,9 @@ initControls();
 
 // 初期状態適用
 applyMood('midnight');
-applyLocation('bayshore', false);
+const launchArea = new URLSearchParams(window.location.search).get('area');
+const initialLocation = ['shinjuku', 'atami', 'sapporo'].includes(launchArea) ? launchArea : 'bayshore';
+applyLocation(initialLocation, false);
 updateShinjukuVision(0, 0);
 
 // =========================================================================

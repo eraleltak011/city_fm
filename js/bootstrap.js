@@ -29,6 +29,9 @@ export async function boot({ loadApp = () => import('./main.js'), paint = nextPa
     if (start) {
       start.disabled = false;
       start.removeAttribute('aria-disabled');
+      // タイトルからの出発時は、ロード完了後に既存の開始処理へ進む。
+      const area = new URLSearchParams(window.location.search).get('area');
+      if (['odaiba', 'shinjuku', 'atami', 'sapporo'].includes(area)) start.click();
     }
     if (screen) {
       screen.classList.add('boot-exiting');
