@@ -6,7 +6,8 @@
     "start": "node server.mjs",
     "verify": "node tools/verify/run.mjs",
     "verify:run": "node tools/verify/run.mjs --run-only",
-    "verify:mobile": "node --experimental-vm-modules tools/verify/mobile-rendering.mjs"
+    "verify:mobile": "node --experimental-vm-modules tools/verify/mobile-rendering.mjs",
+    "verify:session": "node --experimental-vm-modules tools/verify/long-session.mjs"
   },
   "devDependencies": {
     "pixelmatch": "^5.3.0",

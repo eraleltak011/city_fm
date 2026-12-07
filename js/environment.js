@@ -270,7 +270,7 @@ scene.add(waterPlane);
 
 // 毎フレームの波紋スクロール（Zero-Allocation：既存Vector2をインプレース更新）
 export function updateWater(elapsed) {
-  waterNormalMap.offset.set(elapsed * 0.004, elapsed * 0.0025);
+  waterNormalMap.offset.set((elapsed * 0.004) % 1, (elapsed * 0.0025) % 1);
 }
 
 // 4車線アスファルト道路（Z方向96分割でカーブ追従）

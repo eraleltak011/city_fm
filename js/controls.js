@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { FILTER_CONFIG, FILTER_ORDER } from './filters.js';
 import { CONFIG, MOODS, BAND_CONFIG } from './config.js';
 import { state, showToast } from './state.js';
-import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect, mobileRendererEnabled, getRenderQualityMode, setRenderQuality } from './graphics.js';
+import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect, mobileRendererEnabled, getRenderQualityMode, setRenderQuality, clearTransientRenderCache } from './graphics.js';
 import { updateSkyTexture, updateCelestial, waterPlane, roadMat, retroSun } from './environment.js';
 import { bayshoreGroup, bayshorePedestrians } from './bayshore.js';
 import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
@@ -186,7 +186,7 @@ export function commitLocation(locKey) {
   sapporoGroup.visible = locKey === 'sapporo';
   waterPlane.visible = locKey === 'bayshore' || locKey === 'atami';
   state.lapDistance = 0;
-  state.lapCount = 1;
+  clearTransientRenderCache();
   if (enteringSapporo) applyMood('snow');
   else if (enteringAtami) applyMood('sunset');
   else {
@@ -196,11 +196,6 @@ export function commitLocation(locKey) {
     }
     applyLocationAtmosphere();
   }
-
-  const lapEl = document.getElementById('lap-readout');
-  const lapPctEl = document.getElementById('lap-pct-readout');
-  if (lapEl) lapEl.textContent = 'LAP 1';
-  if (lapPctEl) lapPctEl.textContent = '0% LOOP';
 
   // 上部クイックエリア切替ボタンの表示同期
   const qLocIcon = document.getElementById('quick-loc-icon');
