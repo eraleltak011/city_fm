@@ -495,3 +495,20 @@ input[type="range"].neon-slider::-webkit-slider-thumb {
 @keyframes dt-fade { 0% { opacity: 0; } 12% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes dt-rule { 0% { width: 0; } 30% { width: min(60vw, 520px); } 100% { width: min(60vw, 520px); } }
 @keyframes dt-track { 0% { letter-spacing: 0.6em; filter: blur(6px); } 25% { letter-spacing: 0.32em; filter: blur(0); } 100% { letter-spacing: 0.36em; } }
+
+/* スマホ用の描画: 低解像度に見える強い走査線・画面全体の振動を抑える。 */
+.mobile-renderer .filter-tokyo-static {
+  background: radial-gradient(ellipse at center, rgba(255, 215, 120, 0.025), rgba(10, 0, 20, 0.15));
+  animation: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.mobile-renderer .filter-tokyo-static::before { opacity: 0.12; animation: none; top: 30%; }
+.mobile-renderer.daylight .filter-tokyo-static { background: transparent; }
+.render-quality-panel[hidden] { display: none; }
+.render-quality-panel { padding: 8px; border: 1px solid rgba(103, 232, 249, 0.2); border-radius: 12px; background: rgba(0, 0, 0, 0.35); }
+.render-quality-heading { font-size: 11px; color: #b5f3ff; margin-bottom: 6px; }
+.render-quality-heading span { margin-left: 6px; font-size: 10px; color: #9ca3af; }
+.render-quality-options { display: flex; gap: 5px; }
+.render-quality-options button { flex: 1; min-height: 36px; border: 1px solid transparent; border-radius: 8px; color: #cbd5e1; font-size: 12px; cursor: pointer; }
+.render-quality-options button:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }

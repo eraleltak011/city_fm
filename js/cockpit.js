@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { CONFIG, BAND_CONFIG, isMobileDevice } from './config.js';
 import { state } from './state.js';
-import { scene, camera, renderer } from './graphics.js';
+import { scene, camera, renderer, mobileRendererEnabled, getRenderQualityMode } from './graphics.js';
 import { radioState } from './radio.js';
 
 const COCKPIT_LAYER = 1;
@@ -42,7 +42,7 @@ const mat = {
 // -------------------------------------------------------------------------
 // キャンバステクスチャ（メーター / オーディオ / ガラス）
 // -------------------------------------------------------------------------
-const TEX_SCALE = isMobileDevice ? 0.5 : 1.0;
+const TEX_SCALE = mobileRendererEnabled ? 1 : (isMobileDevice ? 0.5 : 1.0);
 
 function makeCanvasTex(w, h) {
   const c = document.createElement('canvas');
@@ -136,7 +136,7 @@ const MIRROR_ASPECT = 3.4;
 const mirrorRT = new THREE.WebGLRenderTarget(
   isMobileDevice ? 272 : 544,
   isMobileDevice ? 80 : 160,
-  { type: THREE.HalfFloatType, depthBuffer: true }
+  { type: renderer.extensions.has('EXT_color_buffer_float') ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: true }
 );
 // 鏡なので左右反転
 mirrorRT.texture.wrapS = THREE.RepeatWrapping;
@@ -146,6 +146,7 @@ const mirrorCam = new THREE.PerspectiveCamera(15, MIRROR_ASPECT, 0.5, 400);
 mirrorCam.layers.set(0);
 const mirrorMat = new THREE.MeshBasicMaterial({ map: mirrorRT.texture, fog: false });
 let mirrorFrame = 0;
+let mirrorQuality = null;
 
 // -------------------------------------------------------------------------
 // NDC レイアウトユーティリティ
@@ -664,7 +665,7 @@ export function updateCockpit(dt, elapsed, dz, playerZ) {
   const shown = displaySpeed;
   odometer += dz / 1000;
   const { rpm, gear } = engineRpm(shown);
-  if (Math.abs(shown - lastClusterSpeed) > 0.4 || elapsed - lastClusterDraw > 0.5) {
+  if ((Math.abs(shown - lastClusterSpeed) > 0.4 && (!mobileRendererEnabled || elapsed - lastClusterDraw >= 0.1)) || elapsed - lastClusterDraw > 0.5) {
     drawCluster(shown, rpm + Math.sin(elapsed * 9) * 25, gear);
     lastClusterSpeed = shown;
     lastClusterDraw = elapsed;
@@ -690,14 +691,21 @@ export function updateCockpit(dt, elapsed, dz, playerZ) {
 export function renderCockpitMirror(playerZ) {
   if (!isCockpit()) return;
   mirrorFrame++;
-  if (mirrorFrame % (isMobileDevice ? 3 : 2) !== 0) return;
+  const quality = getRenderQualityMode();
+  if (mobileRendererEnabled && quality !== mirrorQuality) {
+    const height = quality === 'high' ? 160 : quality === 'light' ? 80 : 120;
+    mirrorRT.setSize(height * MIRROR_ASPECT, height);
+    mirrorQuality = quality;
+  }
+  const every = mobileRendererEnabled ? (quality === 'light' ? 4 : quality === 'high' ? 2 : 3) : (isMobileDevice ? 3 : 2);
+  if (mirrorFrame % every !== 0) return;
   mirrorCam.position.set(state.carX, COCKPIT_EYE.height + 0.15, playerZ + 0.6);
   mirrorCam.lookAt(state.carX - 0.2, COCKPIT_EYE.height - 1.6, playerZ + 60);
   const prevTarget = renderer.getRenderTarget();
   const prevVisible = cockpitRig.visible;
   cockpitRig.visible = false;
   renderer.setRenderTarget(mirrorRT);
-  renderer.clear();
+  if (!renderer.autoClear) renderer.clear();
   renderer.render(scene, mirrorCam);
   renderer.setRenderTarget(prevTarget);
   cockpitRig.visible = prevVisible;

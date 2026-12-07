@@ -10,9 +10,8 @@ import {
   renderer,
   scene,
   camera,
-  composer,
   chromaEffect,
-  usePostProcessing,
+  renderFrame, updateRenderQuality, prepareGraphics,
   computeOptimalFov
 } from './graphics.js';
 import {
@@ -105,6 +104,7 @@ function animate() {
   const speedMps = updatePlayerDriving(dt);
   const dz = speedMps * dt;
   const now = performance.now();
+  updateRenderQuality(now, state.isReady && state.isStarted && !state.isSwitchingLocation);
   if (now - lastSpeedTime >= 100) {
     const shownSpeed = Math.round(speedMps / CONFIG.WORLD_SPEED_PER_KMH);
     if (shownSpeed !== lastShownSpeed) {
@@ -327,11 +327,7 @@ function animate() {
   renderCockpitMirror(playerZ);
 
   // 8. 描画
-  if (usePostProcessing && composer) {
-    composer.render(dt);
-  } else {
-    renderer.render(scene, camera);
-  }
+  renderFrame(dt, state.screenFilter, !!MOODS[state.mood].daylight);
   requestAnimationFrame(animate);
 }
 
@@ -345,6 +341,7 @@ async function prepareRendering() {
   // 初回シェーダー生成と実際の描画が終わるまではロード画面で覆う。
   if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
   else renderer.compile(scene, camera);
+  await prepareGraphics();
   clock.start();
   animate();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));

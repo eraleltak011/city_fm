@@ -25,6 +25,7 @@ export const CONFIG = {
   PASS_BOOST_KMH: 25,
   RAIN_COUNT: isMobileDevice ? 520 : 900,
   SNOW_COUNT: isMobileDevice ? 700 : 1400,
+  // 従来の描画経路用。スマホ専用の上限は rendering/quality.js。
   MAX_DPR: isMobileDevice ? 1.25 : 1.5
 };
 
