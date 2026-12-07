@@ -1,6 +1,71 @@
 // 新宿超遠景：東京都庁ツインタワー＆コクーン風タワー（奥の夜空に抜ける）
 import * as THREE from 'three';
-import { sharedMat, officeTowerMats, aviationBeaconMat, mergeGeos, addBoxToGeoList } from '../../../materials.js';
+import { sharedMat, officeTowerMats, aviationBeaconMat, mergeGeos, addBoxToGeoList, createOfficeTowerMaterial } from '../../../materials.js';
+import { applyFogScale } from '../../../materials/fogScale.js';
+
+// 遠景として見せる塔：材質を塔ごとの複製に差し替え、霧の効き（uFogScale）を塔ごとに変えられるようにする。
+//   窓の実寸貼りの材質は複製では差し替えが引き継がれないので、作り直す。
+//   航空障害灯の複製は beaconMats に集め、毎フレーム共有の色を写す。
+function makeFarVisible(group, beaconMats) {
+  const fogScale = { value: 1 };
+  const cache = new Map();
+  group.traverse(o => {
+    if (!o.material) return;
+    let m = cache.get(o.material);
+    if (!m) {
+      m = o.material === officeTowerMats[0] ? createOfficeTowerMaterial('#01cdfe') : o.material.clone();
+      if (o.material === aviationBeaconMat) beaconMats.push(m);
+      applyFogScale(m, fogScale);
+      cache.set(o.material, m);
+    }
+    o.material = m;
+  });
+  group.userData.fogScale = fogScale;
+}
+
+// 西新宿の超高層ビル群（都庁の奥・左に並ぶ）。遠くから見たとき「摩天楼の街」に見えるように。
+const WEST_CLUSTER = [
+  // [x, z, 幅, 奥行き, 高さ, 頂部の形 0=平ら 1=斜め 2=段]
+  [-48, -55, 20, 20, 150, 1],
+  [-82, -10, 18, 24, 118, 0],
+  [-70, -120, 22, 18, 168, 2],
+  [-112, -70, 16, 16, 132, 0],
+  [-36, -150, 18, 22, 124, 2],
+  [-120, -170, 20, 20, 104, 1]
+];
+function buildWestCluster(tocho) {
+  const mat = officeTowerMats[0];
+  const caps = [], beacons = [];
+  WEST_CLUSTER.forEach(([x, z, w, d, h, top], k) => {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    body.position.set(x, h / 2, z);
+    tocho.add(body);
+    if (top === 1) {
+      // 斜めに切った頂部（損保の塔のような斜めの屋根）
+      const wedge = new THREE.Mesh(new THREE.BoxGeometry(w, 10, d * 1.05), mat);
+      wedge.rotation.x = 0.45;
+      wedge.position.set(x, h + 1, z);
+      tocho.add(wedge);
+    } else if (top === 2) {
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, 14, d * 0.7), mat);
+      upper.position.set(x, h + 7, z);
+      tocho.add(upper);
+      addBoxToGeoList(caps, w * 0.7 + 0.4, 0.5, d * 0.7 + 0.4, x, h + 14, z);
+    }
+    addBoxToGeoList(caps, w + 0.4, 0.5, d + 0.4, x, h, z);
+    const by = h + (top === 2 ? 14 : top === 1 ? 6 : 0) + 1.2;
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 6), aviationBeaconMat);
+    beacon.position.set(x + w * 0.3, by, z + d * 0.3);
+    beacons.push(beacon);
+    // 一部の塔だけ頂部に白い灯りの帯
+    if (k % 3 === 1) {
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.6, d + 0.5), sharedMat.neonWhite);
+      glow.position.set(x, h - 2.5, z);
+      tocho.add(glow);
+    }
+  });
+  tocho.add(new THREE.Mesh(mergeGeos(caps), sharedMat.parapetCap), ...beacons);
+}
 
 // 生成順: 都庁のGroup → コクーン → 都庁の中身（元のコードの順）
 export function buildTowers(ctx) {
@@ -62,6 +127,7 @@ export function buildTowers(ctx) {
   const band = new THREE.Mesh(new THREE.BoxGeometry(36.4, 0.6, 22.4), sharedMat.neonCyan);
   band.position.y = 70.3;
   tocho.add(band);
+  buildWestCluster(tocho);
   tocho.position.set(-46, -2, -330);
   ctx.group.add(tocho);
   // 代々木の通信塔：段状の屋根、大時計、細い尖塔を低い車窓から識別できる形にする。
@@ -122,5 +188,8 @@ export function buildTowers(ctx) {
   }
   docomo.position.set(-62, -2, -330);
   ctx.group.add(docomo);
-  return { tocho, cocoon, docomo };
+  // 3塔とも遠くから見えるようにする（置き方と霧の効きは index.js の placeSkylineTower）
+  const beaconMats = [];
+  [tocho, cocoon, docomo].forEach(g => makeFarVisible(g, beaconMats));
+  return { tocho, cocoon, docomo, beaconMats };
 }

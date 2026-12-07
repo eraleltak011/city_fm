@@ -14,7 +14,14 @@ export function createQuietBuildingPalette() {
     asphalt: mat(0x333641), marking: mat(0xc4c5b9),
     doorGlass: mat(0x263c43, { roughness: 0.3, metalness: 0.25 }),
     foliage: mat(0x42624d), car: mat(0x747f89, { roughness: 0.4, metalness: 0.32 }),
-    parkingSign: new THREE.MeshBasicMaterial({ map: createSignTexture('P', '#173b65', '#ffffff', '#ffffff', false), toneMapped: false })
+    parkingSign: new THREE.MeshBasicMaterial({ map: createSignTexture('P', '#173b65', '#ffffff', '#ffffff', false), toneMapped: false }),
+    // 抜け地（工事現場・ポケットパーク・ガソリンスタンド）用
+    fence: mat(0xd8dcd6), crane: mat(0xd9a520, { roughness: 0.6, metalness: 0.2 }), netting: mat(0x2f4a3a),
+    trunk: mat(0x4a3a2e),
+    warnLight: new THREE.MeshBasicMaterial({ color: 0xff3020, toneMapped: false }),
+    lamp: new THREE.MeshBasicMaterial({ color: 0xfff1d0, toneMapped: false }),
+    vending: new THREE.MeshBasicMaterial({ color: 0xdff2ff, toneMapped: false }),
+    gasSign: new THREE.MeshBasicMaterial({ map: createSignTexture('GAS 24H', '#0b2a4a', '#ffffff', '#ff6a00', false), toneMapped: false })
   };
 }
 
@@ -98,6 +105,92 @@ export function buildQuietBuilding(ctx, { i, side, z, style }, palette) {
     box('roof', 3.5, 0.2, 3.5, side * 2.5, h + 2.5, -3.5);
     box('metal', 1.6, 1.4, 1.6, side * 2.5, h + 3.3, -3.5);
     for (const zz of [-3, 3]) box('concrete', 1.0, 0.7, 0.8, -side * 2.5, h + 0.55, zz);
+  } else if (style === 'construction') {
+    // 工事現場：仮囲い（上に赤い警告灯）、柱と床だけの躯体、足場と養生ネット、タワークレーン。
+    // ビルの壁が続く中に、骨組みの向こうの夜空が抜ける。
+    for (let zz = -6.6; zz <= 6.6; zz += 2.2) {
+      box('fence', 0.1, 3.0, 2.1, roadFace * 7.2, 1.5, zz);
+      box('marking', 0.12, 0.18, 2.1, roadFace * 7.24, 0.4, zz);
+      box('warnLight', 0.18, 0.18, 0.18, roadFace * 7.25, 3.15, zz);
+    }
+    box('metal', 0.12, 3.0, 0.12, roadFace * 7.3, 1.5, 7.2);
+    const floors = 4 + (i % 3), fh = 3.6;
+    for (let f = 0; f <= floors; f++) {
+      const y = f * fh;
+      if (f > 0) box('concrete', 11, 0.3, 11, 0, y, 0);
+      if (f === floors) break;
+      for (const cx of [-5, 0, 5]) for (const cz of [-5, 0, 5]) box('concrete', 0.6, fh, 0.6, cx, y + fh / 2, cz);
+    }
+    // 道路側の足場（縦の建地・横の布・養生ネット）は下の階だけ
+    const scaffH = (floors - 1) * fh;
+    for (let zz = -5.5; zz <= 5.5; zz += 1.8) box('metal', 0.08, scaffH, 0.08, roadFace * 6.4, scaffH / 2, zz);
+    for (let y = 1.8; y < scaffH; y += 1.8) box('metal', 0.06, 0.06, 11.2, roadFace * 6.42, y, 0);
+    box('netting', 0.05, scaffH * 0.7, 11.2, roadFace * 6.55, scaffH * 0.35 + 0.5, 0);
+    // タワークレーン：マスト・運転室・ジブ（道路の上へ張り出す）・カウンタージブと重り・頂部の赤灯
+    const mastH = floors * fh + 12, mx = side * 2.5, mz = -6.5;
+    for (const ox of [-0.7, 0.7]) for (const oz of [-0.7, 0.7]) box('crane', 0.14, mastH, 0.14, mx + ox, mastH / 2, mz + oz);
+    for (let y = 1.5; y < mastH; y += 2.2) {
+      box('crane', 1.5, 0.1, 0.1, mx, y, mz - 0.7, 0, 0, 0.9);
+      box('crane', 1.5, 0.1, 0.1, mx, y, mz + 0.7, 0, 0, -0.9);
+      box('crane', 0.1, 0.1, 1.5, mx - 0.7, y + 1.1, mz, 0.9);
+      box('crane', 0.1, 0.1, 1.5, mx + 0.7, y + 1.1, mz, -0.9);
+    }
+    box('crane', 2.2, 1.8, 2.0, mx, mastH + 0.9, mz);
+    box('glass', 0.08, 1.0, 1.6, mx + roadFace * 1.12, mastH + 1.1, mz);
+    const jibL = 20;
+    box('crane', jibL, 0.9, 0.9, mx + roadFace * jibL / 2, mastH + 2.2, mz);
+    box('crane', 7, 0.7, 0.8, mx - roadFace * 3.5, mastH + 2.2, mz);
+    box('concrete', 2.0, 1.6, 1.4, mx - roadFace * 6.2, mastH + 1.3, mz);
+    box('crane', 0.3, 3.5, 0.3, mx, mastH + 4.2, mz);
+    box('metal', 0.04, 8, 0.04, mx + roadFace * 12, mastH + 2.2 - 4, mz);
+    box('crane', 0.6, 0.5, 0.6, mx + roadFace * 12, mastH + 2.2 - 8.2, mz);
+    box('warnLight', 0.35, 0.35, 0.35, mx, mastH + 6.1, mz);
+    box('warnLight', 0.3, 0.3, 0.3, mx + roadFace * (jibL - 0.3), mastH + 2.8, mz);
+  } else if (style === 'pocket-park') {
+    // 小さな公園：植え込みの縁石、3本の木、ベンチ、園路灯、道路際の自販機の明かり。
+    box('concrete', 14, 0.12, 15, 0, 0.06, 0);
+    box('asphalt', 9, 0.02, 13, side * 1.5, 0.13, 0);
+    for (const zz of [-7.2, 7.2]) box('concrete', 14, 0.5, 0.4, 0, 0.25, zz);
+    box('concrete', 0.4, 0.5, 15, side * 6.8, 0.25, 0);
+    const trees = [[-3.5, -4], [1.5, 2.5], [-1, 5.5]];
+    for (const [tx, tz] of trees) {
+      const x = side * tx;
+      box('trunk', 0.35, 3.2, 0.35, x, 1.6, tz);
+      (lists.foliage ||= []).push(new THREE.IcosahedronGeometry(2.1 + (i % 2) * 0.3, 1).translate(x, 4.4, tz));
+      (lists.foliage).push(new THREE.IcosahedronGeometry(1.5, 1).translate(x + 0.9, 3.7, tz - 0.6));
+    }
+    for (const zz of [-1.5, 3.5]) {
+      box('wood', 0.5, 0.08, 1.8, side * 4.5, 0.48, zz);
+      box('wood', 0.08, 0.45, 1.8, side * 4.75, 0.75, zz);
+      box('metal', 0.4, 0.45, 0.08, side * 4.5, 0.23, zz - 0.8);
+      box('metal', 0.4, 0.45, 0.08, side * 4.5, 0.23, zz + 0.8);
+    }
+    for (const zz of [-5.5, 1]) {
+      box('metal', 0.12, 3.6, 0.12, side * -0.5, 1.8, zz);
+      box('lamp', 0.5, 0.35, 0.5, side * -0.5, 3.7, zz);
+    }
+    // 自販機2台（道路を向く光る正面）
+    for (const zz of [5.6, 6.6]) {
+      box('fence', 0.8, 1.85, 0.95, roadFace * 6.3, 0.93, zz);
+      box('vending', 0.06, 1.2, 0.8, roadFace * 6.72, 1.15, zz);
+    }
+  } else if (style === 'gas-station') {
+    // ガソリンスタンド：下面が白く光るキャノピー、給油機の島、価格の柱看板、奥の事務所。
+    box('concrete', 14, 0.1, 15, 0, 0.05, 0);
+    const cy = 5.2;
+    box('fence', 9, 0.9, 11, side * 0.5, cy, 0);
+    box('marking', 9.1, 0.25, 11.1, side * 0.5, cy + 0.35, 0);
+    box('lamp', 8.4, 0.04, 10.4, side * 0.5, cy - 0.47, 0);
+    for (const zz of [-3, 3]) {
+      box('metal', 0.5, cy, 0.5, side * 0.5, cy / 2, zz);
+      box('concrete', 1.2, 0.25, 3.4, side * 0.5, 0.15, zz);
+      box('fence', 0.8, 1.7, 1.1, side * 0.5, 1.1, zz);
+      box('vending', 0.05, 0.5, 0.7, side * 0.5 + roadFace * 0.43, 1.4, zz);
+    }
+    box('cream', 5, 3.4, 8, side * 5.5, 1.7, 0);
+    box('glass', 0.1, 2.2, 6, side * 2.95, 1.5, 0);
+    box('roof', 5.4, 0.3, 8.4, side * 5.5, 3.5, 0);
+    box('metal', 0.35, 8, 0.35, roadFace * 6.3, 4, -6.4);
   } else {
     // 建物を置かない駐車場。小さな車と植え込みで、沿道に抜けを作る。
     box('asphalt', 14, 0.12, 15, 0, 0.08, 0);
@@ -121,8 +214,18 @@ export function buildQuietBuilding(ctx, { i, side, z, style }, palette) {
     sign.rotation.y = roadFace * Math.PI / 2;
     group.add(sign);
   }
+  if (style === 'gas-station') {
+    // 道路を向く柱看板（両面）
+    for (const face of [-1, 1]) {
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.6), palette.gasSign);
+      sign.position.set(roadFace * 6.3, 7.2, -6.4 + face * 0.19);
+      sign.rotation.y = face > 0 ? 0 : Math.PI;
+      group.add(sign);
+    }
+  }
   // 建物本体と駐車場は遠距離でも残し、小物だけLOD対象にする。
-  markDetail(group, [palette.cream, palette.brick, palette.plaster, palette.concrete, palette.asphalt, palette.glass]);
+  markDetail(group, [palette.cream, palette.brick, palette.plaster, palette.concrete, palette.asphalt, palette.glass,
+    palette.crane, palette.fence, palette.lamp, palette.foliage]);
   group.position.set(side * 25, 0, z);
   group.userData.commercial = true;
   group.userData.streetKind = style;

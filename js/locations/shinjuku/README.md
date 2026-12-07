@@ -71,6 +71,13 @@
 - 3Dビジョンの描き直しはスマホで100ms間隔（PCは65ms）。
 - 縦長の運転席カメラ（390×844）で、東口の描画コールは約740 → 約540、ゴジラ手前は約740 → 約490。
 
+## 沿道ビルの繰り返し崩し・遠景・頭上の構造物
+
+- 沿道ビルは区画（スロット×左右）ごとに外観を2通り（look 0 / 1）作り、`updateRoadsideBuildings` が輪のパス（`passIndex`）と区間から見せる方を選ぶ（`chooseLook`）。中景の塔は `officeShown` で区間・街区ごとに出し分ける（高さのリズム）。各ビルの `userData` に `slotId`・`look`・`block`・`role` を持つ。
+- 抜け地の種類（`quietBuildings.js`）：`construction`（工事現場とクレーン）・`pocket-park`・`gas-station`。西新宿でも小公園と工事現場は出す。
+- 都庁（＋西新宿の高層ビル群）・コクーン・通信塔は `placeSkylineTower` で手前 3,000m から遠景に出す。材質は塔ごとの複製で、`userData.fogScale` の霧の効きを距離で変える。航空障害灯の複製の色は毎フレーム共有材質から写す。
+- 都市高速（`landmarks/expressway.js`）と南口の鉄道橋（`buildRailBridge`）は `SHINJUKU_STREET_LANDMARKS` に左右の空き地を登録している。都市高速の手前の S字の勾配は `computeShinjukuCurvature`。
+
 ## 検証
 
 ```sh

@@ -1,5 +1,6 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { showDistrictTitle } from '../../districtGrade.js';
 import { buildSapporoMaterials } from './materials.js';
 import { buildGround } from './ground.js';
 import { buildStreets } from './streets.js';
@@ -136,7 +137,7 @@ export function buildSapporo(ctx) {
     if (secIdx !== currentSectionIndex) {
       const entered = currentSectionIndex !== -1;
       currentSectionIndex = secIdx;
-      if (entered && state.isStarted && state.location === 'sapporo') showToast(`❄️ ${SAPPORO_SECTIONS[secIdx].name}`);
+      if (entered && state.isStarted && state.location === 'sapporo') showDistrictTitle('sapporo', SAPPORO_SECTIONS[secIdx].label, SAPPORO_SECTIONS[secIdx].name);
     }
   }
 
