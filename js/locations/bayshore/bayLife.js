@@ -89,7 +89,7 @@ function buildFireworks(group, noCurve) {
       const sp = 0.85 + 0.15 * Math.sin(k * 7.1);
       dirs[k * 3] = Math.cos(th) * r * sp; dirs[k * 3 + 1] = y * sp; dirs[k * 3 + 2] = Math.sin(th) * r * sp;
     }
-    const mat = new THREE.PointsMaterial({ size: 2.6, sizeAttenuation: true, color: 0xffffff, transparent: true,
+    const mat = new THREE.PointsMaterial({ size: 6, sizeAttenuation: true, color: 0xffffff, transparent: true,
       opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false });
     const pts = new THREE.Points(geo, mat);
     pts.frustumCulled = false;
@@ -118,9 +118,9 @@ function updateFireworks(bursts, elapsed, key) {
     if (ud.id !== id) {
       ud.id = id;
       const h = hash01(id, b);
-      ud.cx = -170 - h * 120;
-      ud.cy = 70 + hash01(id, b + 7) * 50;
-      ud.cz = -280 - hash01(id, b + 13) * 180;
+      ud.cx = -140 - h * 100;
+      ud.cy = 60 + hash01(id, b + 7) * 40;
+      ud.cz = -200 - hash01(id, b + 13) * 140;
       ud.r = 26 + hash01(id, b + 21) * 18;
       pts.material.color.setHex(FIREWORK_COLORS[Math.floor(hash01(id, b + 29) * FIREWORK_COLORS.length)]);
     }
@@ -135,7 +135,7 @@ function updateFireworks(bursts, elapsed, key) {
     }
     pts.geometry.attributes.position.needsUpdate = true;
     pts.material.opacity = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
-    pts.material.size = 2.6 * (1 - k * 0.4);
+    pts.material.size = 6 * (1 - k * 0.4);
   }
 }
 
@@ -189,7 +189,7 @@ function buildGateBridge(group) {
   const g = new THREE.Group();
   g.name = 'odaiba-gate-bridge';
   const truss = [], deck = [], lights = [];
-  const X0 = -60;   // 左手の海の上（道路から 60m 先から始まる）
+  const X0 = -120;  // 左手の海の上（道路から 120m 先から始まる）
   const L = 360, H = 46;
   // 恐竜が向かい合うような2つの山形のトラス（中央で低くつながる）
   const height = (u) => { const a = Math.abs(u - 0.5) * 2; return 12 + (H - 12) * Math.sin(Math.min(1, a / 0.75) * Math.PI) ** 0.8 * (a < 0.75 ? 1 : 0.6); };
@@ -238,7 +238,7 @@ function buildGateBridge(group) {
   boxLists.forEach((l, i) => { const m = mergeGeos(l); if (m) ship.add(new THREE.Mesh(m, boxMats[i])); });
   ship.add(new THREE.Mesh(mergeGeos(bridgeBox), new THREE.MeshStandardMaterial({ color: 0xe0e4ea, roughness: 0.5 })));
   ship.add(new THREE.Mesh(mergeGeos(shipLights), makeHDRNeonMat(0xffe2b0, 1.4)));
-  ship.position.set(-200, -2.8, -40);
+  ship.position.set(-300, -2.8, -40);
   ship.rotation.y = 0.15;
   g.add(ship);
   group.add(g);
@@ -264,5 +264,5 @@ export function updateBayLife(parts, elapsed, lapD) {
   parts.bridge.beacon.color.copy(aviationBeaconMat.color);
   placeOnCourse(parts.gate.group, GATE_BRIDGE_POS, lapD, 120);
   // 船は橋の下をゆっくり横切る（往復）
-  parts.gate.ship.position.x = -200 + Math.sin(elapsed * 0.02) * 120;
+  parts.gate.ship.position.x = -300 + Math.sin(elapsed * 0.02) * 110;
 }
