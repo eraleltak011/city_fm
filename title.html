@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#05021a" />
+  <title>TOKYO MIDNIGHT // Start</title>
+
+  <!-- 試作のスタート画面。本編（index.html）のマップや処理には依存しない。 -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://esm.sh/three@0.170.0",
+        "postprocessing": "https://esm.sh/postprocessing@6.36.4?external=three"
+      }
+    }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mr+Dafoe&family=Noto+Sans+JP:wght@400;700;900&family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/title.css" />
+</head>
+<body data-state="boot">
+  <canvas id="title-canvas" aria-hidden="true"></canvas>
+  <div class="ts-scanlines" aria-hidden="true"></div>
+  <div class="ts-letterbox ts-letterbox--top" aria-hidden="true"></div>
+  <div class="ts-letterbox ts-letterbox--bottom" aria-hidden="true"></div>
+
+  <!-- 起動中 -->
+  <div id="ts-boot" role="status" aria-live="polite">
+    <div class="ts-boot-ring" aria-hidden="true"></div>
+    <p>TUNING FM 89.4 …</p>
+  </div>
+
+  <main id="ts-ui">
+    <!-- 上部：VFD時計とステレオ表示 -->
+    <header class="ts-top">
+      <div class="ts-vfd">
+        <span class="ts-vfd-label">CLOCK</span>
+        <span id="ts-clock" class="ts-vfd-value">1989.12.07 SUN 23:47</span>
+      </div>
+      <div class="ts-vfd ts-vfd--right">
+        <div class="ts-eq" id="ts-eq" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+        <span class="ts-vfd-label">FM</span>
+        <span class="ts-vfd-value">89.4<small>MHz</small></span>
+        <span id="ts-stereo" class="ts-stereo">STEREO</span>
+      </div>
+    </header>
+
+    <!-- ロゴ -->
+    <section class="ts-logo" aria-label="TOKYO MIDNIGHT CITYPOP 1989">
+      <p class="ts-logo-kicker"><span>FM 89.4</span><b></b><span>NIGHT DRIVE</span><b></b><span>SINCE 1989</span></p>
+      <h1 class="ts-logo-main" data-text="TOKYO">TOKYO</h1>
+      <p class="ts-logo-script">Midnight</p>
+      <p class="ts-logo-sub">CITYPOP CRUISING<span class="ts-logo-jp">真夜中のシティポップ・ドライブ</span></p>
+    </section>
+
+    <!-- PRESS START -->
+    <section id="ts-attract" class="ts-attract">
+      <button id="ts-press" type="button" class="ts-press">
+        <span class="ts-press-main">PRESS START</span>
+        <span class="ts-press-sub">CLICK · TAP · ENTER</span>
+      </button>
+    </section>
+
+    <!-- メインメニュー -->
+    <section id="ts-menu" class="ts-panel ts-menu" aria-label="メインメニュー" hidden>
+      <div class="ts-panel-head"><span>MAIN MENU</span><span class="ts-panel-head-jp">メインメニュー</span></div>
+      <ul role="menu" id="ts-menu-list">
+        <li role="menuitem" tabindex="-1" data-action="start"><span class="ts-mi-no">01</span><span class="ts-mi-en">START CRUISE</span><span class="ts-mi-jp">出発する</span></li>
+        <li role="menuitem" tabindex="-1" data-action="area"><span class="ts-mi-no">02</span><span class="ts-mi-en">AREA SELECT</span><span class="ts-mi-jp" id="ts-menu-area">湾岸お台場</span></li>
+        <li role="menuitem" tabindex="-1" data-action="sound"><span class="ts-mi-no">03</span><span class="ts-mi-en">SOUND</span><span class="ts-mi-jp" id="ts-menu-sound">ON</span></li>
+        <li role="menuitem" tabindex="-1" data-action="photo"><span class="ts-mi-no">04</span><span class="ts-mi-en">PHOTO MODE</span><span class="ts-mi-jp">景色を眺める</span></li>
+      </ul>
+    </section>
+
+    <!-- エリア選択 -->
+    <section id="ts-area" class="ts-area" aria-label="エリア選択" hidden>
+      <div class="ts-area-head">
+        <span>AREA SELECT</span><span class="ts-panel-head-jp">走るエリアを選ぶ</span>
+      </div>
+      <div class="ts-area-cards" id="ts-area-cards" role="listbox"></div>
+    </section>
+
+    <!-- 下部：操作ガイドと番組表ティッカー -->
+    <footer class="ts-bottom">
+      <div class="ts-hints" id="ts-hints"></div>
+      <div class="ts-ticker" aria-hidden="true">
+        <span class="ts-ticker-badge">ON AIR</span>
+        <div class="ts-ticker-track"><p id="ts-ticker-text"></p></div>
+        <span class="ts-speed"><b id="ts-speed">0</b> km/h</span>
+      </div>
+    </footer>
+  </main>
+
+  <div id="ts-photo-hint" class="ts-photo-hint" hidden>PHOTO MODE — クリック / ESC でもどる</div>
+  <div id="ts-flash" class="ts-flash" aria-hidden="true"></div>
+  <div id="ts-launch" class="ts-launch" hidden>
+    <p class="ts-launch-kicker">ROUTE TRANSFER</p>
+    <p class="ts-launch-title" id="ts-launch-title">ODAIBA BAYSIDE</p>
+    <div class="ts-launch-bar"><i></i></div>
+  </div>
+
+  <script type="module" src="js/title/main.js"></script>
+</body>
+</html>
