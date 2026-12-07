@@ -12,14 +12,17 @@
 | `streets.js` | ナトリウム街灯・区間別の案内標識 |
 | `palms.js` | ヤシ並木と足元のアップライト |
 | `buildings/shops.js` | 土産物屋・暖簾・提灯・格子・瓦屋根 |
-| `buildings/hotels.js` | 温泉ホテル・バルコニー・看板・屋上設備 |
+| `buildings/hotels.js` | 温泉ホテル・バルコニー・車寄せ・一部の瓦屋根 |
+| `buildings/ryokan.js` | 軒・格子・車寄せを持つ沿道旅館 |
+| `mobileLod.js` | スマホの遠景で沿道建物の看板などを省略 |
 | `buildings/slots.js` | 沿道の店舗/ホテル → 斜面ホテル → 民家クラスターの生成 |
+| `shoreLife.js` | 港の釣り小屋・桟橋・小舟と、湯屋・木桶の看板 |
 | `steam.js` | 湯けむりTexture・個別材質のpuff・噴気口 |
 | `landmarks/index.js` | 区間ランドマークの組み立て・配置・アニメーション |
 | `landmarks/common.js` | 区間ランドマークGroup・専用材質・看板/結合の補助 |
-| `landmarks/newAkao.js` | ニューアカオ風ホテル |
+| `landmarks/newAkao.js` | ニューアカオ風ホテルと道路側の駐車場 |
 | `landmarks/moonTerrace.js` | 親水公園・三日月・愛の鐘 |
-| `landmarks/bayResort.js` | ツインリゾート・スカイブリッジ・王冠 |
+| `landmarks/bayResort.js` | ツインリゾート・スカイブリッジ・屋上装飾 |
 | `landmarks/nishikigauraTunnel.js` | 既存のトンネル生成器の呼び出しと登録 |
 | `landmarks/omiyaPine.js`, `castle.js`, `breakwater.js` | お宮の松、城とロープウェイ、防波堤と灯台 |
 | `sea/yachts.js`, `hatsushima.js`, `isaribi.js` | ヨット、初島、漁火 |
@@ -47,7 +50,7 @@
 
 昼はコバルトブルーの空、シアンからターコイズの海、クリームホワイトの建築と砂浜、濃い緑のヤシを基調とする。青みのある陰影と白い日差しを組み合わせ、霧と周辺減光を抑えて夏のシティポップらしい明快な色面を出す。
 
-- 沿道16棟は店とホテルを交互に生成する。種類別にまとめない。その後に斜面ホテル9棟、民家クラスター24個を生成する。
+- 沿道16棟は店・旅館・ホテルを混ぜて生成する。種類別にまとめない。その後に斜面ホテル9棟、民家クラスター24個を生成する。
 - 地形の生成順は護岸 → 砂浜 → 断崖 → 消波ブロック。内部の材質・一時オブジェクト・インスタンス行列の生成順も保つ。
 - `setAtamiWet` は地形の舗装材質を変更し、互換窓口から同じ関数を再exportする。
 - `atamiMoonRoad` は街Groupへ入れずscene直下に置く。`main.js` が同じ参照を曲率適用から除外し、`controls.js` がvisibleを制御する。
@@ -55,3 +58,5 @@
 - ループ物はZ加算方式。再入場でZ・標識・前回区間・船のvisibleをリセットしない。
 - ヨットの退避判定は再出現時だけ行う。初島は周回配置へ変更しない。湯けむりの非表示中の更新分岐も維持する。
 - 分割中の不具合候補は `collab/refactor-board` の `docs/collab/notes/atami.md` に記録し、その場では修正しない。
+
+熱海への入場時はサンセットを初期選択する（入場後の手動変更は可能）。夕景は熱海専用の空、太陽、海と環境反射を使い、他エリアへの移動時に復元する。

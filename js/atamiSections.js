@@ -55,6 +55,9 @@ export const ATAMI_SECTIONS = [
 
 // ランドマークの周回位置（m）
 export const ATAMI_LANDMARK_POS = {
+  fishingHut1: 620,
+  fishingHut2: 1080,
+  bathhouse: 390,
   moonTerrace: 760,
   breakwater: 900,
   omiyaPine: 1180,

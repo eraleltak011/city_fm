@@ -44,10 +44,10 @@ export function buildBayResort(ctx) {
     addMerged(g, concGeos, darkConcrete);
     addMerged(g, balcGeos, darkConcrete);
 
-    // 王冠ネオン（高い方のタワー頂部・色が巡る）
+    // 王冠形の屋上装飾
     resortCrown = new THREE.Mesh(
       new THREE.TorusGeometry(10.5, 0.28, 6, 4),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })
+      new THREE.MeshStandardMaterial({ color: 0xb19c70, roughness: 0.55, metalness: 0.35 })
     );
     resortCrown.rotation.set(Math.PI / 2, 0, Math.PI / 4);
     resortCrown.scale.set(1.0, 1.2, 1);

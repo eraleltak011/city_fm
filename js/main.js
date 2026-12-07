@@ -240,7 +240,7 @@ function animate() {
     updateShinjuku(dt, elapsed, dz, state.beatEnergy, now);
   }
 
-  // 6. ランダムヘリ＆航空機＆雨＆花火
+  // 6. 航空機・雨・雪
   const inTunnel = tunnelP >= 0;
   rainSystem.visible = MOODS[state.mood].showRain && !inTunnel;
   snowSystem.visible = !!MOODS[state.mood].showSnow && !inTunnel;

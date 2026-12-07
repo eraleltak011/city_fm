@@ -1,5 +1,6 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { isMobileDevice } from '../../config.js';
 import { buildAtamiMaterials } from './materials.js';
 import { buildHillsideProfile } from './hillside.js';
 import { buildGround } from './ground.js';
@@ -8,6 +9,8 @@ import { buildPalms } from './palms.js';
 import { buildOmiyaPine } from './landmarks/omiyaPine.js';
 import { buildShopFactory } from './buildings/shops.js';
 import { buildHotelFactory } from './buildings/hotels.js';
+import { buildRyokanFactory } from './buildings/ryokan.js';
+import { updateAtamiDetail } from './mobileLod.js';
 import { buildBuildings } from './buildings/slots.js';
 import { buildSteam } from './steam.js';
 import { buildCastle } from './landmarks/castle.js';
@@ -17,6 +20,7 @@ import { buildHatsushima } from './sea/hatsushima.js';
 import { buildIsaribi } from './sea/isaribi.js';
 import { buildMoonRoad } from './sea/moonRoad.js';
 import { buildAtamiDaylight } from './daylight.js';
+import { buildShoreLife } from './shoreLife.js';
 
 export function buildAtami(ctx) {
   const {
@@ -52,6 +56,7 @@ export function buildAtami(ctx) {
   Object.assign(ctx, { createOnsenShop });
   const { createHotel } = buildHotelFactory(ctx);
   Object.assign(ctx, { createHotel });
+  Object.assign(ctx, buildRyokanFactory(ctx));
   const { atamiBuildings } = buildBuildings(ctx);
   const { atamiSteams, STEAM_PUFFS } = buildSteam(ctx);
   const { castleHill, ropewayGondola, ropewayStart, ropewayEnd } = buildCastle(ctx);
@@ -60,6 +65,7 @@ export function buildAtami(ctx) {
   const { hatsushima, hatsushimaBeacon } = buildHatsushima(ctx);
   const { atamiIsaribi } = buildIsaribi(ctx);
   const { atamiMoonRoad, moonRoadTex, MOON_ROAD_LEN } = buildMoonRoad(ctx);
+  const { fishingHuts, bathhouse } = buildShoreLife(ctx);
   const { lighthouseRedMat, lighthouseGreenMat, islandBeaconMat } = ctx;
   const setAtamiDaylight = buildAtamiDaylight({ atamiGroup, surfFoamMat });
 
@@ -101,11 +107,21 @@ export function buildAtami(ctx) {
     for (let i = 0; i < atamiBuildings.length; i++) {
       const b = atamiBuildings[i];
       wrapZ(b, dz, CONFIG.LOOP_DEPTH, 60);
+      updateAtamiDetail(b);
       const kind = b.userData.kind;
       if (kind === 'houses') continue;
       const d = C.wrap(lapD - b.position.z);
       const sec = ATAMI_SECTIONS[C.sectionIndexAt(d)];
-      b.visible = (kind === 'town' ? sec.town : sec.hillside) && Math.abs(d - P.bayResort) > 48;
+      b.visible = (kind === 'town' ? sec.town && Math.abs(d - P.bathhouse) > 24 : sec.hillside) && Math.abs(d - P.bayResort) > 48;
+    }
+    C.placeOnCourse(fishingHuts[0], P.fishingHut1, lapD, 45);
+    C.placeOnCourse(fishingHuts[1], P.fishingHut2, lapD, 45);
+    C.placeOnCourse(bathhouse, P.bathhouse, lapD, 45);
+    // 小さな沿道風景はスマホでは遠方の描画を省く。配置は毎回復元される。
+    if (isMobileDevice) {
+      if (fishingHuts[0].position.z < -260) fishingHuts[0].visible = false;
+      if (fishingHuts[1].position.z < -260) fishingHuts[1].visible = false;
+      if (bathhouse.position.z < -260) bathhouse.visible = false;
     }
     C.placeOnCourse(omiyaPine, P.omiyaPine, lapD, 50);
     C.placeOnCourse(castleHill, P.castle, lapD, 120);
@@ -181,7 +197,7 @@ export function buildAtami(ctx) {
     road.rotation.y = -Math.atan2(dx, dzSun);
     road.scale.z = (Math.hypot(dx, dzSun) * (1 - t0)) / MOON_ROAD_LEN;
     moonRoadTex.offset.y = (elapsed * 0.02) % 1;
-    road.material.opacity = (state.mood === 'daylight' ? 0.22 : 1) *
+    road.material.opacity = (state.mood === 'daylight' ? 0.22 : (state.mood === 'sunset' ? 0.48 : 1)) *
       (0.75 + 0.15 * Math.sin(elapsed * 2.3) + 0.08 * Math.sin(elapsed * 5.1));
 
     // 波打ち際の白波の明滅

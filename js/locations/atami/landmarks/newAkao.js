@@ -18,8 +18,14 @@ export function buildNewAkao(ctx) {
     warmGlass,
   } = ctx;
   const akaoFacade = createOnsenHotelMaterial('#ffcf8a');
-  const akaoFacadeUpper = createOnsenHotelMaterial('#ff9a7a');
-  const akaoRed = makeHDRNeonMat(0xff2a3a, 2.6);
+  const akaoFacadeUpper = createOnsenHotelMaterial('#d8c0a3');
+  // タイル壁と客室の窓を、発光より外光と陰影で見せる。
+  for (const facade of [akaoFacade, akaoFacadeUpper]) {
+    facade.color.setHex(0x9c8e80);
+    facade.emissiveIntensity = 0.42;
+    facade.metalness = 0.1;
+    facade.roughness = 0.85;
+  }
   const newAkao = new THREE.Group();
   (() => {
     const g = newAkao;
@@ -27,7 +33,6 @@ export function buildNewAkao(ctx) {
     const SEG_LEN = 26;
     const concGeos = [];
     const balcGeos = [];
-    const neonGeos = [];
 
     // 足元の断崖の岩盤
     const rockGeos = [];
@@ -70,10 +75,16 @@ export function buildNewAkao(ctx) {
         addBoxToGeoList(balcGeos, 1.0, 0.2, SEG_LEN - 0.4, -21 - upD - 0.5, y, 0);
         addBoxToGeoList(balcGeos, 0.08, 0.75, SEG_LEN - 0.4, -21 - upD - 1.0, y + 0.45, 0);
       }
-      // 下層屋上のテラス（段々の屋上庭園）とネオン縁
+      // 道路側の客室にも、水平スラブと縦の間仕切りを重ねる。
+      for (let fl = 0; fl < 6; fl++) {
+        const y = 13.0 + fl * 3.1;
+        addBoxToGeoList(balcGeos, 1.0, 0.25, SEG_LEN - 0.4, -20.7, y, 0);
+        addBoxToGeoList(balcGeos, 0.12, 0.7, SEG_LEN - 0.4, -20.25, y + 0.48, 0);
+        for (let z = -10; z <= 10; z += 5)
+          addBoxToGeoList(balcGeos, 0.9, 2.5, 0.16, -20.7, y + 1.5, z);
+      }
+      // 下層屋上のテラス（段々の屋上庭園）
       addBoxToGeoList(concGeos, lowD - upD + 0.6, 0.6, SEG_LEN - 0.4, -22 - upD - (lowD - upD) / 2, -3.2 + lowH + 0.3, 0);
-      addBoxToGeoList(neonGeos, 0.16, 0.16, SEG_LEN - 0.4, -22 - lowD - 0.1, -3.2 + lowH + 0.75, 0);
-      addBoxToGeoList(neonGeos, 0.16, 0.16, SEG_LEN - 0.4, -21 - upD - 0.1, -3.2 + lowH + upH + 0.6, 0);
       // 屋上パラペット
       addBoxToGeoList(concGeos, upD + 0.4, 0.9, SEG_LEN - 0.2, -21 - upD / 2, -3.2 + lowH + upH + 0.45, 0);
 
@@ -81,14 +92,12 @@ export function buildNewAkao(ctx) {
       if (mb) seg.add(new THREE.Mesh(mb, darkConcrete));
       const mc = mergeGeos(concGeos.splice(0));
       if (mc) seg.add(new THREE.Mesh(mc, darkConcrete));
-      const mn = mergeGeos(neonGeos.splice(0));
-      if (mn) seg.add(new THREE.Mesh(mn, akaoRed));
       g.add(seg);
     }
 
     const roofY = -3.2 + 16 + 17;
     // 屋上の大看板（道路側・海側の両面）
-    const signTex = createSignTexture('HOTEL NEW AKAO', '#1a0406', '#ff3a48', '#ffd0d4', false);
+    const signTex = createSignTexture('HOTEL NEW AKAO', '#eee4d2', '#812e30', '#bba78d', false);
     const frameGeos = [];
     addBoxToGeoList(frameGeos, 0.5, 7.6, 0.5, -26, roofY + 4, -16);
     addBoxToGeoList(frameGeos, 0.5, 7.6, 0.5, -26, roofY + 4, 16);
@@ -103,7 +112,7 @@ export function buildNewAkao(ctx) {
     g.add(signRoad, signSea);
 
     // 道路側の縦看板「ニューアカオ」
-    const vSign = signPlane(createSignTexture('ニューアカオ', '#1a0406', '#ffffff', '#ff3a48', true, { subText: 'HOTEL' }), 3.2, 12.5);
+    const vSign = signPlane(createSignTexture('ニューアカオ', '#eee4d2', '#812e30', '#bba78d', true, { subText: 'HOTEL' }), 3.2, 12.5);
     vSign.rotation.y = Math.PI / 2;
     vSign.position.set(-24.4, 7.5, 34);
     g.add(vSign);
@@ -114,22 +123,40 @@ export function buildNewAkao(ctx) {
     addBoxToGeoList(entGeos, 16, 0.5, 16, -18.5, 4.6, 0);
     [-7, 7].forEach(z => addBoxToGeoList(entGeos, 0.6, 4.6, 0.6, -11.6, 2.3, z));
     addMerged(g, entGeos, darkConcrete);
-    const canopyGlow = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.08, 15.4), makeHDRNeonMat(0xffd9a0, 1.8));
+    const canopyGlow = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.08, 15.4), makeHDRNeonMat(0xffd9a0, 0.6));
     canopyGlow.position.set(-18.5, 4.32, 0);
     const lobby = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4, 12), warmGlass);
     lobby.position.set(-26.4, 2.0, 0);
     g.add(canopyGlow, lobby);
 
-    // 海面レベルのプールデッキ（シアンに光るプール＆ストリングライト）
+    // 車寄せから少し離れた海側の駐車場。車道と出入口は塞がない。
+    const parkingMat = new THREE.MeshStandardMaterial({ color: 0x464443, roughness: 0.95 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xc5c0ab, roughness: 0.9 });
+    const carPaint = new THREE.MeshStandardMaterial({ color: 0xbab6a9, roughness: 0.45, metalness: 0.25 });
+    const carDark = new THREE.MeshStandardMaterial({ color: 0x353e46, roughness: 0.42, metalness: 0.25 });
+    const paving = [], markings = [], cars = [], windows = [];
+    addBoxToGeoList(paving, 13, 0.5, 36, -18, -0.25, 38);
+    addBoxToGeoList(paving, 0.35, 0.55, 36, -24.3, 0.25, 38);
+    for (let z = 22; z <= 54; z += 4) {
+      addBoxToGeoList(markings, 8.8, 0.025, 0.10, -19.1, 0.015, z);
+    }
+    for (const z of [26, 34, 46, 50]) {
+      addBoxToGeoList(cars, 4.1, 0.85, 1.8, -19.2, 0.62, z);
+      addBoxToGeoList(windows, 2.0, 0.65, 1.6, -19.1, 1.35, z);
+    }
+    addMerged(g, paving, parkingMat); addMerged(g, markings, stripeMat);
+    addMerged(g, cars, carPaint); addMerged(g, windows, carDark);
+
+    // 海面レベルのプールデッキ（プール＆控えめな照明）
     const deckGeos = [];
     addBoxToGeoList(deckGeos, 18, 1.4, 60, -62, -2.7, 0);
     addMerged(g, deckGeos, darkConcrete);
-    const pool = new THREE.Mesh(new THREE.BoxGeometry(10, 0.1, 38), makeHDRNeonMat(0x18e6ff, 1.6));
+    const pool = new THREE.Mesh(new THREE.BoxGeometry(10, 0.1, 38), new THREE.MeshStandardMaterial({ color: 0x397987, roughness: 0.27, metalness: 0.12 }));
     pool.position.set(-62, -1.95, 0);
     g.add(pool);
     const bulbGeos = [];
     for (let z = -28; z <= 28; z += 2) addBoxToGeoList(bulbGeos, 0.22, 0.22, 0.22, -70.5, 1.2 + Math.cos(z * 0.4) * 0.3, z);
-    addMerged(g, bulbGeos, makeHDRNeonMat(0xffd27a, 2.4));
+    addMerged(g, bulbGeos, makeHDRNeonMat(0xffd9a0, 0.65));
 
     // 航空障害灯
     [-40, 40].forEach(z => {
@@ -141,5 +168,5 @@ export function buildNewAkao(ctx) {
     atamiLandmarkGroup.add(g);
   })();
 
-  return { newAkao, akaoRed };
+  return { newAkao };
 }

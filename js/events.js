@@ -1,37 +1,11 @@
 // =========================================================================
-// ランダム環境イベント（サーチライトヘリ・夜間航空機・雨・雪・花火）
+// ランダム環境イベント（夜間航空機・雨・雪）
 // =========================================================================
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { sharedMat } from './materials.js';
 import { scene } from './graphics.js';
-
-// サーチライト付きナイトヘリコプター
-export const heliGroup = new THREE.Group();
-export let heliMainRotor = null;
-export let heliSearchlight = null;
-export let heliStrobe = null;
-(() => {
-  const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 5.2), sharedMat.concrete);
-  const glass = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.1, 1.8), sharedMat.neonCyan);
-  glass.position.set(0, 0.1, 1.9);
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 5.4), sharedMat.steel);
-  tail.position.set(0, 0.3, -4.5);
-  heliMainRotor = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.08, 0.35), sharedMat.silverMetal);
-  heliMainRotor.position.y = 1.35;
-  heliStrobe = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), sharedMat.neonRed);
-  heliStrobe.position.set(0, 0.85, -7.1);
-  heliSearchlight = new THREE.Mesh(
-    new THREE.ConeGeometry(7.5, 48, 16, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xc8f4ff, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
-  );
-  heliSearchlight.position.set(0, -24, 1.5);
-  heliGroup.add(body, glass, tail, heliMainRotor, heliStrobe, heliSearchlight);
-  heliGroup.position.set(-140, 48, -150);
-  heliGroup.userData = { active: false, timer: 4, vx: 16, vz: 2 };
-  scene.add(heliGroup);
-})();
 
 // 遠景の夜間航空機
 export const airplane = new THREE.Group();
@@ -100,29 +74,6 @@ scene.add(snowSystem);
 
 // 環境イベント更新
 export function updateEvents(dt, elapsed, dz) {
-  const hUd = heliGroup.userData;
-  if (!hUd.active) {
-    hUd.timer -= dt;
-    if (hUd.timer <= 0) {
-      hUd.active = true;
-      const fromLeft = Math.random() > 0.5;
-      heliGroup.position.set(fromLeft ? -135 : 135, 34 + Math.random() * 24, -100 - Math.random() * 140);
-      hUd.vx = (fromLeft ? 1 : -1) * (14 + Math.random() * 10);
-      hUd.vz = (Math.random() - 0.5) * 6;
-      heliGroup.rotation.y = fromLeft ? Math.PI / 2 : -Math.PI / 2;
-    }
-  } else {
-    heliGroup.position.x += hUd.vx * dt;
-    heliGroup.position.z += hUd.vz * dt;
-    if (heliMainRotor) heliMainRotor.rotation.y += dt * 28;
-    if (heliSearchlight) heliSearchlight.rotation.z = Math.sin(elapsed * 1.8) * 0.35;
-    if (heliStrobe) heliStrobe.visible = Math.floor(elapsed * 4) % 2 === 0;
-    if (Math.abs(heliGroup.position.x) > 155) {
-      hUd.active = false;
-      hUd.timer = 6 + Math.random() * 9;
-    }
-  }
-
   airplane.position.x -= dt * 11;
   if (airplane.position.x < -250) {
     airplane.position.x = 250;
