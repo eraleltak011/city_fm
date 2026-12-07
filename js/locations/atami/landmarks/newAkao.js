@@ -1,5 +1,6 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { addParkedCar } from '../../../vehicleParts.js';
 
 export function buildNewAkao(ctx) {
   const {
@@ -140,12 +141,14 @@ export function buildNewAkao(ctx) {
     for (let z = 22; z <= 54; z += 4) {
       addBoxToGeoList(markings, 8.8, 0.025, 0.10, -19.1, 0.015, z);
     }
-    for (const z of [26, 34, 46, 50]) {
-      addBoxToGeoList(cars, 4.1, 0.85, 1.8, -19.2, 0.62, z);
-      addBoxToGeoList(windows, 2.0, 0.65, 1.6, -19.1, 1.35, z);
-    }
+    // 区画に頭から入れた駐車車両（車種を変える）
+    const carTrim = [], carLamps = [];
+    const carLists = { paint: cars, glass: windows, dark: carTrim, chrome: cars, lens: cars, tail: carLamps };
+    [28, 32, 44, 52].forEach((z, k) => addParkedCar((role, geo) => carLists[role].push(geo), -19.2, z, -Math.PI / 2, [0, 3, 1, 0][k]));
     addMerged(g, paving, parkingMat); addMerged(g, markings, stripeMat);
     addMerged(g, cars, carPaint); addMerged(g, windows, carDark);
+    addMerged(g, carTrim, carDark);
+    addMerged(g, carLamps, new THREE.MeshStandardMaterial({ color: 0x8a1822, roughness: 0.35, emissive: 0x300408 }));
 
     // 海面レベルのプールデッキ（プール＆控えめな照明）
     const deckGeos = [];

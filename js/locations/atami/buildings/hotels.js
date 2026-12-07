@@ -1,6 +1,6 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
-import { addRooftopSilhouette } from '../../../modelDetails.js';
+import { addRooftopSilhouette, facadeGrid } from '../../../modelDetails.js';
 
 export function buildHotelFactory(ctx) {
   const {
@@ -31,7 +31,7 @@ export function buildHotelFactory(ctx) {
   const canopyGlowMat = makeHDRNeonMat(0xffd9a0, 1.7);
 
   // 温泉ホテル：ロビー階＋客室棟（variant 1 は上層セットバック）＋海側バルコニー＋車寄せ＋縦型袖看板＋屋上機器
-  function createHotel({ w, d, h, matIdx, signIdx, beacon = false }) {
+  function createHotel({ w, d, h, matIdx, signIdx, beacon = false, baseY = 0 }) {
     const g = new THREE.Group();
     const concGeos = [];
     const neonGeos = [];
@@ -52,15 +52,17 @@ export function buildHotelFactory(ctx) {
     const tower = new THREE.Mesh(roundedBox(w, lowH, d, 0.09), facade);
     tower.position.y = 3.8 + lowH / 2;
     g.add(tower);
-    addFacadeRelief(concGeos, steelGeos, w, d, lowH + 3.8, 1, matIdx);
-    const floorH = 3.1;
+    addFacadeRelief(concGeos, steelGeos, w, d, lowH + 3.8, 1, matIdx, false);
+    // バルコニーは窓テクスチャの階（ワールドの高さで floorH ごと）にそろえる。baseY は置く高さ
+    const floorH = facadeGrid(facade).floor;
+    const firstFloorY = Math.ceil((baseY + 3.8 + 0.5) / floorH) * floorH - baseY;
     for (let fl = 1; fl < Math.floor(lowH / floorH); fl++) {
-      const fy = 3.8 + fl * floorH;
+      const fy = firstFloorY + (fl - 1) * floorH;
       addBoxToGeoList(concGeos, 0.9, 0.2, d + 0.3, -w / 2 - 0.45, fy, 0);
       addBoxToGeoList(concGeos, 0.08, 0.6, d + 0.3, -w / 2 - 0.86, fy + 0.4, 0);
     }
     // 進行方向から見える妻面にも、深い客室バルコニーを重ねる。
-    for (let y = 7; y < 3.8 + lowH - 1; y += floorH) {
+    for (let y = firstFloorY; y < 3.8 + lowH - 1; y += floorH) {
       addBoxToGeoList(concGeos, w + 0.5, 0.22, 1.15, 0, y, d / 2 + 0.5);
       addBoxToGeoList(concGeos, w + 0.5, 0.7, 0.12, 0, y + 0.48, d / 2 + 1.02);
       for (let x = -w / 2 + 2; x < w / 2; x += 3.5)
@@ -91,7 +93,7 @@ export function buildHotelFactory(ctx) {
       addBoxToGeoList(concGeos, w + 0.3, 0.7, d + 0.3, 0, roofY + 0.35, 0);
       addBoxToGeoList(neonGeos, 0.16, 0.16, d + 0.4, -w / 2 - 0.2, roofY + 0.75, 0);
       for (let fl = 1; fl < Math.floor(upH / floorH); fl++) {
-        const fy = roofY + fl * floorH;
+        const fy = Math.ceil((baseY + roofY + 0.5) / floorH) * floorH - baseY + (fl - 1) * floorH;
         addBoxToGeoList(concGeos, 0.7, 0.2, topD + 0.2, topX - topW / 2 - 0.35, fy, 0);
       }
       roofY += upH;

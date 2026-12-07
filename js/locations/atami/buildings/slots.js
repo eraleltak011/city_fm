@@ -32,7 +32,7 @@ export function buildBuildings(ctx) {
       const w = 11 + (i % 4) * 2;
       obj = createHotel({
         w, d: 14 + (i % 3) * 3, h: 10 + (i % 5) * 4,
-        matIdx: i, signIdx: i, beacon: i % 4 === 0
+        matIdx: i, signIdx: i, beacon: i % 4 === 0, baseY: 0.2
       });
       obj.position.set(17.5 + w / 2 + (i % 2) * 2.5, 0.2, z);
     }
@@ -49,7 +49,7 @@ export function buildBuildings(ctx) {
     const x = 66 + (i % 3) * 16 + w / 2;
     const obj = createHotel({
       w, d: 20 + (i % 2) * 6, h: 26 + (i % 4) * 8,
-      matIdx: i + 1, signIdx: i + 3, beacon: true
+      matIdx: i + 1, signIdx: i + 3, beacon: true, baseY: hillY(x - w / 2)
     });
     obj.position.set(x, hillY(x - w / 2), -i * (CONFIG.LOOP_DEPTH / 9) - 20);
     obj.userData.kind = 'hillside';

@@ -82,10 +82,11 @@ export function addTreeCrown(list, x, y, z, size, seed = 0) {
 }
 
 // 既存の建物の材質別リストに追加するので、部品を増やしてもメッシュは増えない。
-export function addFacadeRelief(concrete, metal, width, depth, height, side = 1, seed = 0) {
+// frames = false：実寸貼りの窓テクスチャ（applyFacadeMapping）の面では窓枠を作らない（窓の格子とずれるため）
+export function addFacadeRelief(concrete, metal, width, depth, height, side = 1, seed = 0, frames = true) {
   const face = -side * (width / 2 + 0.04);
   // 道路に面した窓の出窓枠・水切り。薄い凹凸に環境光が当たる。
-  for (let y = 6; y < height - 1; y += 3.2) {
+  for (let y = 6; frames && y < height - 1; y += 3.2) {
     for (let z = -depth * 0.33; z <= depth * 0.34; z += depth / 3) {
       addBoxToGeoList(concrete, 0.34, 0.16, depth * 0.25, face, y, z);
       addBoxToGeoList(metal, 0.1, 1.65, 0.06, face - side * 0.12, y + 0.9, z - depth * 0.12);
@@ -145,34 +146,25 @@ export function addShopShowcase(parent, width, depth, side, seed) {
   parent.add(window);
 }
 
+// バス・トラックの車体の細部（乗用車は vehicleParts.js でボディと一緒に作る）
 export function addVehicleCoachwork(group, width, length, type, direction, chrome, rubber) {
+  if (type < 4) return;
   const metal = [], dark = [];
   for (const side of [-1, 1]) {
     const x = side * (width / 2 + 0.025);
-    if (type < 4) {
-      // ドアのパネル継ぎ目と埋め込みハンドル。
-      for (const z of type === 1 ? [0.55 * direction] : [-0.65, 0.65]) {
-        addBoxToGeoList(dark, 0.015, 0.42, 0.014, x, 0.48, z);
-        addBoxToGeoList(metal, 0.04, 0.045, 0.22, x + side * 0.02, 0.66, z - direction * 0.22);
-      }
-      addBoxToGeoList(metal, 0.05, 0.045, length * 0.52, x, 0.77, 0);
-    } else {
-      // バスの窓柱／トラック荷台の波板リブ。
-      const count = type === 4 ? 7 : 12;
-      for (let i = 0; i < count; i++) {
-        const z = type === 4 ? -length * 0.34 + i * length * 0.68 / (count - 1)
-          : -direction * length / 2 + direction * (0.6 + i * 0.4);
-        addBoxToGeoList(type === 4 ? dark : metal, 0.035, type === 4 ? 0.94 : 2.1,
-          type === 4 ? 0.1 : 0.035, x, type === 4 ? 2.22 : 1.96, z);
-      }
+    // バスの窓柱／トラック荷台の波板リブ。
+    const count = type === 4 ? 7 : 12;
+    for (let i = 0; i < count; i++) {
+      const z = type === 4 ? -length * 0.34 + i * length * 0.68 / (count - 1)
+        : -direction * length / 2 + direction * (0.6 + i * 0.4);
+      addBoxToGeoList(type === 4 ? dark : metal, 0.035, type === 4 ? 0.94 : 2.1,
+        type === 4 ? 0.1 : 0.035, x, type === 4 ? 2.22 : 1.96, z);
     }
   }
-  // ワイパーはフロント面に。対向・同方向で正しい前後へ向ける。
-  const front = direction * (type === 4 ? length / 2 + 0.08
-    : type === 5 ? length / 2 - 0.95 : length * (type === 3 ? 0.36 : 0.28));
+  // ワイパーはフロントガラスの下端に。対向・同方向で正しい前後へ向ける。
+  const front = direction * (length / 2 + (type === 4 ? 0.08 : 0.08));
   for (const x of [-width * 0.2, width * 0.2]) {
-    addBoxToGeoList(dark, width * 0.24, 0.025, 0.025, x,
-      type === 4 ? 1.55 : type === 5 ? 1.45 : 0.8, front, 0, 0, -0.12);
+    addBoxToGeoList(dark, width * 0.24, 0.025, 0.025, x, type === 4 ? 1.55 : 1.6, front, 0, 0, -0.12);
   }
   const mergedMetal = mergeGeos(metal);
   const mergedDark = mergeGeos(dark);
@@ -307,6 +299,97 @@ export function addRooftopSilhouette(list, width, depth, roofY, seed = 0, offset
       const by = roofY + mh * (0.62 + b * 0.14);
       const len = 1.2 - b * 0.25;
       addBoxToGeoList(list, len, 0.05, 0.05, mx, by, mz, 0, rnd(10 + m) * Math.PI, 0);
+    }
+  }
+}
+
+// 高層ビルの低層部（基壇・ポディウム）の面に、明かりの点いたロビーのガラス、柱型、
+// ガラスの上の張り出した胴帯と軒下の照明、玄関の庇を付ける。のっぺりした箱に見えないように。
+// lists = { conc, glass, metal, light }（材質別のジオメトリリスト）。faces は外向き法線 [nx, nz] の配列。
+// 中心 (cx, cz)、幅 w（x 方向）・奥行き d（z 方向）・高さ h。entrance は玄関を付ける面の番号。
+export function addPodiumFacade(lists, { cx = 0, cz = 0, w, d, h, faces, entrance = 0, bay = 3.4 }) {
+  const box = (k, sx, sy, sz, x, y, z) => addBoxToGeoList(lists[k], sx, sy, sz, x, y, z);
+  const gH = Math.min(h - 1.4, 4.4); // ガラスの高さ
+  faces.forEach(([nx, nz], fi) => {
+    const alongX = nz !== 0; // 面が x 方向に伸びる
+    const n = nx || nz;
+    const span = alongX ? w : d;
+    const plane = alongX ? cz + nz * d / 2 : cx + nx * w / 2;
+    const c = alongX ? cx : cz;
+    // 面に沿った箱：u = 面に沿う位置、off = 面からの張り出し、len/dep = 沿う長さ/厚み
+    const fb = (k, u, y, len, hgt, off, dep) => alongX
+      ? box(k, len, hgt, dep, u, y, plane + n * off)
+      : box(k, dep, hgt, len, plane + n * off, y, u);
+    fb('glass', c, 0.25 + (gH - 0.25) / 2, span - 1.0, gH - 0.25, 0.04, 0.1);
+    fb('metal', c, 2.95, span - 1.0, 0.08, 0.1, 0.08);           // 欄間の横桟
+    fb('conc', c, 0.12, span + 0.4, 0.24, 0.3, 0.6);              // 足元の幅木
+    const bays = Math.max(2, Math.round(span / bay));
+    for (let k = 0; k <= bays; k++) {
+      const u = c - span / 2 + 0.35 + k * (span - 0.7) / bays;
+      if (!(fi === entrance && Math.abs(u - c) < 1.7)) fb('conc', u, gH / 2, 0.7, gH, 0.18, 0.46); // 柱型（玄関の前は抜く）
+      if (k < bays) fb('metal', u + (span - 0.7) / bays / 2, gH / 2 + 0.12, 0.07, gH - 0.24, 0.1, 0.08); // 方立
+    }
+    fb('conc', c, gH + (h - gH) / 2, span + 0.5, h - gH, 0.22, 0.5); // 張り出した胴帯
+    fb('light', c, gH - 0.04, span - 1.2, 0.06, 0.42, 0.08);       // 軒下の帯照明
+    fb('metal', c, h + 0.06, span + 0.6, 0.12, 0.25, 0.62);         // 笠木
+    if (fi === entrance) {
+      fb('metal', c, 3.3, 6.4, 0.24, 1.3, 2.6);                     // 玄関庇
+      fb('light', c, 3.16, 5.8, 0.04, 2.3, 0.1);
+      fb('light', c, 1.3, 2.4, 2.3, 0.1, 0.06);                     // 明るい自動ドア
+      fb('metal', c, 2.5, 2.7, 0.14, 0.14, 0.12);
+    }
+  });
+}
+
+let lobbyGlassMat = null;
+// ロビーのガラス（中の照明が透けて暖かく光る）。初回の呼び出しで1回だけ作る
+export function getLobbyGlassMat() {
+  if (!lobbyGlassMat) {
+    lobbyGlassMat = new THREE.MeshStandardMaterial({ color: 0x23323f, emissive: 0xffe2bc, emissiveIntensity: 0.24,
+      roughness: 0.18, metalness: 0.55, envMapIntensity: 1.4 });
+  }
+  return lobbyGlassMat;
+}
+
+// 窓テクスチャ（applyFacadeMapping）の柱間・階高。外壁の凹凸をそれに合わせて置く
+export function facadeGrid(mat) {
+  const m = mat && mat.userData && mat.userData.facadeMapping;
+  return m ? { bay: m.tileW / m.bays, floor: m.tileH / m.floors } : { bay: 3.0, floor: 3.6 };
+}
+
+// 窓の面に奥行きを付ける：方立のフィン（柱間の境目＝物体座標で bay の倍数の位置）、
+// 階ごとの庇（ワールドの高さで floor の倍数のすぐ上）、角の柱。faces は外向き法線 [nx, nz] の配列。
+//   (cx, cz) は面を持つ箱の中心（窓の材質を貼ったメッシュの物体座標と同じ座標系で渡す）。
+//   fins / ledges / corners は材質別のジオメトリリスト（null なら作らない）。ledgeEvery 階ごとに庇。
+export function addFacadeRelief2({ fins = null, ledges = null, corners = null }, {
+  cx = 0, cz = 0, w, d, y0, y1, faces, bay = 3.0, floor = 3.6, ledgeEvery = 1,
+  finDepth = 0.32, finW = 0.16, ledgeDepth = 0.4, ledgeH = 0.16, cornerSize = 0.8, baseY = 0
+}) {
+  const H = y1 - y0;
+  for (const [nx, nz] of faces) {
+    const alongX = nz !== 0;
+    const n = nx || nz;
+    const half = (alongX ? w : d) / 2;
+    const c = alongX ? cx : cz;
+    const plane = alongX ? cz + nz * d / 2 : cx + nx * w / 2;
+    const at = (list, u, y, len, hgt, off, dep) => alongX
+      ? addBoxToGeoList(list, len, hgt, dep, u, y, plane + n * off)
+      : addBoxToGeoList(list, dep, hgt, len, plane + n * off, y, u);
+    if (fins) {
+      for (let k = Math.ceil((c - half + 0.5) / bay); k * bay < c + half - 0.5; k++) {
+        at(fins, k * bay, y0 + H / 2, finW, H, finDepth / 2, finDepth);
+      }
+    }
+    if (ledges) {
+      const step = floor * ledgeEvery;
+      for (let y = baseY + Math.ceil((y0 - baseY + 0.8) / step) * step; y < y1 - 0.8; y += step) {
+        at(ledges, c, y + 0.3, half * 2 + 0.1, ledgeH, ledgeDepth / 2, ledgeDepth);
+      }
+    }
+  }
+  if (corners) {
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      addBoxToGeoList(corners, cornerSize, H, cornerSize, cx + sx * (w / 2 - cornerSize * 0.3), y0 + H / 2, cz + sz * (d / 2 - cornerSize * 0.3));
     }
   }
 }

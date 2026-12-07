@@ -7,10 +7,10 @@ import * as THREE from 'three';
 
 // 点灯窓を「ただの色ベタ」ではなく、天井照明のホットスポット→床側の減衰、
 // 個室ごとの明るさムラ、家具・人影のシルエットを持つ室内として描く。
-export function paintLitWindow(ctx, x, y, w, h, color, detail = true) {
+export function paintLitWindow(ctx, x, y, w, h, color, detail = true, rnd = Math.random) {
   ctx.fillStyle = '#07070f';
   ctx.fillRect(x, y, w, h);
-  ctx.globalAlpha = 0.68 + Math.random() * 0.32;
+  ctx.globalAlpha = 0.68 + rnd() * 0.32;
   ctx.fillStyle = color;
   ctx.fillRect(x, y, w, h);
   ctx.globalAlpha = 1.0;
@@ -25,11 +25,11 @@ export function paintLitWindow(ctx, x, y, w, h, color, detail = true) {
   ctx.fillRect(x, y, w, h);
 
   if (detail && w >= 14 && h >= 8) {
-    const r = Math.random();
-    ctx.fillStyle = 'rgba(6, 6, 16, 0.42)';
-    if (r < 0.22) {
+    const r = rnd();
+    ctx.fillStyle = 'rgba(6, 6, 16, 0.3)';
+    if (r < 0.14) {
       // 人影（頭＋胴）
-      const px = x + w * (0.2 + Math.random() * 0.6);
+      const px = x + w * (0.2 + rnd() * 0.6);
       const ph = h * 0.62;
       ctx.fillRect(px - h * 0.11, y + h - ph * 0.72, h * 0.22, ph * 0.72);
       ctx.beginPath();
@@ -37,13 +37,13 @@ export function paintLitWindow(ctx, x, y, w, h, color, detail = true) {
       ctx.fill();
     } else if (r < 0.48) {
       // 書棚・パーテーション・観葉植物などの低い家具ライン
-      const fw = w * (0.25 + Math.random() * 0.4);
-      ctx.fillRect(x + Math.random() * (w - fw), y + h * 0.66, fw, h * 0.34);
+      const fw = w * (0.25 + rnd() * 0.4);
+      ctx.fillRect(x + rnd() * (w - fw), y + h * 0.66, fw, h * 0.34);
     } else if (r < 0.62) {
       // 半分閉じたカーテン
       ctx.fillStyle = 'rgba(10, 8, 22, 0.55)';
-      const cw = w * (0.3 + Math.random() * 0.25);
-      ctx.fillRect(Math.random() > 0.5 ? x : x + w - cw, y, cw, h);
+      const cw = w * (0.3 + rnd() * 0.25);
+      ctx.fillRect(rnd() > 0.5 ? x : x + w - cw, y, cw, h);
     }
   }
 
@@ -52,28 +52,58 @@ export function paintLitWindow(ctx, x, y, w, h, color, detail = true) {
   ctx.fillRect(x, y, w, Math.max(1, h * 0.08));
 }
 
+// 窓の窪み：上端（庇の影）と左（方立の影）を暗く、下端（水切り）に細い光。平らな箱でも奥行きが出る
+export function paintRecess(ctx, x, y, w, h, depth = 1) {
+  const top = ctx.createLinearGradient(0, y, 0, y + h * 0.3);
+  top.addColorStop(0, `rgba(0, 0, 8, ${0.55 * depth})`);
+  top.addColorStop(1, 'rgba(0, 0, 8, 0)');
+  ctx.fillStyle = top;
+  ctx.fillRect(x, y, w, h * 0.3);
+  const left = ctx.createLinearGradient(x, 0, x + Math.min(8, w * 0.2), 0);
+  left.addColorStop(0, `rgba(0, 0, 8, ${0.45 * depth})`);
+  left.addColorStop(1, 'rgba(0, 0, 8, 0)');
+  ctx.fillStyle = left;
+  ctx.fillRect(x, y, Math.min(8, w * 0.2), h);
+  ctx.fillStyle = `rgba(200, 215, 240, ${0.28 * depth})`;
+  ctx.fillRect(x, y + h, w, 1);
+}
+
 // 窓矩形リストからroughness(G)/metalness(B)マップを生成。
 // 外壁はマットな塗装・タイル、ガラス面だけが鋭く環境を映し込むように分離する。
-export function createFacadeSpecMap(size, glassRects, wallRough = 0.78, wallMetal = 0.18) {
+export function createFacadeSpecMap(size, glassRects, wallRough = 0.78, wallMetal = 0.18, rnd = Math.random, height = size) {
   const c = document.createElement('canvas');
-  c.width = c.height = size;
+  c.width = size; c.height = height;
   const ctx = c.getContext('2d');
   const wr = Math.round(wallRough * 255), wm = Math.round(wallMetal * 255);
   ctx.fillStyle = `rgb(0, ${wr}, ${wm})`;
-  ctx.fillRect(0, 0, size, size);
+  ctx.fillRect(0, 0, size, height);
   // 外壁の汚れ・雨だれムラ（ラフネスの微細な揺らぎ）
-  for (let i = 0; i < 900; i++) {
-    const v = wr + (Math.random() - 0.5) * 50;
+  for (let i = 0; i < 900 * height / size; i++) {
+    const v = wr + (rnd() - 0.5) * 50;
     ctx.fillStyle = `rgb(0, ${Math.max(0, Math.min(255, v)) | 0}, ${wm})`;
-    ctx.fillRect(Math.random() * size, Math.random() * size, 1 + Math.random() * 3, 3 + Math.random() * 14);
+    ctx.fillRect(rnd() * size, rnd() * height, 1 + rnd() * 3, 3 + rnd() * 14);
   }
   for (const [x, y, w, h] of glassRects) {
-    ctx.fillStyle = `rgb(0, ${22 + (Math.random() * 26) | 0}, 235)`;
+    ctx.fillStyle = `rgb(0, ${22 + (rnd() * 26) | 0}, 235)`;
     ctx.fillRect(x, y, w, h);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.anisotropy = 8;
   return tex;
+}
+
+// 材質ごとに決まった並びを作る擬似乱数（Math.random の列を消費しない）
+export function seededRandom(seedText) {
+  let h = 2166136261;
+  for (let i = 0; i < seedText.length; i++) h = Math.imul(h ^ seedText.charCodeAt(i), 16777619);
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 export function finishFacadeTexture(canvas, repeat = false) {

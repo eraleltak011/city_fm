@@ -69,7 +69,7 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
   const trimMats = [sharedMat.neonPink, sharedMat.neonCyan, sharedMat.neonAmber, sharedMat.neonMint,
     sharedMat.neonRed, sharedMat.neonWhite, sharedMat.neonBlue];
   // 既存の賑やかな棟の一部は装飾を金属・コンクリートにして目を休める。
-  const neonTrimCol = (i + (side > 0 ? 1 : 0)) % 3 === 0
+  const neonTrimCol = (i + (side > 0 ? 1 : 0)) % 2 === 0
     ? sharedMat.silverMetal : trimMats[(i * 5 + (side > 0 ? 3 : 0)) % trimMats.length];
 
   // ジオメトリ結合用リスト（コンクリート構造体とスチールパーツをマージしてDraw call圧縮）
@@ -113,7 +113,7 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
     lower.position.set(0, podH + lowH / 2, 0);
     const upper = new THREE.Mesh(new THREE.BoxGeometry(roofW, upH, roofD), sMat);
     upper.position.set(0, podH + lowH + upH / 2, 0);
-    const midTrim = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.3, 0.32, fd + 0.3), neonTrimCol);
+    const midTrim = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.3, 0.32, fd + 0.3), sharedMat.parapetCap);
     midTrim.position.set(0, podH + lowH + 0.16, 0);
     addBoxToGeoList(concGeos, fw, 0.5, fd, 0, podH + lowH + 0.25, 0);
     fg.add(lower, upper, midTrim);

@@ -1,6 +1,6 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
-import { addRooftopSilhouette } from '../../../modelDetails.js';
+import { addRooftopSilhouette, facadeGrid, addFacadeRelief2 } from '../../../modelDetails.js';
 
 export function buildOfficeFactory(ctx) {
   const {
@@ -41,9 +41,27 @@ export function buildOfficeFactory(ctx) {
     // 道路側の1F店舗のショーウィンドウ（間口ごとに区切る）
     const shopGeos = [];
     for (let z = -d / 2 + 1.6; z < d / 2 - 1; z += 3.4) addBoxToGeoList(shopGeos, 0.1, 2.2, 2.6, -side * (w * 0.49 + 0.05), 1.5, z + 1.3);
-    g.add(new THREE.Mesh(mergeGeos(shopGeos), warmWinMat));
     addBoxToGeoList(concGeos, w + 1.4, 0.4, d + 0.6, 0, 3.7, 0);
     addBoxToGeoList(snowGeos, w + 1.4, 0.22, d + 0.6, 0, 4.0, 0);
+    // 道路側の外壁：縦のフィン（マリオン）と角の柱、数階ごとの水平の庇。窓の面に奥行きを付ける。
+    // 柱間・階高は窓テクスチャに合わせる（フィンが窓の真ん中に来ないように）
+    const faceX = -side * (w / 2 + 0.16);
+    const grid = facadeGrid(facade);
+    addFacadeRelief2({ fins: concGeos, corners: concGeos }, {
+      w, d, y0: 3.6, y1: 3.6 + h, faces: [[-side, 0], [0, 1], [0, -1]], bay: grid.bay, floor: grid.floor,
+      finDepth: 0.36, finW: 0.3, cornerSize: 0.9
+    });
+    const ledgeStep = grid.floor * 3;
+    for (let y = Math.ceil((3.6 + 6) / ledgeStep) * ledgeStep; y < h + 3.6 - 2; y += ledgeStep) {
+      addBoxToGeoList(concGeos, 0.55, 0.3, d + 0.4, faceX - side * 0.1, y + 0.3, 0);
+      addBoxToGeoList(snowGeos, 0.5, 0.12, d + 0.3, faceX - side * 0.1, y + 0.5, 0);
+    }
+    // ロビーの柱と回転扉の風除室
+    for (let z = -d / 2 + 0.4; z <= d / 2 - 0.3; z += d / 4) addBoxToGeoList(concGeos, 0.45, 3.4, 0.45, -side * (w / 2 + 0.2), 1.7, z);
+    addBoxToGeoList(concGeos, 1.0, 2.9, 3.2, -side * (w / 2 + 0.5), 1.45, -d * 0.18);
+    addBoxToGeoList(snowGeos, 1.2, 0.16, 3.4, -side * (w / 2 + 0.5), 2.98, -d * 0.18);
+    addBoxToGeoList(shopGeos, 0.08, 2.2, 2.0, -side * (w / 2 + 1.02), 1.2, -d * 0.18);
+    g.add(new THREE.Mesh(mergeGeos(shopGeos), warmWinMat));
     // 屋上パラペット＋積雪＋機械室
     const roofY = h + 3.6;
     addBoxToGeoList(concGeos, w + 0.3, 0.8, d + 0.3, 0, roofY + 0.4, 0);
