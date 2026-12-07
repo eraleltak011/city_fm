@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { FILTER_CONFIG, FILTER_ORDER } from './filters.js';
 import { CONFIG, MOODS, BAND_CONFIG } from './config.js';
 import { state, showToast } from './state.js';
-import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect } from './graphics.js';
+import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect, mobileRendererEnabled, getRenderQualityMode, setRenderQuality } from './graphics.js';
 import { updateSkyTexture, updateCelestial, waterPlane, roadMat, retroSun } from './environment.js';
 import { bayshoreGroup, bayshorePedestrians } from './bayshore.js';
 import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
@@ -266,6 +266,19 @@ export function applyLocation(locKey, withTransition = false) {
 
 // DOMイベント登録
 export function initControls() {
+  const qualityButtons = document.querySelectorAll('[data-render-quality]');
+  const syncQuality = () => qualityButtons.forEach(button => {
+    const active = button.dataset.renderQuality === getRenderQualityMode();
+    button.classList.toggle('pill-active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  document.querySelectorAll('[data-mobile-quality-panel]').forEach(panel => { panel.hidden = !mobileRendererEnabled; });
+  qualityButtons.forEach(button => button.addEventListener('click', () => {
+    setRenderQuality(button.dataset.renderQuality);
+    syncQuality();
+    showToast(`描画品質: ${button.textContent.trim()}`);
+  }));
+  syncQuality();
   document.querySelectorAll('.loc-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const targetLoc = btn.dataset.location;
