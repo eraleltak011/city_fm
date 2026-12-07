@@ -48,9 +48,9 @@ export function buildSkyline() {
 
   // 遠景専用のマテリアル（近景と共有すると曲率が掛かってしまうので専用に作る）
   const towerMats = [
-    createOfficeTowerMaterial('#9fd4ff'),
-    createOfficeTowerMaterial('#ff9ad8'),
-    createBayshoreBuildingMaterial('#7ae7ff')
+    createOfficeTowerMaterial('#9fd4ff', { scale: 1.8 }),
+    createOfficeTowerMaterial('#ff9ad8', { scale: 1.8 }),
+    createBayshoreBuildingMaterial('#7ae7ff', { scale: 1.8 })
   ];
   // 遠い街明かりは霞に沈みすぎないよう霧を切る（暗い躯体は空に黒く抜けるシルエットになる）
   towerMats.forEach(m => { m.emissiveIntensity = 1.05; m.fog = false; });

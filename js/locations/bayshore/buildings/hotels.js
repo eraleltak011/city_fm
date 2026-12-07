@@ -1,6 +1,6 @@
 // 生成は build…() の呼び出し時だけ（読み込み時には何も作らない）。元の bayshore.js から行範囲ごとに移した。
 import * as THREE from 'three';
-import { roundedBox, addFacadeRelief, mergeStaticGroup } from '../../../modelDetails.js';
+import { roundedBox, addFacadeRelief, mergeStaticGroup, facadeGrid, addFacadeRelief2 } from '../../../modelDetails.js';
 import {
   sharedMat,
   createSignTexture,
@@ -51,10 +51,10 @@ export function buildHotels({ group }) {
 
     // 2. 中層メインタワー
     const midH = (totalH - podH) * 0.65;
-    addFacadeRelief(concGeos, steelGeos, w, d, podH - 2 + midH, 1, i);
+    addFacadeRelief(concGeos, steelGeos, w, d, podH - 2 + midH, 1, i, false);
     const midMesh = new THREE.Mesh(roundedBox(w, midH, d, 0.08), bMat);
     midMesh.position.y = podH - 2 + midH / 2;
-    const midTrim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.35, 0.4, d + 0.35), neonAccent);
+    const midTrim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.35, 0.4, d + 0.35), sharedMat.parapetCap); // 段の見切りは金属
     midTrim.position.y = podH - 2 + midH;
     g.add(midMesh, midTrim);
 
@@ -66,7 +66,8 @@ export function buildHotels({ group }) {
     const railX = -w / 2 - slabSlabWidth + 0.05;
 
     for (let fl = 1; fl < numMidFloors; fl++) {
-      const fy = podH - 2 + fl * floorHeight;
+      // 窓テクスチャの階（地面から 3.2m ごと）にスラブをそろえる
+      const fy = Math.ceil((podH - 2) / floorHeight) * floorHeight + (fl - 1) * floorHeight;
       // 張り出しバルコニースラブ床板
       addBoxToGeoList(concGeos, slabSlabWidth, 0.22, d + 0.2, slabX, fy, 0);
       // バルコニー手すり壁
@@ -83,32 +84,24 @@ export function buildHotels({ group }) {
     const topD = d * 0.82;
     const topMesh = new THREE.Mesh(roundedBox(topW, topH, topD, 0.08), bMat);
     topMesh.position.y = podH - 2 + midH + topH / 2;
-    const topTrim = new THREE.Mesh(new THREE.BoxGeometry(topW + 0.35, 0.4, topD + 0.35), i % 2 === 0 ? sharedMat.neonCyan : sharedMat.neonPink);
+    // 頂部の光る縁取りは3棟に1棟だけ
+    const topTrim = new THREE.Mesh(new THREE.BoxGeometry(topW + 0.35, 0.4, topD + 0.35), i % 3 === 0 ? neonAccent : sharedMat.parapetCap);
     topTrim.position.y = podH - 2 + midH + topH;
     g.add(topMesh, topTrim);
 
-    // Recessed curtain-wall lines make the hotel facade read as floors and bays,
-    // while keeping the added geometry in one shared-material batch.
-    const facadeX = -w / 2 - 0.09;
-    const facadeHeight = midH + topH;
-    const facadeCenterY = podH - 2 + facadeHeight / 2;
-    const mullionCount = Math.max(4, Math.floor(d / 2.8));
-    for (let mullion = 0; mullion <= mullionCount; mullion++) {
-      const z = -d / 2 + (d / mullionCount) * mullion;
-      addBoxToGeoList(steelGeos, 0.12, facadeHeight, 0.10, facadeX, facadeCenterY, z);
-    }
-    const facadeFloorCount = Math.floor(facadeHeight / floorHeight);
-    for (let floor = 1; floor < facadeFloorCount; floor++) {
-      const y = podH - 2 + (facadeHeight / facadeFloorCount) * floor;
-      addBoxToGeoList(steelGeos, d * 0.94, 0.075, 0.10, facadeX, y, 0, 0, Math.PI / 2, 0);
-    }
+    // 外壁の凹凸：窓の柱間に合わせたフィンと角の柱（前後の面）、道路側は上のバルコニーのスラブ
+    const grid = facadeGrid(bMat);
+    addFacadeRelief2({ fins: steelGeos, corners: concGeos }, {
+      w, d, y0: podH - 2, y1: podH - 2 + midH, faces: [[0, 1], [0, -1]], bay: grid.bay, floor: grid.floor,
+      finDepth: 0.3, finW: 0.18, cornerSize: 0.8
+    });
 
     // 上層セットバック階のスカイテラスバルコニー張り出し
     const numTopFloors = Math.floor(topH / floorHeight);
     const topSlabX = -topW / 2 - slabSlabWidth / 2;
     const topRailX = -topW / 2 - slabSlabWidth + 0.05;
     for (let fl = 1; fl < numTopFloors; fl++) {
-      const fy = podH - 2 + midH + fl * floorHeight;
+      const fy = Math.ceil((podH - 2 + midH) / floorHeight) * floorHeight + (fl - 1) * floorHeight;
       addBoxToGeoList(concGeos, slabSlabWidth, 0.22, topD + 0.2, topSlabX, fy, 0);
       addBoxToGeoList(concGeos, 0.1, 0.55, topD + 0.2, topRailX, fy + 0.35, 0);
     }
