@@ -1,13 +1,10 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { sharedMat, createSignTexture, makeHDRNeonMat, addBoxToGeoList } from '../../../materials.js';
+import { SAPPORO_SECTIONS } from '../../../sapporoSections.js';
 
 export function buildToyohiraRiver(ctx) {
   const {
-    sharedMat,
-    createSignTexture,
-    makeHDRNeonMat,
-    addBoxToGeoList,
-    SAPPORO_SECTIONS,
     sapporoLandmarkGroup,
     P,
     addMerged,

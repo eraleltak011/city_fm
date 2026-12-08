@@ -1,12 +1,9 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { sharedMat, aviationBeaconMat, addBoxToGeoList, addCylinderToGeoList } from '../../../materials.js';
 
 export function buildMoiwa(ctx) {
   const {
-    sharedMat,
-    aviationBeaconMat,
-    addBoxToGeoList,
-    addCylinderToGeoList,
     sapporoLandmarkGroup,
     addMerged,
     snowMat,

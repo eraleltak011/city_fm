@@ -1,12 +1,9 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { createSignTexture, createOnsenHotelMaterial, aviationBeaconMat, addBoxToGeoList } from '../../../materials.js';
 
 export function buildBayResort(ctx) {
   const {
-    createSignTexture,
-    createOnsenHotelMaterial,
-    aviationBeaconMat,
-    addBoxToGeoList,
     atamiLandmarkGroup,
     signPlane,
     addMerged,

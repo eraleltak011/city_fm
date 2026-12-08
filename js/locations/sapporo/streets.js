@@ -1,16 +1,12 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
 import { addRoadLight } from '../../roadGlow.js';
+import { CONFIG } from '../../config.js';
+import { sharedMat, createSignTexture, mergeGeos, addBoxToGeoList, addCylinderToGeoList } from '../../materials.js';
+import { SAPPORO_SECTIONS } from '../../sapporoSections.js';
 
 export function buildStreets(ctx) {
   const {
-    CONFIG,
-    sharedMat,
-    createSignTexture,
-    mergeGeos,
-    addBoxToGeoList,
-    addCylinderToGeoList,
-    SAPPORO_SECTIONS,
     snowMat,
     lampMat,
     sodiumLampMat,

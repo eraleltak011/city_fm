@@ -18,7 +18,7 @@
 | `footbridges.js` | 本線をまたぐ歩道橋（行き先の青看板・階段・桁下の照明）。周回距離の固定配置 |
 | `mobileLod.js` | スマホ向けの詳細度。遠いビル・交差点は本体と灯りだけを描き、遠い横道は省く（PCは常に全部描く） |
 | `buildings/signCatalog.js` | 袖看板の文言と配色（データのみ） |
-| `landmarks/index.js` | 周回距離に固定配置する区間景観の組み立てと配置更新（旧 `shinjukuLandmarks.js`） |
+| `landmarks/index.js` | 周回距離に固定配置する区間景観の組み立てと配置更新 |
 | `landmarks/eastShops.js` | 東口の紀伊國屋書店・新宿高野・新宿中村屋をモチーフにした沿道店舗 |
 | `landmarks/stationExits.js` | 新宿駅東口の駅舎と、東口・西口の地下入口（地面を切り抜かない階段風の景観） |
 | `landmarks/goldenGai.js` | ゴールデン街風の低層バー・3本の路地・袖看板 |
@@ -26,7 +26,7 @@
 | `landmarks/signAtlas.js` | 看板の文字アトラス（横丁・横道で共有する仕組み。材質1つで何十枚も描く） |
 | `landmarks/kabukicho.js` `godzilla.js` `vision.js` `towers.js` | 歌舞伎町アーチ（電球チェイス）・映画館とゴジラ（運転席へ斜めに振り向く向き、10秒周期で顎を開いて熱線、リムライト付きの肌）・角を回り込む3D猫ビジョン（描画も）・都庁・白い斜め格子のコクーン・時計と尖塔を持つドコモタワー |
 
-`js/shinjuku.js` と `js/shinjukuLandmarks.js` は互換窓口。既存の export 名を維持しているので、`main.js`・`controls.js` は変更不要。
+`js/cities.js` が起動時に `createShinjuku()` を1回だけ呼ぶ。`main.js`・`controls.js` は `cities.shinjuku` の共通の窓口（`group`・`update`・`applyMood` など）だけを使う。
 
 中央公園は新宿駅西口の駅舎とバス乗り場（1480m・左）に置き換えた。
 駅東口（2460m・右）、西口地下入口（2310m・左）、東口地下入口（2350m・右）、

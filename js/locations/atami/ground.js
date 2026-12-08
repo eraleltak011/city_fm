@@ -43,7 +43,7 @@ export function buildGround(ctx) {
     atamiGroup.add(rail);
   });
 
-  // 海側の地形（プロムナード・砂浜・断崖・消波ブロック）は区間ごとに atamiTerrain.js で周回位置固定
+  // 海側の地形（プロムナード・砂浜・断崖・消波ブロック）は区間ごとに terrain/ で周回位置固定
   atamiGroup.add(atamiTerrainGroup);
   atamiGroup.add(atamiLandmarkGroup);
 

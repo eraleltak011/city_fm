@@ -29,10 +29,9 @@ npm run verify:session      # 長時間走行の検証
 
 | ファイル | 中身 |
 | --- | --- |
-| [`GEMINI.md`](GEMINI.md) | 設計方針（ループ内の割り当て禁止・ジオメトリ結合など）とモジュール構成。AIエージェント向けの規約もここ |
+| [`CLAUDE.md`](CLAUDE.md) | 設計方針（ループ内の割り当て禁止・ジオメトリ結合など）とモジュール構成。AIエージェント向けの規約もここ |
 | [`docs/changelog.md`](docs/changelog.md) | これまでの作業ログ |
 | [`docs/improvement-roadmap.md`](docs/improvement-roadmap.md) | 性能の実測と今後の改善 |
-| [`docs/city-refactor-plan.md`](docs/city-refactor-plan.md) | 街ごとのモジュール分割の計画 |
 | `js/locations/<街>/README.md` | 各街の構成と、建物・ランドマークの足し方 |
 | [`js/materials/README.md`](js/materials/README.md) | 共有の材質・テクスチャ |
 | [`js/rendering/README.md`](js/rendering/README.md) | スマホ用の描画経路 |

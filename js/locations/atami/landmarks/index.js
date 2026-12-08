@@ -4,12 +4,9 @@ import { buildNewAkao } from './newAkao.js';
 import { buildMoonTerrace } from './moonTerrace.js';
 import { buildBayResort } from './bayResort.js';
 import { buildNishikigauraTunnel } from './nishikigauraTunnel.js';
+import { atamiCourse, ATAMI_LANDMARK_POS } from '../../../atamiSections.js';
 
 export function buildAtamiLandmarks(ctx) {
-  const {
-    atamiCourse,
-    ATAMI_LANDMARK_POS,
-  } = ctx;
   Object.assign(ctx, buildLandmarkContext(ctx));
   const { atamiLandmarkGroup } = ctx;
   const { newAkao } = buildNewAkao(ctx);

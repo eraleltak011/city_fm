@@ -23,14 +23,14 @@
 | `landmarks/lighthouse.js` | 芝浦ループ沖の小さな灯台 |
 | `streetscape/index.js` | 運転席から見える芝浦・台場・青海・有明・湾岸線の沿道施設 |
 | `streetscape/buoys.js` | 左の海に点在する航路標識（2種類のInstancedMesh） |
-| `landmarks/index.js` | 区間専用ランドマークの組み立てと配置更新（旧 `bayshoreLandmarks.js`） |
+| `landmarks/index.js` | 区間専用ランドマークの組み立てと配置更新 |
 | `landmarks/tunnel.js` | 東京港トンネル（`TUNNEL_START` などの定数・`tunnelFx` への登録・ペースメーカーライト） |
 | `landmarks/warehouseDisco.js` `conventionHall.js` `containerTerminal.js` | 芝浦の倉庫ディスコ（レーザー）・有明のコンベンションホール・湾岸線のコンテナターミナル |
 | `landmarks/common.js` | 区間ランドマークの補助（`addMerged`・`signPlane`） |
-| `road/index.js` | 道路形式の区間別構造の組み立てと配置更新（旧 `bayshoreRoad.js`） |
+| `road/index.js` | 道路形式の区間別構造の組み立てと配置更新 |
 | `road/ground.js` `loopWall.js` `approachPlane.js` | 地上区間の地盤・歩道・街路樹・街灯／芝浦ループの遮音壁と矢羽根／湾岸線の低空進入機 |
 | `road/common.js` | Z分割密度・水面の高さ・同じ道路形式の区間の連結 |
-| `skyline.js` | 対岸の東京スカイラインとサーチライト（旧 `bayshoreSkyline.js`） |
+| `skyline.js` | 対岸の東京スカイラインとサーチライト |
 | `streets/index.js` | 地上区間（台場〜有明）の街路の組み立てと配置更新（新宿の街路を参考にした追加） |
 | `streets/layout.js` | 交差点・デッキの周回位置、ホテルの退避幅、ガントリー・街路樹の退避判定 `nearBayshoreStreet`（データと純粋関数のみ） |
 | `streets/intersections.js` | 信号交差点（右へ伸びるT字路・横断歩道・3灯と歩行者信号・青い交差点名看板・横道の店並みと突き当たりの看板ビル） |
@@ -38,18 +38,16 @@
 | `streets/pedestrians.js` | 右歩道と左プロムナードの歩行者（地上区間だけ表示。傘は `controls.js` の `applyMood` が開閉） |
 | `skylineBatches.js` | 対岸ビル群を2区画・材質単位に結合し、GPUオフセットと動的な描画範囲を更新 |
 
-`js/bayshore.js`・`js/bayshoreLandmarks.js`・`js/bayshoreRoad.js`・`js/bayshoreSkyline.js` は互換窓口。既存の export 名を維持しているので、`main.js`・`controls.js` は変更不要。
+`js/cities.js` が起動時に `createBayshore()` を1回だけ呼ぶ。`main.js`・`controls.js` は `cities.bayshore` の共通の窓口（`group`・`update`・`noCurveMeshes` など）だけを使う。
 
 ### 組み立ての順
 
-元のファイルの評価順をそのまま守る。`js/bayshore.js` が下の3つを import するので、
+`index.js` の `buildBayshore()` は次の順に組み立てる（生成順・乱数の消費順）。
 
-1. `js/bayshoreLandmarks.js` → 区間専用ランドマーク（ここで東京港トンネルを `tunnelFx` に登録する）
-2. `js/bayshoreRoad.js` → 道路形式の構造
-3. `js/bayshoreSkyline.js` → 遠景スカイライン
-4. `js/bayshore.js` → 街のルート Group（上の3つを スカイライン → 区間ランドマーク → 道路 の順に入れる）→ 街本体
-
-の順に組み立てる。互換窓口は、依存モジュールの評価順を変えないよう元の import を残している。
+1. `landmarks/index.js` → 区間専用ランドマーク（ここで東京港トンネルを `tunnelFx` に登録する）
+2. `road/index.js` → 道路形式の構造
+3. `skyline.js` → 遠景スカイライン
+4. 街のルート Group（上の3つを スカイライン → 区間ランドマーク → 道路 の順に入れる）→ 街本体
 
 ## 建物・ランドマークを足す手順
 

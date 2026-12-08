@@ -1,7 +1,7 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
 import { showDistrictTitle } from '../../districtGrade.js';
-import { isMobileDevice } from '../../config.js';
+import { isMobileDevice, CONFIG } from '../../config.js';
 import { buildAtamiMaterials } from './materials.js';
 import { buildHillsideProfile } from './hillside.js';
 import { buildGround } from './ground.js';
@@ -22,22 +22,18 @@ import { buildIsaribi } from './sea/isaribi.js';
 import { buildMoonRoad } from './sea/moonRoad.js';
 import { buildAtamiDaylight } from './daylight.js';
 import { buildShoreLife } from './shoreLife.js';
+import { buildAtamiTerrain } from './terrain/index.js';
+import { buildAtamiLandmarks } from './landmarks/index.js';
+import { scene, camera } from '../../graphics.js';
+import { retroSun } from '../../environment.js';
+import { state, showToast } from '../../state.js';
+import { atamiCourse, ATAMI_SECTIONS, ATAMI_LANDMARK_POS } from '../../atamiSections.js';
 
-export function buildAtami(ctx) {
-  const {
-    CONFIG,
-    scene,
-    camera,
-    retroSun,
-    state,
-    showToast,
-    atamiCourse,
-    ATAMI_SECTIONS,
-    ATAMI_LANDMARK_POS,
-    updateAtamiTerrain,
-    surfFoamMat,
-    updateAtamiLandmarks,
-  } = ctx;
+function buildAtami() {
+  // 海側の地形 → 区間ランドマーク（錦ヶ浦トンネルの tunnelFx への登録もここ）→ 街の本体の順に作る
+  const { atamiTerrainGroup, surfFoamMat, setAtamiWet, updateAtamiTerrain } = buildAtamiTerrain({});
+  const { atamiLandmarkGroup, updateAtamiLandmarks } = buildAtamiLandmarks({});
+  const ctx = { atamiTerrainGroup, surfFoamMat, atamiLandmarkGroup };
   const atamiGroup = new THREE.Group();
   atamiGroup.visible = false;
   scene.add(atamiGroup);
@@ -71,9 +67,6 @@ export function buildAtami(ctx) {
   const setAtamiDaylight = buildAtamiDaylight({ atamiGroup, surfFoamMat });
 
   let currentSectionIndex = -1;
-  function getAtamiSectionLabel() {
-    return ATAMI_SECTIONS[atamiCourse.sectionIndexAt(state.lapDistance)].label;
-  }
 
   function updateAtami(dt, elapsed, dz) {
     const lapD = state.lapDistance;
@@ -216,23 +209,18 @@ export function buildAtami(ctx) {
     }
   }
 
+  return { atamiGroup, atamiMoonRoad, updateAtami, setAtamiDaylight, setAtamiWet };
+}
+
+// 街の窓口（js/cities.js の4都市で共通の形）
+export function createAtami() {
+  const city = buildAtami();
   return {
-    atamiGroup,
-    atamiLamps,
-    atamiPalms,
-    omiyaPine,
-    atamiBuildings,
-    atamiSteams,
-    castleHill,
-    ropewayGondola,
-    breakwater,
-    atamiYachts,
-    hatsushima,
-    hatsushimaBeacon,
-    atamiIsaribi,
-    atamiMoonRoad,
-    getAtamiSectionLabel,
-    updateAtami,
-    setAtamiDaylight,
+    group: city.atamiGroup,
+    // 月の道（曲率シェーダーの対象外。ムードで色を変える）
+    moonRoad: city.atamiMoonRoad,
+    setDaylight: city.setAtamiDaylight,
+    applyMood(m) { city.setAtamiWet(m.showRain); },
+    update(dt, elapsed, dz) { city.updateAtami(dt, elapsed, dz); }
   };
 }
