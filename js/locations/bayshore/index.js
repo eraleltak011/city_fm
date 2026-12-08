@@ -11,7 +11,7 @@ import { showDistrictTitle } from '../../districtGrade.js';
 import { scene } from '../../graphics.js';
 import { waterPlane } from '../../environment.js';
 import { getTunnelProgress } from '../../tunnelFx.js';
-import { state, showToast } from '../../state.js';
+import { state } from '../../state.js';
 import { BAYSHORE_SECTIONS, LANDMARK_COURSE_POS, sectionIndexAt, placeOnCourse } from '../../bayshoreSections.js';
 import { buildViaduct } from './viaduct.js';
 import { buildGantries, updateGantries } from './gantries.js';

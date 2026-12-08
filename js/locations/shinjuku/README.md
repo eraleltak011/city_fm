@@ -9,7 +9,7 @@
 | `index.js` | 街の組み立て `buildShinjuku()`（呼び出し順＝生成順）と毎フレーム更新 `updateShinjuku()` |
 | `materials.js` | 新宿固有の材質（区間景観の灯り・伊勢丹/神社/横丁の材質・交差点の材質） |
 | `streets.js` | 歩道テクスチャ・地盤・街区歩道・交差点（信号・郵便ポスト・電話ボックス・青看板）、ループ配置 `wrapStreetZ` |
-| `pedestrians.js` | 歩道の歩行者（傘は `controls.js` の `applyMood` が開閉） |
+| `pedestrians.js` | 歩道の歩行者（傘は `sceneSettings.js` の `applyMood` が開閉） |
 | `buildings/index.js` | 沿道ビルのスロット配置と表示の出し分け（区間・駅・高架・ランドマークの退避） |
 | `buildings/commercial.js` | 手前の雑居ビル。5つの形（標準・セットバック・袖看板タワー・低層＋屋上看板・ペンシル）をスロット番号で回し、屋上ネオンも7色から選ぶ |
 | `buildings/office.js` | 中景のオフィスビル。4種の頂部（屋上設備・尖塔・段差・光る枠）と寸法・帯色を変える |
@@ -26,7 +26,7 @@
 | `landmarks/signAtlas.js` | 看板の文字アトラス（横丁・横道で共有する仕組み。材質1つで何十枚も描く） |
 | `landmarks/kabukicho.js` `godzilla.js` `vision.js` `towers.js` | 歌舞伎町アーチ（電球チェイス）・映画館とゴジラ（運転席へ斜めに振り向く向き、10秒周期で顎を開いて熱線、リムライト付きの肌）・角を回り込む3D猫ビジョン（描画も）・都庁・白い斜め格子のコクーン・時計と尖塔を持つドコモタワー |
 
-`js/cities.js` が起動時に `createShinjuku()` を1回だけ呼ぶ。`main.js`・`controls.js` は `cities.shinjuku` の共通の窓口（`group`・`update`・`applyMood` など）だけを使う。
+`js/cities.js` が起動時に `createShinjuku()` を1回だけ呼ぶ。`main.js`・`sceneSettings.js` は `cities.shinjuku` の共通の窓口（`group`・`update`・`applyMood` など）だけを使う。
 
 中央公園は新宿駅西口の駅舎とバス乗り場（1480m・左）に置き換えた。
 駅東口（2460m・右）、西口地下入口（2310m・左）、東口地下入口（2350m・右）、

@@ -26,7 +26,7 @@ import { buildAtamiTerrain } from './terrain/index.js';
 import { buildAtamiLandmarks } from './landmarks/index.js';
 import { scene, camera } from '../../graphics.js';
 import { retroSun } from '../../environment.js';
-import { state, showToast } from '../../state.js';
+import { state } from '../../state.js';
 import { atamiCourse, ATAMI_SECTIONS, ATAMI_LANDMARK_POS } from '../../atamiSections.js';
 
 function buildAtami() {

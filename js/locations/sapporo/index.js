@@ -13,7 +13,7 @@ import { buildGinkgo } from './ginkgo.js';
 import { buildSapporoLandmarks } from './landmarks/index.js';
 import { CONFIG } from '../../config.js';
 import { scene } from '../../graphics.js';
-import { state, showToast } from '../../state.js';
+import { state } from '../../state.js';
 import { sapporoCourse, SAPPORO_SECTIONS, SAPPORO_LANDMARK_POS } from '../../sapporoSections.js';
 
 
