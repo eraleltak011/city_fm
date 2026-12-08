@@ -1,8 +1,9 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { makeHDRNeonMat, mergeGeos } from '../../../materials.js';
+import { SAPPORO_LANDMARK_POS } from '../../../sapporoSections.js';
 
 export function buildLandmarkContext(ctx) {
-  const { makeHDRNeonMat, mergeGeos, SAPPORO_LANDMARK_POS } = ctx;
   const sapporoLandmarkGroup = new THREE.Group();
   const P = SAPPORO_LANDMARK_POS;
 

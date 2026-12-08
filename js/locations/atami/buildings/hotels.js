@@ -1,17 +1,10 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
-import { addRooftopSilhouette, facadeGrid } from '../../../modelDetails.js';
+import { addRooftopSilhouette, facadeGrid, roundedBox, addFacadeRelief } from '../../../modelDetails.js';
+import { sharedMat, createSignTexture, makeHDRNeonMat, aviationBeaconMat, mergeGeos, addBoxToGeoList } from '../../../materials.js';
 
 export function buildHotelFactory(ctx) {
   const {
-    roundedBox,
-    addFacadeRelief,
-    sharedMat,
-    createSignTexture,
-    makeHDRNeonMat,
-    aviationBeaconMat,
-    mergeGeos,
-    addBoxToGeoList,
     atamiMat,
     lobbyGlassMat,
     atamiHotelMats,

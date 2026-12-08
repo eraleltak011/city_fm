@@ -1,11 +1,8 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { createOnsenHotelMaterial, makeHDRNeonMat } from '../../materials.js';
 
 export function buildAtamiMaterials(ctx) {
-  const {
-    createOnsenHotelMaterial,
-    makeHDRNeonMat,
-  } = ctx;
   const atamiMat = {
     embankment: new THREE.MeshStandardMaterial({ color: 0x15141f, roughness: 0.88, metalness: 0.1 }),
     seawall: new THREE.MeshStandardMaterial({ color: 0x1d1c2a, roughness: 0.8, metalness: 0.12 }),

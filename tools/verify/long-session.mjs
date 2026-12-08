@@ -97,7 +97,7 @@ const state = namespace('js/state.js').state;
 const controls = namespace('js/controls.js');
 const config = namespace('js/config.js');
 const environment = namespace('js/environment.js');
-const shinjuku = namespace('js/shinjuku.js');
+const shinjuku = namespace('js/cities.js').cities.shinjuku.vision;
 
 const boot = main.namespace.startRendering();
 let booted = false;

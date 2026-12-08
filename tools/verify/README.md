@@ -71,11 +71,12 @@ npm run verify:run                      # 作業ツリーを動かして保存�
 
 ## リファクタでファイルを移したら
 
-ハーネスがアプリから使うのは `graphics.js`（scene / renderer / camera）、`state.js`（state）、`controls.js`（applyLocation / applyMood / applyFilter）だけ。
+ハーネスがアプリから使うのは `graphics.js`（scene / renderer / camera）、`state.js`（state）、`controls.js`（applyLocation / applyMood / applyFilter。実体は `sceneSettings.js` で、`controls.js` が再公開している）だけ。
 場所が変わったら `lib/browser.mjs` の `APP_MODULES` を直す。基準側は古い場所のままなので、そのときは基準用と比較用で別のパスを渡せるようにする。
 
 ## 不一致が出たとき
 
 1. `report.md` の「シーンの状態」で、最初に違うオブジェクト・材質を見る。`id` だけがずれている場合は生成順の違い。
+   生成順が変わると走査順もずれて差分が大量に出る。そのときは `node tools/verify/equivalent.mjs` で、id・順番を除いた中身が一致するかを確かめる（画像の差0と合わせて合格とする）。
 2. `diffs/*.png` で画面上の場所を確認する。
 3. 同じコード同士でも不一致になる場合は、ハーネス側の問題（決定論化の漏れ）なので `docs/collab/log.md` で知らせる。

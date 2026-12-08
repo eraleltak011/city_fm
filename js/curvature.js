@@ -14,7 +14,6 @@ export const courseUniforms = {
 };
 
 export function computeCourseCurvature(lapProgress, locKey) {
-  const a = lapProgress * Math.PI * 2;
   if (locKey === 'bayshore') {
     // 湾岸お台場：セクション（芝浦ループ・レインボーブリッジ・青海S字…）駆動の曲率
     return computeBayshoreCurvature(lapProgress * BAYSHORE_LAP);

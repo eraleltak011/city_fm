@@ -1,10 +1,8 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { scene } from '../../../graphics.js';
 
 export function buildMoonRoad(ctx) {
-  const {
-    scene,
-  } = ctx;
   const moonRoadTex = (() => {
     const c = document.createElement('canvas');
     c.width = 256; c.height = 512;

@@ -9,7 +9,6 @@
 // =========================================================================
 import * as THREE from 'three';
 import { sharedMat, makeHDRNeonMat, addBoxToGeoList, mergeGeos, aviationBeaconMat } from '../../materials.js';
-import { skylineNoCurveMeshes } from '../../bayshoreSkyline.js';
 import { BAYSHORE_SECTIONS, sectionIndexAt, placeOnCourse } from '../../bayshoreSections.js';
 import { MOODS } from '../../config.js';
 import { state } from '../../state.js';
@@ -258,8 +257,7 @@ function buildGateBridge(group) {
   return { group: g, ship, boxes };
 }
 
-export function buildBayLife({ group }) {
-  const noCurve = skylineNoCurveMeshes;
+export function buildBayLife({ group, noCurveMeshes: noCurve }) {
   const planes = buildPlanes(group, noCurve);
   const fireworks = buildFireworks(group, noCurve);
   const bridge = buildBridgeBackdrop(group, noCurve);

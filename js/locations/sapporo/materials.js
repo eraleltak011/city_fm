@@ -1,13 +1,8 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { createBayshoreBuildingMaterial, createShinjukuCommercialMaterial, createOfficeTowerMaterial, makeHDRNeonMat } from '../../materials.js';
 
 export function buildSapporoMaterials(ctx) {
-  const {
-    createBayshoreBuildingMaterial,
-    createShinjukuCommercialMaterial,
-    createOfficeTowerMaterial,
-    makeHDRNeonMat,
-  } = ctx;
   const groundMat = new THREE.MeshStandardMaterial({ color: 0x6d7790, roughness: 0.92, metalness: 0.02, emissive: 0x151c2c, emissiveIntensity: 1.0 });
   const walkMat = new THREE.MeshStandardMaterial({ color: 0x9aa4bb, roughness: 0.8, metalness: 0.05, emissive: 0x1c2436, emissiveIntensity: 1.0 });
   const curbMat = new THREE.MeshStandardMaterial({ color: 0x5a6070, roughness: 0.7, metalness: 0.2 });

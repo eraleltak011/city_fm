@@ -2,9 +2,6 @@
 import * as THREE from 'three';
 
 export function buildTerrainContext(ctx) {
-  const {
-    makeHDRNeonMat,
-  } = ctx;
   const atamiTerrainGroup = new THREE.Group();
   const SEG_PER_M = 1 / 8;
   const runs = [];

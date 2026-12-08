@@ -32,13 +32,13 @@
 | `terrain/surfaces.js` | 砂浜と法枠のTexture/材質 |
 | `terrain/promenade.js`, `beach.js`, `cliff.js`, `coast.js` | 護岸、砂浜、断崖、消波ブロックのrun生成 |
 
-既存の `js/atamiTerrain.js` → `js/atamiLandmarks.js` → `js/atami.js` の評価順を保つ。それぞれを互換窓口とし、元の評価タイミングで対応する組み立て関数を1回だけ呼び、既存のexport名と参照を返す。地形・区間ランドマークは街本体のGroupより先に生成する。
+`js/cities.js` が起動時に `createAtami()` を1回だけ呼ぶ。`index.js` の `buildAtami()` は 海側の地形（`terrain/`）→ 区間ランドマーク（`landmarks/`）→ 街本体 の順に組み立てる（地形・区間ランドマークは街本体のGroupより先に生成する）。
 
 コース区間と周回位置は引き続き `js/atamiSections.js` に置く。`curvature.js` からも参照されるため、区間定義から街の生成処理をimportしない。
 
 ## 建物・ランドマークを追加する手順
 
-1. 適切なフォルダに `build…(ctx)` を定義する。トップレベルではThree.jsのオブジェクト・材質・テクスチャを生成せず、乱数も呼ばない。共有参照はctxで受け取る。
+1. 適切なフォルダに `build…(ctx)` を定義する。トップレベルではThree.jsのオブジェクト・材質・テクスチャを生成せず、乱数も呼ばない。共有の材質・関数（`js/materials.js`・`js/modelDetails.js`・`js/atamiSections.js` など）は直接 import し、熱海の中で作った材質やGroupはctxで受け取る。
 2. 配置位置を `js/atamiSections.js` へ定義し、該当するindexで周回配置と退避範囲を登録する。沿道の繰り返し配置は `buildings/slots.js` を編集する。
 3. 該当するindexの組み立て列にbuild呼び出しを追加し、結果を保持する。アニメーションを登録するときも既存の更新順を並べ替えない。
 4. 新機能や形状変更と、ファイル分割は別変更にする。分割中は既存の材質共有・生成順・計算式を維持する。
@@ -52,8 +52,8 @@
 
 - 沿道16棟は店・旅館・ホテルを混ぜて生成する。種類別にまとめない。その後に斜面ホテル9棟、民家クラスター24個を生成する。
 - 地形の生成順は護岸 → 砂浜 → 断崖 → 消波ブロック。内部の材質・一時オブジェクト・インスタンス行列の生成順も保つ。
-- `setAtamiWet` は地形の舗装材質を変更し、互換窓口から同じ関数を再exportする。
-- `atamiMoonRoad` は街Groupへ入れずscene直下に置く。`main.js` が同じ参照を曲率適用から除外し、`controls.js` がvisibleを制御する。
+- `setAtamiWet` は地形の舗装材質を変更する。`createAtami()` の `applyMood` から呼ばれる。
+- `atamiMoonRoad` は街Groupへ入れずscene直下に置く。`main.js` が `cities.atami.moonRoad` を曲率適用から除外し、`sceneSettings.js` がvisibleを制御する。
 - トンネルは既存 `createTunnel` を使い、`registerTunnel` を元と同じタイミングで1回呼ぶ。共有の生成器や演出は変更しない。
 - ループ物はZ加算方式。再入場でZ・標識・前回区間・船のvisibleをリセットしない。
 - ヨットの退避判定は再出現時だけ行う。初島は周回配置へ変更しない。湯けむりの非表示中の更新分岐も維持する。

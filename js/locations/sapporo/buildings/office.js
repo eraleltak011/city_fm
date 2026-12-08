@@ -1,14 +1,10 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
 import { addRooftopSilhouette, facadeGrid, addFacadeRelief2 } from '../../../modelDetails.js';
+import { createSignTexture, aviationBeaconMat, buildRooftopBillboard, mergeGeos, addBoxToGeoList } from '../../../materials.js';
 
 export function buildOfficeFactory(ctx) {
   const {
-    createSignTexture,
-    aviationBeaconMat,
-    buildRooftopBillboard,
-    mergeGeos,
-    addBoxToGeoList,
     snowMat,
     darkConc,
     warmWinMat,

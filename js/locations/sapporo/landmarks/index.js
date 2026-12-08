@@ -8,9 +8,9 @@ import { buildToyohiraRiver } from './toyohiraRiver.js';
 import { buildMoiwa } from './moiwa.js';
 import { buildAkarenga } from './akarenga.js';
 import { buildChimney } from './chimney.js';
+import { sapporoCourse } from '../../../sapporoSections.js';
 
 export function buildSapporoLandmarks(ctx) {
-  const { sapporoCourse } = ctx;
   Object.assign(ctx, buildLandmarkContext(ctx));
   const { sapporoLandmarkGroup, snowMat, P, sculptMat } = ctx;
   let lastClockText = '';

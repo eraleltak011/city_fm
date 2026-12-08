@@ -1,10 +1,9 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { sharedMat, addBoxToGeoList } from '../../../materials.js';
 
 export function buildWhiskyCorner(ctx) {
   const {
-    sharedMat,
-    addBoxToGeoList,
     sapporoLandmarkGroup,
     addMerged,
     makeCanvasTex,

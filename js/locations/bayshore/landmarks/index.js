@@ -1,11 +1,11 @@
 // =========================================================================
-// 湾岸お台場：セクション専用ランドマーク（旧 bayshoreLandmarks.js）の組み立てと更新
+// 湾岸お台場：セクション専用ランドマークの組み立てと更新
 //   S1 芝浦  : 倉庫ディスコ「WAREHOUSE 89」（夜空を薙ぐレーザー）
 //   S6 有明  : 逆ピラミッドのコンベンションホール
 //   S7 トンネル: 東京港トンネル（坑口・白タイル壁・ナトリウム灯・換気塔）
 //   S8 湾岸線: コンテナターミナル（ガントリークレーン＆コンテナ）
 // いずれも周回距離上の固定位置に置き、表示範囲外では visible=false。
-// buildSectionLandmarks() の呼び出し列がそのまま生成順。互換窓口 js/bayshoreLandmarks.js が1回だけ呼ぶ。
+// buildSectionLandmarks() の呼び出し列がそのまま生成順。createBayshore() が最初に1回だけ呼ぶ。
 // =========================================================================
 import * as THREE from 'three';
 import { LANDMARK_COURSE_POS, placeOnCourse } from '../../../bayshoreSections.js';

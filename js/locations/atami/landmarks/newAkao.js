@@ -1,16 +1,10 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
 import { addParkedCar } from '../../../vehicleParts.js';
+import { sharedMat, createSignTexture, createOnsenHotelMaterial, makeHDRNeonMat, aviationBeaconMat, mergeGeos, addBoxToGeoList } from '../../../materials.js';
 
 export function buildNewAkao(ctx) {
   const {
-    sharedMat,
-    createSignTexture,
-    createOnsenHotelMaterial,
-    makeHDRNeonMat,
-    aviationBeaconMat,
-    mergeGeos,
-    addBoxToGeoList,
     atamiLandmarkGroup,
     signPlane,
     addMerged,

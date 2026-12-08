@@ -1,5 +1,4 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
-import * as THREE from 'three';
 
 export function buildHillsideProfile(ctx) {
   const HILL_PROFILE = [

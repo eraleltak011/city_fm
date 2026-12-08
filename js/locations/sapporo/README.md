@@ -18,13 +18,13 @@
 | `landmarks/common.js` | ランドマークGroup・専用材質・梁やアップライトの生成補助 |
 | `landmarks/*.js` | テレビ塔・時計台・雪像・すすきの角・豊平川・藻岩山・庁舎・煙突 |
 
-既存の `js/sapporo.js` と `js/sapporoLandmarks.js` は互換窓口。既存export名・オブジェクト参照を維持し、同じ評価タイミングで組み立て関数を1回だけ呼ぶ。ランドマーク全体は、札幌本体のGroupより先に生成する。
+`js/cities.js` が起動時に `createSapporo()` を1回だけ呼ぶ。`index.js` の `buildSapporo()` は 区間ランドマーク（`landmarks/`。雪の材質 `snowMat` もここで作る）→ 札幌本体 の順に組み立てる。
 
 コース区間と周回位置は引き続き `js/sapporoSections.js` に置く。`curvature.js` が参照するため、このデータ定義から街の生成処理をimportしない。
 
 ## 建物・ランドマークを追加する手順
 
-1. `buildings/` または `landmarks/` に `build…(ctx)` を定義する。部品ファイルのトップレベルではThree.jsのオブジェクト・材質・テクスチャを生成せず、乱数も呼ばない。共有参照はctxから受け取る。
+1. `buildings/` または `landmarks/` に `build…(ctx)` を定義する。部品ファイルのトップレベルではThree.jsのオブジェクト・材質・テクスチャを生成せず、乱数も呼ばない。共有の材質・関数（`js/materials.js`・`js/sapporoSections.js` など）は直接 import し、札幌の中で作った材質やGroupはctxから受け取る。
 2. 周回固定のものは `js/sapporoSections.js` に位置を定義し、該当するindexで配置・退避範囲を登録する。スロットの新しい種類は `buildings/slots.js` と区間のleft/rightを対応させる。
 3. 該当するindexにbuild呼び出しを追加し、結果を保持する。専用アニメーションがあれば部品に定義し、indexから呼ぶ。既存の生成・更新呼び出しを並べ替えない。
 4. 追加機能とリファクタは別変更にする。分割だけの変更では新しいモデルや追加のThree.jsインスタンスを作らない。

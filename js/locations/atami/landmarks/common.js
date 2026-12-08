@@ -1,11 +1,8 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { makeHDRNeonMat, mergeGeos } from '../../../materials.js';
 
 export function buildLandmarkContext(ctx) {
-  const {
-    makeHDRNeonMat,
-    mergeGeos,
-  } = ctx;
   const atamiLandmarkGroup = new THREE.Group();
 
   function signPlane(tex, w, h, side = THREE.FrontSide) {

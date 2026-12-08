@@ -10,20 +10,17 @@ import { buildHouseFactory } from './buildings/houses.js';
 import { buildSlots } from './buildings/slots.js';
 import { buildIllumination } from './illumination.js';
 import { buildGinkgo } from './ginkgo.js';
+import { buildSapporoLandmarks } from './landmarks/index.js';
+import { CONFIG } from '../../config.js';
+import { scene } from '../../graphics.js';
+import { state } from '../../state.js';
+import { sapporoCourse, SAPPORO_SECTIONS, SAPPORO_LANDMARK_POS } from '../../sapporoSections.js';
 
 
-export function buildSapporo(ctx) {
-  const {
-    CONFIG,
-    scene,
-    state,
-    showToast,
-    sapporoCourse,
-    SAPPORO_SECTIONS,
-    SAPPORO_LANDMARK_POS,
-    sapporoLandmarkGroup,
-    updateSapporoLandmarks,
-  } = ctx;
+function buildSapporo() {
+  // 区間ランドマーク（雪の材質 snowMat もここで作る）→ 街の本体の順に作る
+  const { sapporoLandmarkGroup, snowMat, updateSapporoLandmarks } = buildSapporoLandmarks({});
+  const ctx = { snowMat };
   const sapporoGroup = new THREE.Group();
   sapporoGroup.visible = false;
   scene.add(sapporoGroup);
@@ -54,9 +51,6 @@ export function buildSapporo(ctx) {
   const { illumWarmMat, illumBlueMat } = ctx;
 
   let currentSectionIndex = -1;
-  function getSapporoSectionLabel() {
-    return SAPPORO_SECTIONS[sapporoCourse.sectionIndexAt(state.lapDistance)].label;
-  }
 
   function updateSapporo(dt, elapsed, dz) {
     const lapD = state.lapDistance;
@@ -141,5 +135,14 @@ export function buildSapporo(ctx) {
     }
   }
 
-  return { sapporoGroup, sapporoLamps, sapporoSlots, sapporoIllumTrees, sapporoIllumArches, sapporoGinkgos, getSapporoSectionLabel, updateSapporo };
+  return { sapporoGroup, updateSapporo };
+}
+
+// 街の窓口（js/cities.js の4都市で共通の形）
+export function createSapporo() {
+  const city = buildSapporo();
+  return {
+    group: city.sapporoGroup,
+    update(dt, elapsed, dz) { city.updateSapporo(dt, elapsed, dz); }
+  };
 }

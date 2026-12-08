@@ -56,8 +56,11 @@ function extractCommit(sha) {
   // 走行画面は cruise.html（index.html はタイトル画面）。古いコミットには無いので、あるときだけ含める
   const files = ['index.html', 'js', 'css'];
   try { execFileSync('git', ['cat-file', '-e', `${sha}:cruise.html`], { cwd: REPO, stdio: 'ignore' }); files.push('cruise.html'); } catch { /* 古いコミット */ }
-  const tar = execFileSync('git', ['archive', sha, ...files], { cwd: REPO });
-  execFileSync('tar', ['-x', '-C', dir], { input: tar });
+  // 出力が大きいので直接 tar にパイプする（execFileSync の既定バッファ 1MB を超える）
+  const tarPath = path.join(OUT, 'src', `${sha}.tar`);
+  execFileSync('git', ['archive', '-o', tarPath, sha, ...files], { cwd: REPO });
+  execFileSync('tar', ['-x', '-f', tarPath, '-C', dir]);
+  fs.rmSync(tarPath);
   return dir;
 }
 

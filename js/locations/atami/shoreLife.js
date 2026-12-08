@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { mergeGeos, addBoxToGeoList, addCylinderToGeoList } from '../../materials.js';
 
 // 小さな港と湯屋。運転席から低い位置で読める形を、材質ごとに結合する。
-export function buildShoreLife({ atamiGroup, atamiMat, shopWindowMat, mergeGeos, addBoxToGeoList, addCylinderToGeoList }) {
+export function buildShoreLife({ atamiGroup, atamiMat, shopWindowMat }) {
   const wood = new THREE.MeshStandardMaterial({ color: 0x514033, roughness: 0.95 });
   const roof = new THREE.MeshStandardMaterial({ color: 0x44484a, roughness: 0.85 });
   const canvas = new THREE.MeshStandardMaterial({ color: 0xc3b99d, roughness: 0.9 });
