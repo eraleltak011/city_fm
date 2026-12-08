@@ -33,7 +33,7 @@
 - `js/course.js`: セクション制コースの汎用ヘルパー（`makeCourse`：周回距離の正規化・区間判定・区間テーブル駆動の曲率・周回位置固定配置・同種区間の連結）。熱海・札幌が使う。
 - `js/tunnelBuilder.js`: 汎用トンネル生成（`createTunnel`：タイル／吹付けコンクリート、坑口、照明、ペースメーカーライト、岩山の坑門）。
 - `js/tunnelFx.js`: トンネル走行演出（画面オーバーレイ、ライティング、反響音、振動）。街側が `registerTunnel` で区間を登録する。
-- `js/vehicles.js`: 車のモデル（他車6車種：セダン、クーペ、タクシー、1BOX、80s高速バス、80s大型トラック。自車 `playerCar` はパールホワイトの80sクーペ）と、灯火・路面ライトプール・ホイールの共有材質。読み込み時に他車と自車を1回だけ作る。
+- `js/vehicles.js`: 車のモデル（車の下の接地の影は InstancedMesh 1つで `updateSpokes` が毎フレーム更新。他車6車種：セダン、クーペ、タクシー、1BOX、80s高速バス、80s大型トラック。自車 `playerCar` はパールホワイトの80sクーペ）と、灯火・路面ライトプール・ホイールの共有材質。読み込み時に他車と自車を1回だけ作る。
 - `js/traffic.js`: 他車と自車の走り。日本規格左側通行、ウインカー合図＋自然な巡航＆自律追越AI。自車はロービーム、ブレーキ灯・ウインカー、加減速のピッチと横加速度のロールをサスペンションのばねで表現（運転席視点では非表示）。車線変更は自車・他車とも「ウインカー先行→平滑化したハンドル目標に臨界減衰ばねで追従」のS字（約2秒）。
 - `js/driving.js`: 描画に依存しない追従・車線変更判断（速度はワールド座標のm/s）。
 - `js/roadGlow.js`: 路面の光。街灯の光だまりと、濡れた路面に縦へ伸びる映り込み（街灯・信号・新宿の袖看板・他車のテール／ヘッドライト）。部品側が `addRoadLight(obj, x, y, z, color, opts)` で登録し、全光源を InstancedMesh 2つ（描画コール2回）にまとめる。強さ・長さはムードの `roadGlow`（`config.js`）。
@@ -54,6 +54,7 @@
   - `surfaces.js`・`neon.js`・`signs.js`・`facade.js`: 表面テクスチャ、HDRネオン材質、ネオン看板・標識テクスチャ、ビル窓の共通補助（窓の明かりの点け消し `enableWindowLife` / `updateWindowLife` を含む）。
   - `facades/`: お台場のホテル・熱海の温泉ホテル・新宿の雑居ビル・西新宿のオフィスの窓材質。
   - `facadeMapping.js`: 窓テクスチャの**実寸貼り**（`applyFacadeMapping`）。オフィス・ホテル・温泉ホテルの材質は、箱の面ごとに1枚引き伸ばすのではなく、1タイル＝8柱間×12階を実寸で繰り返す（横は物体座標、高さはワールドの y）。窓の格子にそろえた凹凸は `modelDetails.js` の `facadeGrid` / `addFacadeRelief2` で置く。
+  - `massShade.js`: 建物の量感（のっぺり対策）。街のグループの Standard/Physical 材質の立った面だけに、接地の暗がり・高さのグラデーション（昼は上ほど明るく、夜は上ほど暗く）・夜の低層への照り返し（ムードの色）・縦の汚れ筋・建物ごとの色味のずれを掛ける。`main.js` が曲率より先に `applyMassShadeTo` を呼び、ムードは `setMassShadeMood`。窓は増やさない。
   - `fogScale.js`: 霧の効きを材質ごとに弱める（`applyFogScale(material, { value })`）。遠景のランドマーク（新宿の超高層・お台場の吊り橋の遠景）用。
   - `rooftopAds.js`: 80s大型ルーフトップ広告看板（テクスチャ・文言と配色・`buildRooftopBillboard`）。
 - `js/modelDetails.js`: 景観・人物・他車用の共有形状と材質（`roundedBox`, `modelMats`, `addFacadeRelief`、屋上の輪郭を崩す室外機・アンテナ `addRooftopSilhouette` 等）。初期化時に生成し、走行中には生成しない。

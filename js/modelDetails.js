@@ -62,9 +62,30 @@ export const modelMats = {
   displayLight: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd39b).multiplyScalar(1.5), toneMapped: false })
 };
 
+// 車の塗装：メタリックの「フロップ」（正面を向く面は明るく、斜めに逃げる面は暗く沈む）と、
+// 車体の下ほど暗くなる陰影で、単色の箱に見えないようにする（車体の座標の y を使う）。
+const PAINT_SHADE_VERT = `
+  vPaintY = position.y;`;
+const PAINT_SHADE_FRAG = `
+  {
+    float pFacing = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+    float pFlop = mix(0.42, 1.12, pow(pFacing, 0.65));
+    float pLow = mix(0.55, 1.0, smoothstep(0.25, 0.95, vPaintY));
+    diffuseColor.rgb *= pFlop * pLow;
+  }
+`;
+function addPaintShading(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = 'varying float vPaintY;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + PAINT_SHADE_VERT);
+    shader.fragmentShader = 'varying float vPaintY;\n' + shader.fragmentShader.replace('#include <lights_physical_fragment>', PAINT_SHADE_FRAG + '#include <lights_physical_fragment>');
+  };
+  material.customProgramCacheKey = () => 'vehicle_paint_v1';
+  return material;
+}
+
 export function createVehiclePaint(color) {
-  return new THREE.MeshPhysicalMaterial({ color, roughness: 0.28, metalness: 0.55,
-    clearcoat: 0.7, clearcoatRoughness: 0.2, envMapIntensity: 1.45 });
+  return addPaintShading(new THREE.MeshPhysicalMaterial({ color, roughness: 0.24, metalness: 0.6,
+    clearcoat: 0.85, clearcoatRoughness: 0.12, envMapIntensity: 1.6 }));
 }
 
 // 太い幹から複数の葉塊へ分かれたシルエット。低分割の形状を共有する。

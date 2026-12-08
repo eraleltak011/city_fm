@@ -50,6 +50,10 @@ import {
 } from './cockpit.js';
 import { initControls } from './controls.js';
 import { applyMood, applyLocation } from './sceneSettings.js';
+import { applyMassShadeTo } from './materials/massShade.js';
+
+// 建物の量感（接地の暗がり・高さのグラデーション・夜の照り返し・汚れ筋）。曲率より先に差し込む
+for (const key in cities) applyMassShadeTo(cities[key].group);
 
 // 空間曲率シェーダーの注入
 applyWorldCurvature(

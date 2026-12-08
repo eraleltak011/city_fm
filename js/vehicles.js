@@ -745,7 +745,50 @@ for (const [r, wheels] of spokeWheels) {
   spokeBatches.push({ mesh, wheels });
 }
 const _spokeMatrix = new THREE.Matrix4();
+
+// 接地の影：車の下の柔らかい暗がり（全車で InstancedMesh 1つ、描画1回）。浮いて見えないようにする
+const shadowCars = [...trafficCars, playerCar];
+const contactShadow = (() => {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.translate(32, 64);
+  ctx.scale(1, 2);
+  const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 32);
+  g.addColorStop(0, 'rgba(0, 0, 0, 1)');
+  g.addColorStop(0.55, 'rgba(0, 0, 0, 0.75)');
+  g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(-32, -32, 64, 64);
+  const geo = new THREE.PlaneGeometry(1, 1);
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0x000000, alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: 0.62,
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+  });
+  const mesh = new THREE.InstancedMesh(geo, mat, shadowCars.length);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1;
+  scene.add(mesh);
+  return mesh;
+})();
+const _shadowLocal = shadowCars.map(car => new THREE.Matrix4().compose(
+  new THREE.Vector3(0, 0.03, 0), new THREE.Quaternion(),
+  new THREE.Vector3(car.userData.width * 1.32, 1, car.userData.length * 1.14)
+));
+const _hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+function updateContactShadows() {
+  for (let i = 0; i < shadowCars.length; i++) {
+    const car = shadowCars[i];
+    if (!car.visible) contactShadow.setMatrixAt(i, _hidden);
+    else contactShadow.setMatrixAt(i, _spokeMatrix.multiplyMatrices(car.matrix, _shadowLocal[i]));
+  }
+  contactShadow.instanceMatrix.needsUpdate = true;
+}
+
 export function updateSpokes() {
+  updateContactShadows();
   for (let b = 0; b < spokeBatches.length; b++) {
     const { mesh, wheels } = spokeBatches[b];
     for (let i = 0; i < wheels.length; i++) {
