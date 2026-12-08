@@ -21,6 +21,7 @@ import { buildTowers } from './landmarks/towers.js';
 import { buildSideStreets, updateSideStreets } from './sideStreets.js';
 import { buildFootbridges, updateFootbridges } from './footbridges.js';
 import { MOBILE_LOD } from './mobileLod.js';
+import { buildStreetLife, updateStreetLife } from '../streetLife.js';
 
 // 超高層の遠景：都庁（＋西新宿の高層ビル群）・コクーン・通信塔は、手前 3,000m から街の奥に見せる。
 //   SKY_FAR より遠いあいだは SKY_FAR の位置に立たせ（遠くの山のようにほとんど動かない）、
@@ -78,7 +79,13 @@ function buildShinjuku() {
   const sideStreets = buildSideStreets(ctx);
   const footbridges = buildFootbridges(ctx);
 
-  return { group, landmarks, sidewalks, streets, kabukiArch, pedestrians, buildings, godzilla, vision, towers,
+  // 歩道ぞいの地上の明かり（自販機・置き看板・光だまり）。交差点の開口（周回位置 120m ごと）は避ける
+  const notCrossing = lap => Math.abs((((lap % 120) + 120) % 120) - 30) > 14;
+  const streetLife = buildStreetLife(ctx, [
+    { x: -16.2, boardX: -11.2, y: 0.31, side: -1, allow: notCrossing, seed: 1 },
+    { x: 16.2, boardX: 11.2, y: 0.31, side: 1, allow: notCrossing, seed: 2 }
+  ]);
+  return { group, landmarks, sidewalks, streets, kabukiArch, pedestrians, buildings, godzilla, vision, towers, streetLife,
     sideStreets, footbridges };
 }
 
@@ -98,6 +105,7 @@ function updateShinjuku(city, dt, elapsed, dz, beatEnergy, now) {
   // すべての街区歩道・建造物・交差点を同一基準（LOOP_DEPTH=480, WRAP_LIMIT=60）で完全同期ラップ
   // （交差点の滑りや街区とのズレ・干渉を完全排除し、交差点位置を街区に恒久固定）
   updateSidewalks(city.sidewalks.blocks, dz, WRAP_LIMIT);
+  updateStreetLife(city.streetLife, dz, lapD);
   updateRoadsideBuildings(city.buildings, dz, WRAP_LIMIT);
   updateIntersections(city.streets, elapsed, dz, WRAP_LIMIT);
   updateSideStreets(city.sideStreets, dz, WRAP_LIMIT);
@@ -141,6 +149,10 @@ export function createShinjuku() {
     vision: city.vision,
     // 区間ごとの空気の色（districtGrade）に使う区間名
     sectionKey: lapD => shinjukuSectionAt(lapD).key,
+    // 夜景（js/farCity.js・farTraffic.js・environment.js の空）：両側に高層の街、左奥に首都高
+    skyGlow: 1.2,
+    farSkyline: { sides: [-1, 1], near: 120, far: 430, minH: 35, maxH: 190, density: 1.2 },
+    farTraffic: { roads: [{ x: -88, y: 12 }, { x: 150, y: 0.7 }] },
     // 3Dビジョンを今の時刻で描き直す（起動時・エリア切替時）
     redrawVision() { updateVision(city, 0, 0); },
     applyMood(m) { city.sidewalks.sidewalkMat.roughness = m.showRain ? 0.14 : 0.55; },

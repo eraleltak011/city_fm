@@ -25,7 +25,11 @@
 - `js/rendering/`: スマホ用の描画経路（`mobile.js`：HDRターゲット1枚＋出力処理、`quality.js`：描画倍率の自動調整、`profile.js`：端末判定・比較用URL・画質の保存）。詳しくは `js/rendering/README.md`。
 - `js/session.js`: 走行ループ（`CruiseLoop`：画面のrAFに追従し、停止・復帰中は時刻を進めない）と周回位置（`advanceCourse`）。長時間走行でも履歴を溜めない。
 - `js/curvature.js`: コースのカーブ（X）と勾配・起伏（Y）の算出と頂点シェーダー曲率変形。
-- `js/environment.js`: スカイドーム、星空、レトロサン、反射水面、プロシージャル道路。
+- `js/environment.js`: スカイドーム（シェーダーの空：色の段・地平線の街明かり・下から照らされた夜の雲・ディザでバンディング防止。設定はムードの `skyGlow`・`clouds` 等と街の `skyGlow` 倍率）、星空、レトロサン、反射水面、プロシージャル道路。
+- `js/lightSprites.js`: 加算合成の光点スプライト（InstancedBufferGeometry 1枚・描画1回、曲率対応）。遠景の車の光・航空障害灯・道路の反射物で共用。
+- `js/farTraffic.js`: 遠くの車の光の流れ（同じ道路の先のテール／ヘッド、街の `farTraffic.roads` で横の道路）。
+- `js/farCity.js`: 遠景のビル群（InstancedMesh 1つ・窓はシェーダーで生成）と屋上の赤い航空障害灯の点滅。街の `farSkyline` で配置。
+- `js/roadStuds.js`: 道路鋲（キャッツアイ）と街の `roadReflectors` の視線誘導標。自車ライトの届く範囲だけ光る。
 - `js/course.js`: セクション制コースの汎用ヘルパー（`makeCourse`：周回距離の正規化・区間判定・区間テーブル駆動の曲率・周回位置固定配置・同種区間の連結）。熱海・札幌が使う。
 - `js/tunnelBuilder.js`: 汎用トンネル生成（`createTunnel`：タイル／吹付けコンクリート、坑口、照明、ペースメーカーライト、岩山の坑門）。
 - `js/tunnelFx.js`: トンネル走行演出（画面オーバーレイ、ライティング、反響音、振動）。街側が `registerTunnel` で区間を登録する。
@@ -39,6 +43,7 @@
 - `js/cockpit.js`: 運転席視点（右ハンドル車内リグ、ルームミラー後方レンダーターゲット、80sデジアナメーター、ステアリング、カーオーディオVFD、フロントガラスのシェードバンド＆雨粒）。カメラの子としてNDCレイアウトし、PC横長・スマホ縦長の両方に対応。
 - `js/districtGrade.js`: 区間の演出。区間に入ったときの大きなタイトル（英字の区間名＋日本語名）と、区間ごとの空気の色（霧・キーライトへ少しだけ混ぜる。基準は `applyLocationAtmosphere` の最後に `captureGradeBase` で記録）。
 - `js/locations/variety.js`: 沿道の「繰り返し崩し」の共通処理（輪の何回目か `passIndex`、乱数なしの `hash01`）。
+- `js/locations/streetLife.js`: 歩道ぞいの地上の明かり（光る自販機・置き看板・歩道の光だまり）。街が列（x・向き・`allow(lapD)`）を渡して `buildStreetLife` / `updateStreetLife` で使う。
 - `js/sceneSettings.js`: ムード・画面フィルター・エリアの切替（`applyMood`・`applyFilter`・`applyLocation`）。エリアごとの空気感（霧・海・ライトの色）とエリア切替のロード演出もここ。
 - `js/controls.js`: UIのイベント登録。UIトグルイベント（開閉・Zenモード時のボタン完全不活性化、視点ドラッグ時の誤タップ防止 `dragging-camera`）、速度スライダー、視点ドラッグ操作、エリア切替。
 
@@ -52,14 +57,14 @@
   - `fogScale.js`: 霧の効きを材質ごとに弱める（`applyFogScale(material, { value })`）。遠景のランドマーク（新宿の超高層・お台場の吊り橋の遠景）用。
   - `rooftopAds.js`: 80s大型ルーフトップ広告看板（テクスチャ・文言と配色・`buildRooftopBillboard`）。
 - `js/modelDetails.js`: 景観・人物・他車用の共有形状と材質（`roundedBox`, `modelMats`, `addFacadeRelief`、屋上の輪郭を崩す室外機・アンテナ `addRooftopSilhouette` 等）。初期化時に生成し、走行中には生成しない。
-- `js/pedestrianModels.js`・`js/vegetationGeometry.js`: 歩行者・樹木の形状。
+- `js/pedestrianModels.js`・`js/vegetationGeometry.js`: 歩行者（6つの型：スーツ・トレンチコート・OL・80sカジュアル・ボディコン・学ラン。服・髪型・持ち物を型で作り分け）・樹木の形状。
 - `js/vehicleParts.js`: 乗用車4車種（セダン・クーペ・タクシー・1BOX）の車体形状。側面輪郭の押し出しボディ＋絞り込んだキャビン＋灯火類を部位ごとのジオメトリ配列で返す（材質は持たない）。他車・自車と駐車車両（`addParkedCar`）で共用。
 
 ### 2.3 街（`js/locations/<街>/`）
 街ごとの景観は `js/locations/<街>/` にまとめ、各フォルダの `README.md` に構成と、建物・ランドマークの足し方を書いている。
 
 - **街の入口（`index.js`）**: `create<街>()` を export し、`js/cities.js` が1回だけ呼ぶ。中の `build<街>()` の呼び出し列がそのまま生成順（Object3D・材質・テクスチャの `id` 順、乱数の消費順）。区間ランドマーク・地形など街本体より先に作る部品も、ここで先に組み立てる。毎フレーム更新も、決まった順に部品の `update…` を呼ぶ。
-- **街の窓口の形**: `group`・`update(...)` は必須。必要な街だけ `sectionKey(lapD)`（区間ごとの空気の色）・`pedestrians`（雨で傘を開く）・`applyMood(mood)`（濡れた路面など）・`leave()`（ほかの街へ切替）・`noCurveMeshes`（曲率の対象外）を持つ。一覧は `js/cities.js` の先頭。
+- **街の窓口の形**: `group`・`update(...)` は必須。必要な街だけ `sectionKey(lapD)`（区間ごとの空気の色）・夜景の設定 `skyGlow`・`farSkyline`・`farTraffic`・`roadReflectors`・`pedestrians`（雨で傘を開く）・`applyMood(mood)`（濡れた路面など）・`leave()`（ほかの街へ切替）・`noCurveMeshes`（曲率の対象外）を持つ。一覧は `js/cities.js` の先頭。
 - **部品ファイル**: 読み込み時には何も生成しない（`new THREE.…`・`Math.random()` は関数の中だけ）。`build…(ctx)` で作って戻り値で返し、`update…(parts, …)` で動かす。親 Group は `ctx.group` で受け取る。共有の材質・関数（`js/materials.js` など）は ctx 経由でなく直接 import する。
 - **区間定義（`js/<街>Sections.js`）**: コース区間・曲率・ランドマークの周回位置。`curvature.js` も参照するため、ここから街の生成処理を import しない。
 

@@ -13,7 +13,7 @@ import { waterPlane } from '../../environment.js';
 import { getTunnelProgress } from '../../tunnelFx.js';
 import { state } from '../../state.js';
 import { BAYSHORE_SECTIONS, LANDMARK_COURSE_POS, sectionIndexAt, placeOnCourse } from '../../bayshoreSections.js';
-import { buildViaduct } from './viaduct.js';
+import { buildViaduct, updateViaduct } from './viaduct.js';
 import { buildGantries, updateGantries } from './gantries.js';
 import { buildRainbowBridge, updateRainbowLights } from './landmarks/rainbowBridge.js';
 import { buildMonorail, updateMonorail } from './monorail.js';
@@ -32,6 +32,8 @@ import { buildBayLife, updateBayLife } from './bayLife.js';
 import { buildSectionLandmarks, updateSectionLandmarks } from './landmarks/index.js';
 import { buildRoad, updateRoad } from './road/index.js';
 import { buildSkyline, updateSkyline } from './skyline.js';
+import { buildStreetLife, updateStreetLife } from '../streetLife.js';
+import { nearBayshoreStreet } from './streets/layout.js';
 
 function buildBayshore() {
   // 0. 区間ランドマーク（東京港トンネルの tunnelFx への登録もここ）→ 道路形式の構造 → 対岸のスカイライン
@@ -75,11 +77,15 @@ function buildBayshore() {
 
   // 7. 湾の上で動くもの・遠景（旅客機・花火・吊り橋の遠景・湾岸線のトラス橋とコンテナ船）
   const bayLife = buildBayLife(ctx);
+  // 8. 地上区間（台場〜有明）の右の歩道の明かり（自販機・置き看板・光だまり）。交差点・デッキの前後は避ける
+  const streetLife = buildStreetLife(ctx, [
+    { x: 14.2, boardX: 11.4, y: 0, side: 1, seed: 5, allow: lap => lap > 1560 && lap < 3040 && !nearBayshoreStreet(lap, 8) }
+  ]);
 
   return {
     group, skyline, landmarks, road,
     viaduct, gantries, bridge, monorail, hotels,
-    fuji, liberty, mecha, ferris, tower, boats, waterfront, streetscape, buoys, streets, bayLife
+    fuji, liberty, mecha, ferris, tower, boats, waterfront, streetscape, buoys, streets, bayLife, streetLife
   };
 }
 
@@ -90,6 +96,8 @@ let currentSectionIndex = -1;
 function updateBayshore(city, dt, elapsed, dz) {
   updateGantries(city.gantries, dz, state.lapDistance);
   const lapD = state.lapDistance;
+  updateStreetLife(city.streetLife, dz, lapD);
+  updateViaduct(city.viaduct, dz);
 
   // ランドマーク：周回距離上の固定位置に配置（1周で1回だけ登場）
   placeOnCourse(city.bridge.bridges[0], LANDMARK_COURSE_POS.bridge, lapD, 100);
@@ -140,6 +148,10 @@ export function createBayshore() {
     pedestrians: city.streets.pedestrians.people,
     // 区間ごとの空気の色（districtGrade）に使う区間名
     sectionKey: lapD => BAYSHORE_SECTIONS[sectionIndexAt(lapD)].key,
+    // 夜景（js/farCity.js・farTraffic.js・environment.js の空）：右の埋立地の奥に街と道路
+    skyGlow: 1.0,
+    farSkyline: { sides: [1], near: 190, far: 520, minH: 22, maxH: 150, density: 1.1 },
+    farTraffic: { roads: [{ x: 96, y: 0.7 }, { x: 230, y: 9 }] },
     update(dt, elapsed, dz) {
       updateBayshore(city, dt, elapsed, dz);
       // 東京港トンネル：V字の下り区間は水面を隠す

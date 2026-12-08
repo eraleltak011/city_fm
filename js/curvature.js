@@ -75,3 +75,14 @@ export function applyWorldCurvature(scene, excludeObjects = [], extraMaterials =
   });
   extraMaterials.forEach(patchCurvedMaterial);
 }
+
+// 自前の ShaderMaterial 用：ワールド座標を道路と同じカーブ・起伏で曲げる関数（uniforms に courseUniforms を入れる）
+export const CURVE_GLSL = `
+uniform float uCurveX;
+uniform float uSlopeY;
+vec4 curveWorld(vec4 wp) {
+  float d = max(0.0, 12.0 - wp.z);
+  wp.x += uCurveX * d * d;
+  wp.y += uSlopeY * d * d;
+  return wp;
+}`;

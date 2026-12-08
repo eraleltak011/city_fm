@@ -7,32 +7,77 @@ import { MOODS } from './config.js';
 import { state } from './state.js';
 import { scene } from './graphics.js';
 
-export const skyCanvas = document.createElement('canvas');
-skyCanvas.width = 32; skyCanvas.height = 256;
-export const skyCtx = skyCanvas.getContext('2d');
-export const skyTexture = new THREE.CanvasTexture(skyCanvas);
-skyTexture.colorSpace = THREE.SRGBColorSpace;
+// 空：グラデーション（従来の色の位置）＋地平線の街明かり＋下から照らされた夜の雲。
+// 1枚のシェーダーで描き、ディザで8bitの段差（同心円の縞）を消す。
+// 色と強さはムードの sky*・skyGlow・clouds（config.js）、街ごとの街明かりの倍率は city.skyGlow。
+const skyUniforms = {
+  uTop: { value: new THREE.Color() }, uMid: { value: new THREE.Color() },
+  uHorizon: { value: new THREE.Color() }, uGround: { value: new THREE.Color() },
+  uGlow: { value: new THREE.Color() }, uGlowStrength: { value: 0 },
+  uCloud: { value: 0 }, uCloudColor: { value: new THREE.Color() }, uCloudLit: { value: 0 },
+  uTime: { value: 0 }
+};
+const skyMaterial = new THREE.ShaderMaterial({
+  name: 'CitySky', uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, fog: false,
+  vertexShader: `varying vec3 vDir;
+    void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform vec3 uTop, uMid, uHorizon, uGround, uGlow, uCloudColor;
+    uniform float uGlowStrength, uCloud, uCloudLit, uTime;
+    varying vec3 vDir;
+    float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+    }
+    float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
+    void main() {
+      vec3 dir = normalize(vDir);
+      // 従来のキャンバスの色位置（上端0・空中0.45・地平0.62・地面0.75）
+      float t = acos(clamp(dir.y, -1.0, 1.0)) / 3.14159265;
+      vec3 col = t < 0.45 ? mix(uTop, uMid, t / 0.45)
+        : t < 0.62 ? mix(uMid, uHorizon, (t - 0.45) / 0.17)
+        : t < 0.75 ? mix(uHorizon, uGround, (t - 0.62) / 0.13) : uGround;
+      // 地平線の街明かり（上へ柔らかく消える）
+      float h = dir.y;
+      col += uGlow * uGlowStrength * (exp(-max(h, 0.0) * 14.0) * smoothstep(-0.1, 0.0, h) + exp(-max(h, 0.0) * 4.0) * 0.05);
+      // 雲：空を平面に投影して流す。地平線近くは薄く
+      if (uCloud > 0.0 && h > 0.0) {
+        vec2 p = dir.xz / (h + 0.08) * 0.55 + vec2(uTime * 0.006, uTime * 0.002);
+        float n = fbm(p);
+        float dens = smoothstep(0.58 - uCloud * 0.3, 0.8 - uCloud * 0.15, n) * smoothstep(0.02, 0.16, h);
+        // 下面は街明かりで照らされ、上空へ行くほど暗い（夜）／白い（昼）
+        vec3 cc = uCloudColor * (0.5 + 0.6 * n) + uGlow * uCloudLit * exp(-h * 3.5) * (0.4 + 0.6 * n);
+        col = mix(col, cc, dens * 0.9);
+      }
+      col += (hash(gl_FragCoord.xy + fract(uTime)) - 0.5) / 160.0;
+      gl_FragColor = vec4(col, 1.0);
+      #include <colorspace_fragment>
+    }`
+});
 
-export function updateSkyTexture(moodKey) {
+export function updateSkyTexture(moodKey, glowScale = 1) {
   const base = MOODS[moodKey];
-  const m = moodKey === 'sunset' && state.location === 'atami'
+  const atamiSunset = moodKey === 'sunset' && state.location === 'atami';
+  const m = atamiSunset
     ? { ...base, skyTop: '#31557d', skyMid: '#c88081', skyHorizon: '#ffd0a0', skyGround: '#dca995' } : base;
-  const g = skyCtx.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0.0, m.skyTop);
-  g.addColorStop(0.45, m.skyMid);
-  g.addColorStop(0.62, m.skyHorizon);
-  g.addColorStop(0.75, m.skyGround || '#090418');
-  g.addColorStop(1.0, m.skyGround || '#04020c');
-  skyCtx.fillStyle = g;
-  skyCtx.fillRect(0, 0, 32, 256);
-  skyTexture.needsUpdate = true;
-  starField.visible = !m.daylight && !(moodKey === 'sunset' && state.location === 'atami');
+  skyUniforms.uTop.value.set(m.skyTop);
+  skyUniforms.uMid.value.set(m.skyMid);
+  skyUniforms.uHorizon.value.set(m.skyHorizon);
+  skyUniforms.uGround.value.set(m.skyGround || '#090418');
+  skyUniforms.uGlow.value.set(m.skyGlow || '#000000');
+  skyUniforms.uGlowStrength.value = (m.skyGlowStrength || 0) * glowScale;
+  skyUniforms.uCloud.value = m.clouds || 0;
+  skyUniforms.uCloudColor.value.set(m.cloudColor || '#101018');
+  skyUniforms.uCloudLit.value = (m.cloudLit || 0) * glowScale;
+  starField.visible = !m.daylight && !atamiSunset;
+}
+export function updateSky(dt) {
+  skyUniforms.uTime.value = (skyUniforms.uTime.value + dt) % 20000;
 }
 
-export const skyDome = new THREE.Mesh(
-  new THREE.SphereGeometry(620, 24, 16),
-  new THREE.MeshBasicMaterial({ map: skyTexture, side: THREE.BackSide, fog: false, depthWrite: false })
-);
+export const skyDome = new THREE.Mesh(new THREE.SphereGeometry(620, 24, 16), skyMaterial);
 scene.add(skyDome);
 
 // 星空

@@ -15,6 +15,7 @@ import { CONFIG } from '../../config.js';
 import { scene } from '../../graphics.js';
 import { state } from '../../state.js';
 import { sapporoCourse, SAPPORO_SECTIONS, SAPPORO_LANDMARK_POS } from '../../sapporoSections.js';
+import { buildStreetLife, updateStreetLife } from '../streetLife.js';
 
 
 function buildSapporo() {
@@ -52,8 +53,18 @@ function buildSapporo() {
 
   let currentSectionIndex = -1;
 
+  // 歩道の明かり（雪山の奥の歩道に自販機・置き看板）。地盤があり、その側に街並みがある区間だけ
+  const townSide = (lap, key) => {
+    const sec = SAPPORO_SECTIONS[sapporoCourse.sectionIndexAt(lap)];
+    return sec.ground && (sec[key] === 'office' || sec[key] === 'neon' || sec[key] === 'house');
+  };
+  const streetLife = buildStreetLife({ group: sapporoGroup }, [
+    { x: -12.8, boardX: -12.0, y: 0.2, side: -1, seed: 13, allow: lap => townSide(lap, 'left') },
+    { x: 12.8, boardX: 12.0, y: 0.2, side: 1, seed: 17, allow: lap => townSide(lap, 'right') }
+  ]);
   function updateSapporo(dt, elapsed, dz) {
     const lapD = state.lapDistance;
+    updateStreetLife(streetLife, dz, lapD);
     const P = SAPPORO_LANDMARK_POS;
     const C = sapporoCourse;
 
@@ -143,6 +154,10 @@ export function createSapporo() {
   const city = buildSapporo();
   return {
     group: city.sapporoGroup,
+    // 夜景：両側に雪の街、奥にもう1本の通り
+    skyGlow: 0.9,
+    farSkyline: { sides: [-1, 1], near: 120, far: 400, minH: 18, maxH: 90, density: 0.85 },
+    farTraffic: { roads: [{ x: 120, y: 0.7 }] },
     update(dt, elapsed, dz) { city.updateSapporo(dt, elapsed, dz); }
   };
 }

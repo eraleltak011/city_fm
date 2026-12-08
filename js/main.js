@@ -23,6 +23,7 @@ import {
 import { signalMats, aviationBeaconMat, rooftopChaseMats, updateWindowLife } from './materials.js';
 import {
   skyDome,
+  updateSky,
   starField,
   retroSun,
   waterPlane,
@@ -36,6 +37,9 @@ import { rainSystem, snowSystem, updateEvents } from './events.js';
 import { setRadioMuffle, radioState } from './radio.js';
 import { updateTunnelFx, getTunnelProgress } from './tunnelFx.js';
 import { updateRoadGlow } from './roadGlow.js';
+import { updateFarTraffic } from './farTraffic.js';
+import { updateFarCity } from './farCity.js';
+import { updateRoadStuds } from './roadStuds.js';
 import {
   initCockpit,
   isCockpit,
@@ -206,6 +210,10 @@ function animate(dt, elapsed, now) {
 
   // 5. ロケーション別オブジェクト更新
   city.update(dt, elapsed, dz, state.beatEnergy, now);
+  // 夜景の共通部品（遠くの車の光・遠景のビル群・道路の反射物）。街ごとの設定は city の farTraffic など
+  updateFarTraffic(dt, dz, city);
+  updateFarCity(dt, elapsed, dz, city);
+  updateRoadStuds(dz, city);
 
   // 6. 航空機・雨・雪
   const tunnelP = getTunnelProgress();
@@ -214,6 +222,7 @@ function animate(dt, elapsed, now) {
   snowSystem.visible = !!MOODS[state.mood].showSnow && !inTunnel;
   setRadioMuffle(inTunnel ? Math.min(1, tunnelP * 12, (1 - tunnelP) * 12) * 0.85 : 0);
   updateEvents(dt, elapsed, dz);
+  updateSky(dt);
 
   // 7. カメラ追従（カーブ先読み＆バンク角連動＆スマホ画角最適化）
   // 前フレームのトンネル振動を戻してから追従計算

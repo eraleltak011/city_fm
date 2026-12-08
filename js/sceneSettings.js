@@ -84,7 +84,7 @@ export function applyMood(moodKey) {
   if (!MOODS[moodKey]) return;
   state.mood = moodKey;
   const m = MOODS[moodKey];
-  updateSkyTexture(moodKey);
+  updateSkyTexture(moodKey, cities[state.location].skyGlow ?? 1);
   rebuildEnvironment(moodKey, state.location);
   hemiLight.color.setHex(m.hemiSky);
   hemiLight.groundColor.setHex(m.hemiGround);
@@ -185,10 +185,9 @@ export function commitLocation(locKey) {
   if (enteringSapporo) applyMood('snow');
   else if (enteringAtami) applyMood('sunset');
   else {
-    if ((oldLocation === 'atami') !== (locKey === 'atami')) {
-      updateSkyTexture(state.mood);
-      rebuildEnvironment(state.mood, locKey);
-    }
+    // 街明かりの強さは街ごとに違うので、空は毎回塗り直す
+    updateSkyTexture(state.mood, cities[locKey].skyGlow ?? 1);
+    if ((oldLocation === 'atami') !== (locKey === 'atami')) rebuildEnvironment(state.mood, locKey);
     applyLocationAtmosphere();
   }
 
