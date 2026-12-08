@@ -1,13 +1,10 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { CONFIG } from '../../config.js';
+import { sharedMat, mergeGeos, addBoxToGeoList, addCylinderToGeoList } from '../../materials.js';
 
 export function buildIllumination(ctx) {
   const {
-    CONFIG,
-    sharedMat,
-    mergeGeos,
-    addBoxToGeoList,
-    addCylinderToGeoList,
     trunkMat,
     illumWarmMat,
     illumBlueMat,

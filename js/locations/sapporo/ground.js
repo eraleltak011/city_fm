@@ -1,8 +1,17 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { mergeGeos } from '../../materials.js';
+import { sapporoCourse } from '../../sapporoSections.js';
 
 export function buildGround(ctx) {
-  const { mergeGeos, sapporoCourse, snowMat, groundMat, walkMat, curbMat, sapporoGroup, rand } = ctx;
+  const {
+    snowMat,
+    groundMat,
+    walkMat,
+    curbMat,
+    sapporoGroup,
+    rand,
+  } = ctx;
   const groundRuns = [];
   const SEG_PER_M = 1 / 8;
 

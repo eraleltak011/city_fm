@@ -1,4 +1,4 @@
-// 生成は build…() の呼び出し時だけ（読み込み時には何も作らない）。元の bayshore.js から行範囲ごとに移した。
+// 生成は build…() の呼び出し時だけ（読み込み時には何も作らない）。
 import * as THREE from 'three';
 import { sharedMat, mergeGeos, addBoxToGeoList, addCylinderToGeoList } from '../../../materials.js';
 

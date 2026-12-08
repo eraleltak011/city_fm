@@ -26,7 +26,15 @@ const MIME_TYPES = {
 };
 
 const server = http.createServer((req, res) => {
-  let reqPath = decodeURI(req.url.split('?')[0]);
+  let reqPath;
+  try {
+    reqPath = decodeURI(req.url.split('?')[0]);
+  } catch {
+    // 不正なパーセントエンコード（例 /%E0%A4%A）でサーバーごと落ちないようにする
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('400 Bad Request');
+    return;
+  }
   if (reqPath === '/' || reqPath.endsWith('/')) {
     reqPath += 'index.html';
   }
@@ -51,6 +59,7 @@ const server = http.createServer((req, res) => {
     });
 
     const stream = fs.createReadStream(filePath);
+    stream.on('error', () => res.destroy());
     stream.pipe(res);
   });
 });

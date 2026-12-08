@@ -1,9 +1,15 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
 import { mergeStaticGroup } from '../../../modelDetails.js';
+import { CONFIG } from '../../../config.js';
 
 export function buildSlots(ctx) {
-  const { CONFIG, sapporoGroup, createOffice, createNeonBuilding, createHouses } = ctx;
+  const {
+    sapporoGroup,
+    createOffice,
+    createNeonBuilding,
+    createHouses,
+  } = ctx;
   function createParkFar(i) {
     const g = createOffice(i + 3, -1);
     g.position.x = -82 - (i % 3) * 6;

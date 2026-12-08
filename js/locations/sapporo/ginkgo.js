@@ -1,8 +1,14 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { CONFIG } from '../../config.js';
+import { mergeGeos, addCylinderToGeoList } from '../../materials.js';
 
 export function buildGinkgo(ctx) {
-  const { CONFIG, mergeGeos, addCylinderToGeoList, snowMat, trunkMat, sapporoGroup } = ctx;
+  const {
+    snowMat,
+    trunkMat,
+    sapporoGroup,
+  } = ctx;
   function createGinkgo(i) {
     const g = new THREE.Group();
     const trunkGeos = [];

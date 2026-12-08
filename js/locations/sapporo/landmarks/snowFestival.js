@@ -1,12 +1,9 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { createSignTexture, makeHDRNeonMat, addBoxToGeoList, addCylinderToGeoList } from '../../../materials.js';
 
 export function buildSnowFestival(ctx) {
   const {
-    createSignTexture,
-    makeHDRNeonMat,
-    addBoxToGeoList,
-    addCylinderToGeoList,
     sapporoLandmarkGroup,
     addMerged,
     uplight,

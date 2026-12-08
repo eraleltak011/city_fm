@@ -2,12 +2,11 @@
 import * as THREE from 'three';
 import { mergeStaticGroup } from '../../../modelDetails.js';
 import { markAtamiDetail } from '../mobileLod.js';
+import { CONFIG } from '../../../config.js';
+import { mergeGeos, addBoxToGeoList } from '../../../materials.js';
 
 export function buildBuildings(ctx) {
   const {
-    CONFIG,
-    mergeGeos,
-    addBoxToGeoList,
     atamiMat,
     houseLightMat,
     hillY,

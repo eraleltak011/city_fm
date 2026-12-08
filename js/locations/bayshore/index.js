@@ -3,13 +3,15 @@
 //   左＝海＆観覧車＆メカスタチュー／右＝フジテレビ＆湾岸ビル＆女神像＆吊り橋＆モノレール
 //   buildBayshore() の呼び出し列が、そのまま生成順（Object3D / 材質 / テクスチャの id 順）。
 //   新しい部品は既存の呼び出しの「後ろ」に足すこと（README.md 参照）。
-//   互換窓口 js/bayshore.js が元の評価タイミングでこれを1回だけ呼ぶ。
-//   遠景スカイライン・区間ランドマーク・道路形式の構造は、それぞれの互換窓口が先に組み立てて渡す。
+//   js/cities.js が起動時に createBayshore() を1回だけ呼ぶ。
+//   区間ランドマーク → 道路形式の構造 → 遠景スカイラインを先に組み立ててから、街の本体を作る。
 // =========================================================================
 import * as THREE from 'three';
 import { showDistrictTitle } from '../../districtGrade.js';
 import { scene } from '../../graphics.js';
-import { state, showToast } from '../../state.js';
+import { waterPlane } from '../../environment.js';
+import { getTunnelProgress } from '../../tunnelFx.js';
+import { state } from '../../state.js';
 import { BAYSHORE_SECTIONS, LANDMARK_COURSE_POS, sectionIndexAt, placeOnCourse } from '../../bayshoreSections.js';
 import { buildViaduct } from './viaduct.js';
 import { buildGantries, updateGantries } from './gantries.js';
@@ -27,16 +29,24 @@ import { buildStreetscape, updateStreetscape } from './streetscape/index.js';
 import { buildBuoys, updateBuoys } from './streetscape/buoys.js';
 import { buildStreets, updateStreets } from './streets/index.js';
 import { buildBayLife, updateBayLife } from './bayLife.js';
+import { buildSectionLandmarks, updateSectionLandmarks } from './landmarks/index.js';
+import { buildRoad, updateRoad } from './road/index.js';
+import { buildSkyline, updateSkyline } from './skyline.js';
 
-// skyline / landmarks / road: { group, update(dt, elapsed, …) }（互換窓口で組み立て済み）
-export function buildBayshore({ skyline, landmarks, road }) {
-  // 1. 街のルート（先に組み立て済みの遠景・区間ランドマーク・道路構造をこの順で入れる）
+function buildBayshore() {
+  // 0. 区間ランドマーク（東京港トンネルの tunnelFx への登録もここ）→ 道路形式の構造 → 対岸のスカイライン
+  const landmarks = buildSectionLandmarks();
+  const road = buildRoad();
+  const skyline = buildSkyline();
+
+  // 1. 街のルート（先に組み立てた遠景・区間ランドマーク・道路構造をこの順で入れる）
   const group = new THREE.Group();
   scene.add(group);
   group.add(skyline.group);
   group.add(landmarks.group);
   group.add(road.group);
-  const ctx = { group };
+  // 遠景スカイラインと湾の上の物は曲率シェーダーの対象外（bayLife もこの配列へ足す）
+  const ctx = { group, noCurveMeshes: skyline.skylineNoCurveMeshes };
 
   // 2. 高架・ガントリー・吊り橋・モノレール
   const viaduct = buildViaduct(ctx);
@@ -73,15 +83,11 @@ export function buildBayshore({ skyline, landmarks, road }) {
   };
 }
 
-export function getBayshoreSectionLabel() {
-  return BAYSHORE_SECTIONS[sectionIndexAt(state.lapDistance)].label;
-}
-
 // 区間進入トースト用（街を切り替えても保持される）
 let currentSectionIndex = -1;
 
 // 湾岸お台場アニメーション更新（呼び出し順は元の updateBayshore と同じ）
-export function updateBayshore(city, dt, elapsed, dz) {
+function updateBayshore(city, dt, elapsed, dz) {
   updateGantries(city.gantries, dz, state.lapDistance);
   const lapD = state.lapDistance;
 
@@ -96,9 +102,9 @@ export function updateBayshore(city, dt, elapsed, dz) {
   updateStreetscape(city.streetscape, lapD);
   updateBuoys(city.buoys, lapD);
   updateStreets(city.streets, lapD, elapsed);
-  city.landmarks.update(dt, elapsed, lapD);
-  city.road.update(dt, elapsed, lapD);
-  city.skyline.update(dt, elapsed, dz);
+  updateSectionLandmarks(city.landmarks, dt, elapsed, lapD);
+  updateRoad(city.road, dt, elapsed, lapD);
+  updateSkyline(city.skyline, dt, elapsed, dz, lapD);
   if (city.bridge.bridges[0].visible) updateRainbowLights(city.bridge, elapsed);
   if (city.ferris.ferrisWheel.visible) updateFerrisLights(city.ferris, elapsed);
 
@@ -121,4 +127,24 @@ export function updateBayshore(city, dt, elapsed, dz) {
   updateMonorail(city.monorail, dt, dz);
   updateBoats(city.boats, dt, elapsed, dz);
   updateBayLife(city.bayLife, elapsed, lapD);
+}
+
+// 街の窓口（js/cities.js の4都市で共通の形）
+export function createBayshore() {
+  const city = buildBayshore();
+  return {
+    group: city.group,
+    // 曲率シェーダーの対象外にするメッシュ（main.js が applyWorldCurvature へ渡す）
+    noCurveMeshes: city.skyline.skylineNoCurveMeshes,
+    // 雨・雪で傘を開く歩行者
+    pedestrians: city.streets.pedestrians.people,
+    // 区間ごとの空気の色（districtGrade）に使う区間名
+    sectionKey: lapD => BAYSHORE_SECTIONS[sectionIndexAt(lapD)].key,
+    update(dt, elapsed, dz) {
+      updateBayshore(city, dt, elapsed, dz);
+      // 東京港トンネル：V字の下り区間は水面を隠す
+      const tunnelP = getTunnelProgress();
+      waterPlane.visible = !(tunnelP >= 0 && tunnelP < 0.6);
+    }
+  };
 }

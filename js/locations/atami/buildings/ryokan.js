@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { mergeGeos, addBoxToGeoList, createSignTexture } from '../../../materials.js';
 
 // 道路に面した玄関と、奥に重なる客室棟を持つ温泉旅館。
-export function buildRyokanFactory({ atamiMat, shopWindowMat, norenMat, mergeGeos, addBoxToGeoList, createSignTexture }) {
+export function buildRyokanFactory({ atamiMat, shopWindowMat, norenMat }) {
   const signMaps = ['湯宿 松風', '割烹旅館 海月', '温泉旅館 山乃井'].map(name =>
     createSignTexture(name, '#33251b', '#f6e5c4', '#a58a60', true));
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x34383a, roughness: 0.8 });

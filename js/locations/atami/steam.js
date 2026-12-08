@@ -1,9 +1,9 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { CONFIG } from '../../config.js';
 
 export function buildSteam(ctx) {
   const {
-    CONFIG,
     atamiMat,
     hillY,
     atamiGroup,
