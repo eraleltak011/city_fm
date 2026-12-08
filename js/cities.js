@@ -13,6 +13,10 @@
 //     leave()               ほかの街へ切り替えたとき
 //     noCurveMeshes         曲率シェーダーの対象外にするメッシュ（お台場の遠景）
 //     moonRoad / setDaylight / redrawVision  熱海・新宿の固有の操作
+//     skyGlow               地平線の街明かりの強さの倍率（environment.js の空。既定 1）
+//     farSkyline            遠景のビル群 { sides, near, far, minH, maxH, density, rise }（farCity.js）
+//     farTraffic            遠景の車の光の横の道路 { roads: [{ x, y }] }（farTraffic.js）
+//     roadReflectors        ガードレールの視線誘導標 { x: [...], y }（roadStuds.js）
 // =========================================================================
 import { createBayshore } from './locations/bayshore/index.js';
 import { createShinjuku } from './locations/shinjuku/index.js';

@@ -28,6 +28,7 @@ import { scene, camera } from '../../graphics.js';
 import { retroSun } from '../../environment.js';
 import { state } from '../../state.js';
 import { atamiCourse, ATAMI_SECTIONS, ATAMI_LANDMARK_POS } from '../../atamiSections.js';
+import { buildStreetLife, updateStreetLife } from '../streetLife.js';
 
 function buildAtami() {
   // 海側の地形 → 区間ランドマーク（錦ヶ浦トンネルの tunnelFx への登録もここ）→ 街の本体の順に作る
@@ -68,8 +69,10 @@ function buildAtami() {
 
   let currentSectionIndex = -1;
 
+  const streetLife = buildAtamiStreetLife(atamiGroup);
   function updateAtami(dt, elapsed, dz) {
     const lapD = state.lapDistance;
+    updateStreetLife(streetLife, dz, lapD);
     const P = ATAMI_LANDMARK_POS;
     const C = atamiCourse;
 
@@ -212,6 +215,15 @@ function buildAtami() {
   return { atamiGroup, atamiMoonRoad, updateAtami, setAtamiDaylight, setAtamiWet };
 }
 
+// 温泉街側（右）の歩道の明かり。駅前・港・サンビーチの区間だけ
+const ATAMI_TOWN_KEYS = new Set(['station', 'port', 'beach']);
+function buildAtamiStreetLife(group) {
+  return buildStreetLife({ group }, [
+    { x: 13.0, boardX: 10.7, y: 0.2, side: 1, seed: 9,
+      allow: lap => ATAMI_TOWN_KEYS.has(ATAMI_SECTIONS[atamiCourse.sectionIndexAt(lap)].key) }
+  ]);
+}
+
 // 街の窓口（js/cities.js の4都市で共通の形）
 export function createAtami() {
   const city = buildAtami();
@@ -220,6 +232,10 @@ export function createAtami() {
     // 月の道（曲率シェーダーの対象外。ムードで色を変える）
     moonRoad: city.atamiMoonRoad,
     setDaylight: city.setAtamiDaylight,
+    // 夜景：右の山肌に旅館・ホテルの灯（奥ほど高い）。海側は出さない。左のガードレールに視線誘導標
+    skyGlow: 0.45,
+    farSkyline: { sides: [1], near: 150, far: 420, minH: 10, maxH: 46, density: 0.55, rise: 0.22 },
+    roadReflectors: { x: [-10.15], y: 1.08 },
     applyMood(m) { city.setAtamiWet(m.showRain); },
     update(dt, elapsed, dz) { city.updateAtami(dt, elapsed, dz); }
   };

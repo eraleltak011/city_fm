@@ -82,6 +82,18 @@ export function buildSidewalks(ctx) {
         post.position.set(side * 10.15, 0.48, pz);
         bg.add(post);
       }
+
+      // 本線の街灯（水銀灯の白。24mおき、片腕で車道へ張り出す）
+      for (const pz of [-36, -12, 12, 36]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 8.6, 8), sharedMat.steel);
+        pole.position.set(side * 10.55, 4.3, pz);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.12), sharedMat.steel);
+        arm.position.set(side * 9.5, 8.5, pz);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.16, 0.4), sharedMat.neonWhite);
+        head.position.set(side * 8.6, 8.42, pz);
+        bg.add(pole, arm, head);
+        addRoadLight(bg, side * 8.6, 8.42, pz, 0xeef4ff, { pool: true, strength: 0.75 });
+      }
     });
 
     ctx.group.add(bg);

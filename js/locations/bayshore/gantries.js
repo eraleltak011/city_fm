@@ -51,6 +51,19 @@ export function buildGantries({ group }) {
       addRoadLight(g, s * 8.6, 8.9, 0, s === -1 ? 0xffb830 : 0x00d9ff, { pool: true });
     });
 
+    // ガントリーの間の街灯柱（光だまりを連ねる）
+    [-1, 1].forEach(s => {
+      const lz = -CONFIG.ARCH_SPACING / 2;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 8.8, 8), sharedMat.steel);
+      pole.position.set(s * 10.2, 4.4, lz);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 0.12), sharedMat.steel);
+      arm.position.set(s * 9.4, 8.75, lz);
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 0.35), sharedMat.neonAmber);
+      lamp.position.set(s * 8.7, 8.68, lz);
+      g.add(pole, arm, lamp);
+      addRoadLight(g, s * 8.7, 8.68, lz, 0xffc070, { pool: true, strength: 0.8 });
+    });
+
     if (i % 3 === 0) {
       const beam = new THREE.Mesh(new THREE.BoxGeometry(21.0, 0.55, 0.45), sharedMat.steel);
       beam.position.set(0, 8.9, 0);

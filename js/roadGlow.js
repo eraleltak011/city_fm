@@ -11,8 +11,8 @@ import { patchCurvedMaterial } from './curvature.js';
 import { MOODS } from './config.js';
 import { state } from './state.js';
 
-const MAX_POOLS = 64;
-const MAX_STREAKS = 224;
+const MAX_POOLS = 96;
+const MAX_STREAKS = 320;
 const ROAD_HALF = 9.6;      // 路面の半幅（道路メッシュ 19.6m）
 const MAX_DISTANCE = 260;   // これより遠い光源は霧に埋もれるので省く
 const FOG_FALLOFF = 0.0065; // 加算合成は霧が効かないので、距離で自前に減衰させる

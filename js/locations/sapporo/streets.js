@@ -33,20 +33,21 @@ export function buildStreets(ctx) {
     const g = new THREE.Group();
     const steelGeos = [];
     const snowCapGeos = [];
-    [-1, 1].forEach(s => {
+    // 間隔の中ほどにもう1組置いて、光だまりを連ねる
+    [0, -CONFIG.ARCH_SPACING / 2].forEach(lz => [-1, 1].forEach(s => {
       const px = s * 10.9;
-      addCylinderToGeoList(steelGeos, 0.1, 0.16, 8.8, 8, px, 4.4, 0);
+      addCylinderToGeoList(steelGeos, 0.1, 0.16, 8.8, 8, px, 4.4, lz);
       // 二灯式：道路側と歩道側に腕を伸ばす
-      addBoxToGeoList(steelGeos, 3.0, 0.12, 0.12, px, 8.6, 0);
+      addBoxToGeoList(steelGeos, 3.0, 0.12, 0.12, px, 8.6, lz);
       [-1, 1].forEach(arm => {
         const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.44), i % 2 === 0 ? lampMat : sodiumLampMat);
-        lamp.position.set(px + arm * 1.4, 8.45, 0);
+        lamp.position.set(px + arm * 1.4, 8.45, lz);
         g.add(lamp);
         // 道路側の灯だけが路面に光を落とす（歩道側は roadGlow が範囲外として省く）
-        addRoadLight(g, px + arm * 1.4, 8.45, 0, i % 2 === 0 ? 0xfff0d8 : 0xffb35a, { pool: true });
-        addBoxToGeoList(snowCapGeos, 0.9, 0.12, 0.5, px + arm * 1.4, 8.72, 0);
+        addRoadLight(g, px + arm * 1.4, 8.45, lz, i % 2 === 0 ? 0xfff0d8 : 0xffb35a, { pool: true });
+        addBoxToGeoList(snowCapGeos, 0.9, 0.12, 0.5, px + arm * 1.4, 8.72, lz);
       });
-    });
+    }));
     if (i % 4 === 1) {
       addBoxToGeoList(steelGeos, 0.42, 9.2, 0.42, -10.5, 4.6, 0.6);
       addBoxToGeoList(steelGeos, 11.6, 0.4, 0.36, -5.2, 9.1, 0.6);
