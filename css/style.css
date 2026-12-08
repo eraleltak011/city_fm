@@ -11,12 +11,6 @@ html, body {
 }
 #city-canvas:active { cursor: grabbing; }
 
-.retro-vignette {
-  position: fixed; inset: 0; z-index: 1; pointer-events: none;
-  background:
-    radial-gradient(circle at center, transparent 60%, rgba(6, 2, 18, 0.56) 100%),
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.014) 0px, rgba(255, 255, 255, 0.014) 1px, transparent 1px, transparent 3px);
-}
 .city-glass {
   background: rgba(14, 9, 32, 0.68);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
@@ -72,40 +66,22 @@ input[type="range"].neon-slider::-webkit-slider-thumb {
 }
 
 /* =========================================================================
-   レトロ・シティポップ画面フィルター（Tokyo Static + 8プリセット + OFF）
+   画面フィルターの重ね（色づくりは WebGL の rendering/grade.js。ここは文字と流れる帯だけ）
    ========================================================================= */
 #screen-filter-layer {
-  position: fixed; inset: 0; z-index: 2; pointer-events: none;
+  position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden;
   transition: opacity 0.3s ease;
 }
 
-/* デフォルトのTokyo Staticは従来の色・ノイズ・走査線を維持。 */
-.filter-tokyo-static {
-  background:
-    radial-gradient(circle at center, rgba(255, 215, 120, 0.12) 0%, rgba(10, 0, 20, 0.65) 100%),
-    repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.07) 0px, transparent 1px, rgba(0, 0, 0, 0.1) 2px, transparent 3px),
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.32) 0px, rgba(0, 0, 0, 0.32) 1px, transparent 1px, transparent 3px);
-  animation: staticFlicker 0.09s steps(2, start) infinite;
-  mix-blend-mode: normal;
-  backdrop-filter: contrast(124%) brightness(104%) saturate(122%) sepia(24%) hue-rotate(335deg);
-  -webkit-backdrop-filter: contrast(124%) brightness(104%) saturate(122%) sepia(24%) hue-rotate(335deg);
-}
+/* Tokyo Static: テープの録画表示と、ゆっくり流れる明るい帯 */
 .filter-tokyo-static::before {
   content: "";
-  position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(180deg, transparent 0%, rgba(255, 220, 160, 0.12) 50%, transparent 100%);
+  position: absolute; left: 0; right: 0; pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, rgba(255, 220, 160, 0.08) 50%, transparent 100%);
   height: 20%;
   animation: scanlineRoll 4.2s linear infinite;
 }
-/* 昼は青・シアン・白の夏のシティポップ配色を鮮やかに残す。 */
-.daylight .filter-tokyo-static {
-  background: linear-gradient(180deg, rgba(15, 104, 199, 0.035), transparent 55%, rgba(0, 151, 173, 0.025));
-  backdrop-filter: contrast(108%) brightness(102%) saturate(116%);
-  -webkit-backdrop-filter: contrast(108%) brightness(102%) saturate(116%);
-  animation: none;
-}
-.daylight .filter-tokyo-static::before { opacity: 0.12; }
-.daylight .retro-vignette { opacity: 0.18; }
+.daylight .filter-tokyo-static::before { opacity: 0.35; }
 .filter-tokyo-static::after {
   content: "TOKYO '89 // CH-03 TAPE-REC";
   position: absolute; top: max(1.2rem, env(safe-area-inset-top)); right: 1.5rem;
@@ -114,13 +90,59 @@ input[type="range"].neon-slider::-webkit-slider-thumb {
   text-shadow: 0 0 10px rgba(255, 209, 102, 0.8), 0 0 20px rgba(255, 113, 206, 0.4);
   animation: staticBlink 1.4s steps(2, start) infinite;
 }
-@keyframes staticFlicker {
-  0% { transform: translate(0, 0); opacity: 0.95; }
-  25% { transform: translate(-1px, 1px); opacity: 0.88; }
-  50% { transform: translate(1px, -1px); opacity: 1; }
-  75% { transform: translate(-1px, -1px); opacity: 0.92; }
-  100% { transform: translate(1px, 1px); opacity: 0.96; }
+
+/* Airbrush Sleeve: LPジャケットの帯のような細い縁取り */
+.filter-citypop::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  background: linear-gradient(180deg, rgba(255, 140, 190, 0.05), transparent 30%, transparent 75%, rgba(40, 180, 230, 0.05));
 }
+
+
+/* フィルターの画面表示（ビデオ・カメラ・ゲーム機の文字）。共通の形 */
+.filter-vhs::before, .filter-disposable::before, .filter-bit16::before, .filter-pc98::before {
+  position: absolute; pointer-events: none; white-space: pre;
+  bottom: max(5.5rem, calc(env(safe-area-inset-bottom) + 4.5rem)); left: 1.6rem;
+}
+.filter-vhs::before {
+  content: "PLAY \25B6   SP\A 0:19:89";
+  font-family: "VT323", "Courier New", monospace; font-size: 22px; line-height: 1.05; letter-spacing: 2px;
+  color: rgba(240, 240, 255, 0.92); text-shadow: 2px 0 rgba(255, 40, 90, 0.6), -2px 0 rgba(40, 200, 255, 0.6);
+  top: 6.2rem; bottom: auto; left: 1.8rem;
+}
+.filter-disposable::before {
+  content: "'89 12 24";
+  left: auto; right: 2rem;
+  font-family: "DSEG7 Classic", "Courier New", monospace; font-size: 20px; font-weight: 700; letter-spacing: 3px;
+  color: rgba(255, 150, 40, 0.95); text-shadow: 0 0 6px rgba(255, 110, 20, 0.85);
+}
+.filter-bit16::before {
+  content: "1P  \25B6 START   HI 019890";
+  font-family: "Press Start 2P", "Courier New", monospace; font-size: 12px; font-weight: 900; letter-spacing: 2px;
+  color: #ffffff; text-shadow: 2px 2px 0 #c0187a;
+  top: 6.2rem; bottom: auto;
+}
+.filter-pc98::before {
+  content: "A>CRUISE.EXE /TOKYO_";
+  font-family: "Courier New", monospace; font-size: 14px; font-weight: 700; letter-spacing: 1px;
+  color: #8ff7ff; text-shadow: 0 0 4px rgba(143, 247, 255, 0.7);
+  animation: staticBlink 1.1s steps(2, start) infinite;
+}
+/* 使い捨てカメラ：プリント写真のクリーム色の縁と角の丸み */
+.filter-disposable::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  border: clamp(6px, 1.4vmin, 14px) solid rgba(246, 239, 222, 0.92);
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 0 30px rgba(0, 0, 0, 0.35);
+}
+/* シネマ：上の黒帯に小さな字幕風の表示 */
+.filter-cinema::after {
+  content: "TOKYO  MIDNIGHT  CRUISE  —  1989";
+  position: absolute; left: 0; right: 0; bottom: 3.2vh; text-align: center; pointer-events: none;
+  font-family: "Times New Roman", serif; font-size: clamp(10px, 1.6vmin, 14px); letter-spacing: 0.5em;
+  color: rgba(255, 236, 200, 0.75);
+}
+
 @keyframes scanlineRoll {
   0% { top: -25%; }
   100% { top: 110%; }
@@ -129,85 +151,8 @@ input[type="range"].neon-slider::-webkit-slider-thumb {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.18; }
 }
-
-/* 夜の青を深く、街灯のシアンを際立たせる。 */
-.filter-midnight-blue {
-  background: radial-gradient(ellipse at 55% 35%, rgba(39, 128, 204, 0.08), rgba(2, 12, 44, 0.34)),
-    linear-gradient(180deg, rgba(10, 29, 97, 0.18), rgba(0, 57, 89, 0.08));
-  backdrop-filter: contrast(113%) saturate(90%) brightness(104%) hue-rotate(8deg);
-  -webkit-backdrop-filter: contrast(113%) saturate(90%) brightness(104%) hue-rotate(8deg);
-}
-
-/* 暖かいハイライトと少し浮いた黒。 */
-.filter-amber-film {
-  background: radial-gradient(ellipse at 35% 15%, rgba(255, 190, 101, 0.17), transparent 65%),
-    linear-gradient(180deg, rgba(188, 91, 31, 0.08), rgba(37, 57, 60, 0.18));
-  backdrop-filter: sepia(28%) saturate(112%) contrast(94%) brightness(109%);
-  -webkit-backdrop-filter: sepia(28%) saturate(112%) contrast(94%) brightness(109%);
-}
-.filter-amber-film::after {
-  content: ''; position: absolute; inset: 0;
-  background: repeating-linear-gradient(113deg, rgba(255, 223, 171, 0.025) 0 1px, transparent 1px 3px);
-}
-
-/* パステル寄りのローズ／ラベンダー。 */
-.filter-rose-quartz {
-  background: radial-gradient(ellipse at 20% 15%, rgba(255, 177, 203, 0.17), transparent 65%),
-    linear-gradient(180deg, rgba(107, 63, 145, 0.13), rgba(246, 135, 159, 0.1));
-  backdrop-filter: saturate(82%) contrast(92%) brightness(114%);
-  -webkit-backdrop-filter: saturate(82%) contrast(92%) brightness(114%);
-}
-
-/* ティールの影とピーチ色の光。 */
-.filter-lagoon {
-  background: radial-gradient(ellipse at 75% 15%, rgba(255, 180, 126, 0.14), transparent 55%),
-    linear-gradient(180deg, rgba(0, 104, 106, 0.13), rgba(0, 45, 47, 0.22));
-  backdrop-filter: hue-rotate(325deg) saturate(113%) contrast(107%) brightness(109%);
-  -webkit-backdrop-filter: hue-rotate(325deg) saturate(113%) contrast(107%) brightness(109%);
-}
-
-/* 色収差もゼロにした銀塩風モノクロ。 */
-.filter-silver {
-  background: radial-gradient(ellipse at center, rgba(235, 240, 247, 0.035) 30%, rgba(1, 3, 7, 0.28) 100%);
-  backdrop-filter: grayscale(100%) contrast(124%) brightness(110%);
-  -webkit-backdrop-filter: grayscale(100%) contrast(124%) brightness(110%);
-}
-
-/* 紫の夜空とピンクのネオン。 */
-.filter-violet {
-  background: radial-gradient(ellipse at 75% 35%, rgba(250, 51, 150, 0.12), transparent 60%),
-    linear-gradient(180deg, rgba(59, 10, 102, 0.25), rgba(12, 5, 39, 0.16));
-  backdrop-filter: hue-rotate(342deg) saturate(143%) contrast(118%) brightness(105%);
-  -webkit-backdrop-filter: hue-rotate(342deg) saturate(143%) contrast(118%) brightness(105%);
-}
-
-/* VHSは柔らかな色にじみと薄い走査線。大きな文字や画面全体の揺れは使わない。 */
-.filter-vhs-soft {
-  background: linear-gradient(90deg, rgba(239, 80, 112, 0.06), transparent 40%, rgba(61, 175, 197, 0.07)),
-    radial-gradient(ellipse at center, transparent 55%, rgba(19, 9, 31, 0.3));
-  backdrop-filter: saturate(85%) contrast(94%) brightness(111%);
-  -webkit-backdrop-filter: saturate(85%) contrast(94%) brightness(111%);
-}
-.filter-vhs-soft::before {
-  content: ''; position: absolute; inset: 0;
-  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.1) 0 1px, transparent 1px 4px);
-}
-.filter-vhs-soft::after {
-  content: ''; position: absolute; left: 0; right: 0; height: 12%; top: -15%;
-  background: linear-gradient(180deg, transparent, rgba(241, 214, 233, 0.06), transparent);
-  animation: scanlineRoll 12s linear infinite;
-}
-
-/* RGBの蛍光体マスク、細い走査線、隅の陰影。 */
-.filter-crt-night {
-  background: radial-gradient(ellipse at center, transparent 45%, rgba(0, 3, 15, 0.5)),
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.19) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(90deg, rgba(255, 44, 77, 0.05) 0 1px, rgba(56, 255, 143, 0.04) 1px 2px, rgba(53, 139, 255, 0.06) 2px 3px);
-  backdrop-filter: saturate(126%) contrast(117%) brightness(111%);
-  -webkit-backdrop-filter: saturate(126%) contrast(117%) brightness(111%);
-}
 @media (prefers-reduced-motion: reduce) {
-  .filter-vhs-soft::after { animation: none; opacity: 0; }
+  .filter-tokyo-static::before { animation: none; opacity: 0; }
 }
 
 /* =========================================================================
@@ -496,15 +441,8 @@ input[type="range"].neon-slider::-webkit-slider-thumb {
 @keyframes dt-rule { 0% { width: 0; } 30% { width: min(60vw, 520px); } 100% { width: min(60vw, 520px); } }
 @keyframes dt-track { 0% { letter-spacing: 0.6em; filter: blur(6px); } 25% { letter-spacing: 0.32em; filter: blur(0); } 100% { letter-spacing: 0.36em; } }
 
-/* スマホ用の描画: 低解像度に見える強い走査線・画面全体の振動を抑える。 */
-.mobile-renderer .filter-tokyo-static {
-  background: radial-gradient(ellipse at center, rgba(255, 215, 120, 0.025), rgba(10, 0, 20, 0.15));
-  animation: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-.mobile-renderer .filter-tokyo-static::before { opacity: 0.12; animation: none; top: 30%; }
-.mobile-renderer.daylight .filter-tokyo-static { background: transparent; }
+/* スマホ用の描画: 流れる帯は止めて薄く置く（色づくりはPCと同じシェーダー）。 */
+.mobile-renderer .filter-tokyo-static::before { opacity: 0.4; animation: none; top: 30%; }
 .render-quality-panel[hidden] { display: none; }
 .render-quality-panel { padding: 8px; border: 1px solid rgba(103, 232, 249, 0.2); border-radius: 12px; background: rgba(0, 0, 0, 0.35); }
 .render-quality-heading { font-size: 11px; color: #b5f3ff; margin-bottom: 6px; }

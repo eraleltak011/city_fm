@@ -278,7 +278,7 @@ function animate(dt, elapsed, now) {
   renderCockpitMirror(playerZ);
 
   // 8. 描画
-  renderFrame(dt, state.screenFilter, !!MOODS[state.mood].daylight);
+  renderFrame(dt);
 }
 
 const cruiseLoop = new CruiseLoop(animate);

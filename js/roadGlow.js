@@ -1,8 +1,9 @@
 // =========================================================================
-// 路面の光：街灯の光だまり＋濡れた路面に縦へ伸びる光の映り込み
+// 路面の光：街灯の光だまり＋濡れた路面に縦へ伸びる光の映り込み＋光源のハロー
 //   街の部品・他車が `addRoadLight` で光源を登録し、毎フレーム `updateRoadGlow` が
-//   全光源を2つの InstancedMesh（光だまり・映り込み）にまとめて描く（描画コール2回）。
+//   全光源を3つの InstancedMesh（光だまり・映り込み・ハロー）にまとめて描く（描画コール3回）。
 //   強さはムードの `roadGlow`（雨で最大、雪ではほぼ映らない）で変える。
+//   ハローは光源のまわりの丸いにじみと、80年代写真のクロスフィルター風の十字の光芒。
 // =========================================================================
 
 import * as THREE from 'three';
@@ -13,6 +14,7 @@ import { state } from './state.js';
 
 const MAX_POOLS = 64;
 const MAX_STREAKS = 224;
+const MAX_HALOS = 192;
 const ROAD_HALF = 9.6;      // 路面の半幅（道路メッシュ 19.6m）
 const MAX_DISTANCE = 260;   // これより遠い光源は霧に埋もれるので省く
 const FOG_FALLOFF = 0.0065; // 加算合成は霧が効かないので、距離で自前に減衰させる
@@ -64,6 +66,47 @@ function createStreakTexture() {
   return tex;
 }
 
+// ハロー：明るい芯＋柔らかなにじみ＋細い十字の光芒（斜めにも淡く）
+function createHaloTexture() {
+  const S = 256, C = S / 2;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, S, S);
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(C, C, 0, C, C, C);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.06, 'rgba(255,255,255,0.85)');
+  g.addColorStop(0.18, 'rgba(255,255,255,0.28)');
+  g.addColorStop(0.45, 'rgba(255,255,255,0.07)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, S, S);
+  const spike = (angle, len, width, alpha) => {
+    ctx.save();
+    ctx.translate(C, C);
+    ctx.rotate(angle);
+    const lg = ctx.createLinearGradient(-len, 0, len, 0);
+    lg.addColorStop(0, 'rgba(255,255,255,0)');
+    lg.addColorStop(0.5, `rgba(255,255,255,${alpha})`);
+    lg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = lg;
+    ctx.beginPath();
+    ctx.moveTo(-len, 0); ctx.lineTo(0, -width); ctx.lineTo(len, 0); ctx.lineTo(0, width);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  };
+  spike(0, C, 2.6, 0.75);
+  spike(Math.PI / 2, C * 0.9, 2.4, 0.6);
+  spike(Math.PI / 4, C * 0.45, 1.6, 0.25);
+  spike(-Math.PI / 4, C * 0.45, 1.6, 0.25);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function glowMaterial(map) {
   const mat = new THREE.MeshBasicMaterial({
     map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -90,6 +133,8 @@ function createBatch(geo, map, max, renderOrder) {
 }
 const pools = createBatch(poolGeo, createPoolTexture(), MAX_POOLS, 2);
 const streaks = createBatch(streakGeo, createStreakTexture(), MAX_STREAKS, 3);
+// ハローは光源の位置でカメラへ向ける板。奥の建物には隠れるよう深度テストは残す。
+const halos = createBatch(new THREE.PlaneGeometry(1, 1), createHaloTexture(), MAX_HALOS, 4);
 
 const lights = [];
 
@@ -104,6 +149,7 @@ const lights = [];
  * @param {boolean} [opts.pool=false]  真下に光だまりを落とす（道路上の街灯）
  * @param {number} [opts.poolSize=11]  光だまりの直径
  * @param {boolean} [opts.edge=false]  道路の外の光源（看板など）。映り込みを路肩から伸ばす
+ * @param {number} [opts.halo]         ハローの大きさの倍率（既定: 看板など edge は0.55、それ以外は1。0で無し）
  * @param {(out: THREE.Color) => number} [opts.colorFn] 毎フレームの色（戻り値は明るさ。0で消灯）
  */
 export function addRoadLight(obj, x, y, z, color, opts = {}) {
@@ -115,6 +161,7 @@ export function addRoadLight(obj, x, y, z, color, opts = {}) {
     pool: !!opts.pool,
     poolSize: opts.poolSize ?? 11,
     edge: !!opts.edge,
+    halo: opts.halo ?? (opts.edge ? 0.55 : 1),
     colorFn: opts.colorFn || null
   });
 }
@@ -126,7 +173,10 @@ const _mat = new THREE.Matrix4();
 const _color = new THREE.Color();
 const _tmp = new THREE.Color();
 const _up = new THREE.Vector3(0, 1, 0);
-const NO_GLOW = { pool: 0, streak: 0, streakLen: 0 };
+const _camDir = new THREE.Vector3();
+const _camQuat = new THREE.Quaternion();
+const NO_GLOW = { pool: 0, streak: 0, streakLen: 0, halo: 0 };
+const HALO_NEAR_FADE = 6; // これより近い光源はハローを薄くして画面を覆わない
 
 // 親をたどってワールド座標を求める（描画前なので matrixWorld はまだ前フレームの値）
 function worldPosition(light, out) {
@@ -142,19 +192,27 @@ function worldPosition(light, out) {
 
 export function updateRoadGlow(camera, hidden = false) {
   const mood = (!hidden && MOODS[state.mood].roadGlow) || NO_GLOW;
-  let np = 0, ns = 0;
-  if (mood.pool > 0 || mood.streak > 0) {
-    const camX = camera.position.x, camZ = camera.position.z;
+  let np = 0, ns = 0, nh = 0;
+  const haloOn = (mood.halo ?? 0) > 0;
+  if (mood.pool > 0 || mood.streak > 0 || haloOn) {
+    const camX = camera.position.x, camY = camera.position.y, camZ = camera.position.z;
     const eye = Math.max(0.8, camera.position.y);
+    if (haloOn) {
+      camera.getWorldDirection(_camDir);
+      camera.getWorldQuaternion(_camQuat);
+    }
     for (let i = 0; i < lights.length; i++) {
       const L = lights[i];
       if (!worldPosition(L, _pos)) continue;
       let x = _pos.x;
       const h = Math.max(0.3, _pos.y);
       const z = _pos.z;
+      // 道路の外の光源：看板（edge）は映り込みを路肩から伸ばす。それ以外はハローだけ。
+      let roadLight = true;
       if (Math.abs(x) > ROAD_HALF + 0.6) {
-        if (!L.edge) continue;
-        x = Math.sign(x) * ROAD_HALF;
+        if (L.edge) x = Math.sign(x) * ROAD_HALF;
+        else if (haloOn) roadLight = false;
+        else continue;
       }
       const dx = camX - x, dz = camZ - z;
       const dist = Math.sqrt(dx * dx + dz * dz);
@@ -167,6 +225,24 @@ export function updateRoadGlow(camera, hidden = false) {
         _color.copy(L.color);
       }
       level *= Math.exp(-dist * FOG_FALLOFF);
+
+      // ハロー：カメラの前にある光源だけ。遠くても小さくなりすぎないよう距離で少し大きくする。
+      if (haloOn && L.halo > 0 && nh < MAX_HALOS) {
+        const hx = _pos.x - camX, hy = _pos.y - camY, hz = _pos.z - camZ;
+        const d3 = Math.sqrt(hx * hx + hy * hy + hz * hz);
+        if (d3 > 0.5 && (hx * _camDir.x + hy * _camDir.y + hz * _camDir.z) > 0.2 * d3) {
+          const near = Math.min(1, d3 / HALO_NEAR_FADE);
+          const size = mood.haloSize * L.halo * (0.75 + L.strength * 0.35) * Math.min(3.2, 1 + d3 / 70);
+          // 光源の器具に埋もれないよう、少しカメラ側へ寄せる
+          const pull = Math.min(0.9, d3 * 0.5) / d3;
+          _pos.set(_pos.x - hx * pull, _pos.y - hy * pull, _pos.z - hz * pull);
+          _scale.set(size, size, 1);
+          halos.setMatrixAt(nh, _mat.compose(_pos, _camQuat, _scale));
+          halos.setColorAt(nh, _tmp.copy(_color).multiplyScalar(level * mood.halo * near * near));
+          nh++;
+        }
+      }
+      if (!roadLight) continue;
 
       if (L.pool && mood.pool > 0 && np < MAX_POOLS) {
         _pos.set(x, 0.028, z);
@@ -191,6 +267,8 @@ export function updateRoadGlow(camera, hidden = false) {
   }
   pools.count = np;
   streaks.count = ns;
+  halos.count = nh;
+  if (nh) { halos.instanceMatrix.needsUpdate = true; halos.instanceColor.needsUpdate = true; }
   if (np) { pools.instanceMatrix.needsUpdate = true; pools.instanceColor.needsUpdate = true; }
   if (ns) { streaks.instanceMatrix.needsUpdate = true; streaks.instanceColor.needsUpdate = true; }
 }

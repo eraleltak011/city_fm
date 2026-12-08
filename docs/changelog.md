@@ -352,3 +352,35 @@
 代替DOM/Canvas/レンダラーを使うため、GPUのメモリ・実機FPS・発熱は測定していない。
 元のPCでの長時間劣化の原因を実測で特定できたわけではない。これらは不要な更新・未解放リソース・一時参照への対策。
 実機では同じエリア・ムード・視点で30分以上走らせ、FPS、ブラウザのメモリ、GPUメモリと発熱の推移を確認する。
+
+## ブルームと光源のハロー（2026-12-08）
+- **ブルーム復活**: PCは pmndrs の `BloomEffect`（mipmapBlur）を色収差・周辺減光・ACESと同じ EffectPass に入れ、トーンマップ前のHDRに輝度しきい値で掛ける。スマホ用経路（`rendering/mobile.js`）は 1/4 解像度で明部を抜き出し、1/32 まで Dual Kawase で縮小→拡大する軽量版（小ターゲット7パス）を出力シェーダーで合成。強さ・しきい値はムードの `bloom`（昼は弱く高しきい値、雨が最強）。
+- **光源のハロー**: `roadGlow.js` に登録済みの全光源（街灯・信号・他車の灯火・看板）へ、カメラを向く加算合成の板（にじみ＋クロスフィルター風の十字光芒）を InstancedMesh 1つで追加（描画コール+1）。大きさ・強さはムードの `roadGlow.halo` / `haloSize`。近すぎる光源は薄くし、道路外の非看板光源はハローのみ。
+- 確認：ヘッドレスChromium（SwiftShader）で新宿のPC経路・スマホ経路を起動し、エラーなし・フォールバックなしを確認。検証ハーネスは未実行（生成順・画像は意図的に変わる）。実機の見え方・FPSは未確認。
+
+## 画面フィルターの刷新（2026-12-08）
+- **色づくりをWebGLへ**: これまでCSSの `backdrop-filter`（重く、スマホでは切っていた）と重ね絵で作っていた色を、`rendering/grade.js` の1シェーダーに移した。PCは postprocessing の GradeEffect（VignetteEffect・ToneMappingEffect の代わり）、スマホは出力シェーダーで同じGLSLを使うので、両方で同じ見た目になる。CSSに残るのは録画表示の文字・流れる帯・縁取りだけ。常時の `.retro-vignette` は廃止（周辺減光はフィルターごと）。
+- **中身**: ブルームの色付き合成（ハレーション）→露出→ACES→ホワイトバランス・黒の持ち上げ・影／ハイライトの色分け・彩度・S字コントラスト→周辺減光・走査線（画面の高さ基準）・RGBマスク・フィルム粒子。粒子とミスト（しきい値を下げたブルーム）でモデルの平らな面や段差を目立たなくする。
+- **ブルームをほどよく**: ムードの強さを約3割下げ、しきい値を上げた。フィルターごとに倍率 `bloom.scale` としきい値のずらし `bloom.shift` を持つ（Airbrush・Rose・VHSは柔らかくにじむ）。PCのブルームは合成を GradeEffect で行う（BloomEffect は SKIP）。
+- **ラインナップ**: Silver Screen を外し、LPジャケットのエアブラシ風 **Airbrush Sleeve**（`citypop`）を追加。既存のフィルターは色の効きを強めた。昼のムードでは `day` の上書き、または黒の持ち上げ・周辺減光・走査線を自動で控えめにする。
+- 確認：ヘッドレスChromium（SwiftShader）でPC・スマホ経路を起動し、シェーダーのエラーなし、ブルームの効き（強さ0との明るさの差）を確認。`npm run verify:mobile` 通過。検証ハーネスは未実行。実機の見え方・FPSは未確認。
+
+## レトロ系フィルターの拡充（2026-12-08）
+- `grade.js` に効果を追加：ブラウン管の歪み（barrel）、VHSのトラッキング揺れ（wobble）、色の横にじみ（bleed）、ピクセル化（pixel）、減色＋4×4ベイヤーディザ（levels/dither）、3色のグラデーションマップ（mapMix/map）、45°の網点（halftone）、使い捨てカメラの光漏れ（leak）、シネスコの黒帯（letterbox）。読み出し位置を変えるため、PCの GradeEffect は色収差の次の別パス（CONVOLUTION）で入力を直接読む。
+- ラインナップを13種に：Tokyo Static・Airbrush・**8-Bit Night**・**PC-98 Dither**・**Pocket Green**・**VHS Tracking**・**Disposable Flash**・**Neon Duotone**・**Magazine Dots**・**Cinema '89**・**Outrun Sunset**・CRT Night（据え置き）・OFF。Midnight Blue・Amber・Rose・Lagoon・Violet・VHS Soft は外した。画面の文字（VHSの再生表示、日付の写し込み、START表示など）はCSSの重ね。
+- 確認：ヘッドレスChromium（SwiftShader）でPC・スマホ経路の全フィルターを撮影、エラーなし。`npm run verify:mobile` 通過。実機の見え方・FPSは未確認。
+
+## フィルターの作り直し（2026-12-08）
+- 方針：夜の色を壊す強い色かぶりはやめ、色はきれいなまま質感でレトロ感を足す。Pocket Green・Neon Duotone・Outrun Sunset・Magazine Dots は外した。
+- Tokyo Static・Airbrush は色をそのままに、テープの色にじみ・揺れ・走査線・ブラウン管の歪み（Tokyo）や、印刷の減色ディザ・粒子・色にじみ（Airbrush）を足した。
+- 8-Bit → **16-Bit Night**（3pxドット・9段の減色）、PC-98 → **PC-98 Blue**（2pxドット・6段の減色・青系）。VHSは流れるトラッキングノイズの帯をやめた（`tracking` に分け、既定は0）。
+- Disposable Flash：正面ストロボの光の落ち方（`flash`）、安いレンズの歪み、緑かぶりの影、プリントのクリーム色の縁。Cinema '89：アナモルフィックの横に伸びる青い光（`streak`）、フィルムのコマ揺れ（`weave`）、強いティール＆オレンジ、字幕風の表示。
+- 新規 **Analog Broadcast**：ゴースト（`ghost`）、細かい走査線、ブラウン管の歪み、「CH 3」表示。
+- 強さ違いを追加（19種）：VHS Lite・VHS 3x Worn・VHS Dubbed、Flash Lite・Flash Overexposed・Expired Film、Cinema Lite・Anamorphic・Neo Noir。各系統は同じCSSの重ね（再生表示・プリントの縁・字幕）を共有する。
+
+## フィルターの再構成（2026-12-08）
+- 好みに合わせて20種に再構成：Tokyo Static・Airbrush・16-Bit・PC-98・CRT Night・OFF はそのまま。系統は基準プリセットを `variant` で受け継ぐ形にした。
+- **VHS**：VHS 2x（新規・3xより穏やか）、VHS 3x（基準）と色違いの 3x Rose・3x Teal・3x Amber。
+- **Overexpo**：基準（暖色）と色違いの Cool・Green・Pink。
+- **Cinema**：基準の光（黒帯・横に伸びる光・にじみ）はそのままに、上から VHS・CRT・Film（粗い粒子・赤いハレーション・コマ揺れ）・16-Bit（ドット・ディザ）を重ねる4種。
+- 外したもの：VHS Lite・VHS（標準）・Dubbed・Flash Lite・Flash（標準）・Expired・Cinema Lite・Anamorphic・Neo Noir・Analog Broadcast。

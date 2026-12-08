@@ -7,10 +7,11 @@ import {
   EffectComposer,
   RenderPass,
   EffectPass,
+  Effect,
+  EffectAttribute,
+  BlendFunction,
+  BloomEffect,
   ChromaticAberrationEffect,
-  VignetteEffect,
-  ToneMappingEffect,
-  ToneMappingMode,
   SMAAEffect,
   SMAAPreset
 } from 'postprocessing';
@@ -18,6 +19,7 @@ import { CONFIG, MOODS, isMobileDevice } from './config.js';
 import { mobileRendering, readQuality, saveQuality } from './rendering/profile.js';
 import { AdaptiveResolution, resolutionLimits, normalizeQuality } from './rendering/quality.js';
 import { createMobilePipeline } from './rendering/mobile.js';
+import { GRADE_GLSL, createGradeUniforms, applyGradeUniforms } from './rendering/grade.js';
 
 export const canvas = document.getElementById('city-canvas');
 
@@ -55,15 +57,35 @@ const initAspect = window.innerWidth / window.innerHeight;
 export const camera = new THREE.PerspectiveCamera(computeOptimalFov(initAspect), initAspect, 0.2, 900);
 camera.position.set(-6.9, 2.4, 11.2);
 
-// ポストプロセス（SMAA + Chromatic Aberration + Vignette + ACES）
+// ポストプロセス（Bloom + Chromatic Aberration + フィルターの色づくり、PCは別パスでSMAA）
+// 色づくり（ブルーム合成・ACES・周辺減光・走査線など）は rendering/grade.js をPC・スマホで共有する。
 export let composer = null;
+let bloomEffect = null;
+const gradeUniforms = createGradeUniforms();
+let gradeFilter = null, gradeDaylight = false;
+
+class GradeEffect extends Effect {
+  constructor() {
+    // 読み出し位置をずらす（歪み・揺れ・ピクセル化）ので、色収差とは別パスで入力を直接読む
+    super('GradeEffect', `
+      vec3 gradeScene(vec2 uv) { return texture2D(inputBuffer, uv).rgb; }
+      vec3 gradeSceneRaw(vec2 uv) { return texture2D(inputBuffer, uv).rgb; }
+      ${GRADE_GLSL}
+      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+        outputColor = vec4(gradeImage(uv, gl_FragCoord.xy), inputColor.a);
+      }`, {
+      blendFunction: BlendFunction.SRC, attributes: EffectAttribute.CONVOLUTION,
+      uniforms: new Map(Object.entries(gradeUniforms))
+    });
+  }
+}
 export let chromaEffect = null;
 export let usePostProcessing = false;
 
 let mobilePipeline = null;
 if (mobileRendering) {
   try {
-    mobilePipeline = createMobilePipeline(renderer, scene, camera);
+    mobilePipeline = createMobilePipeline(renderer, scene, camera, gradeUniforms);
     if (mobilePipeline) {
       chromaEffect = { offset: mobilePipeline.offset };
       renderer.toneMapping = THREE.NoToneMapping;
@@ -81,13 +103,20 @@ if (mobileRendering) {
     radialModulation: true,
     modulationOffset: 0.2
   });
-  const vignetteEffect = new VignetteEffect({ darkness: 0.36, offset: 0.32 });
-  const toneMappingEffect = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
+  // HDRのまま（トーンマップ前）に掛けるので、しきい値で発光材質・ハローだけを拾える。
+  // 合成は自前（SKIP）で、GradeEffect がフィルターの色を付けて足す。
+  // 強さとしきい値はムードの `bloom` × フィルターの `bloom` で `setBloom` から変える。
+  bloomEffect = new BloomEffect({
+    blendFunction: BlendFunction.SKIP,
+    mipmapBlur: true, luminanceThreshold: 0.6, luminanceSmoothing: 0.3, radius: 0.72
+  });
+  gradeUniforms.tBloom.value = bloomEffect.texture;
 
   // ChromaticAberration と SMAA はどちらも畳み込み系エフェクトで同一 EffectPass に結合できない
   // （結合すると例外で全ポストプロセスがフォールバックしていた）。トーンマップ後のLDR画像に
   // 対して SMAA を別パスで掛けることで、エッジ検出も安定する。
-  composer.addPass(new EffectPass(camera, chromaEffect, vignetteEffect, toneMappingEffect));
+  composer.addPass(new EffectPass(camera, bloomEffect, chromaEffect));
+  composer.addPass(new EffectPass(camera, new GradeEffect()));
   // モバイル・Androidでは重いSMAAエッジ検出パスをスキップして60FPSを維持
   if (!isMobileDevice) {
     composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.HIGH })));
@@ -99,6 +128,7 @@ if (mobileRendering) {
   if (composer) composer.dispose();
   composer = null;
   chromaEffect = null;
+  bloomEffect = null;
   usePostProcessing = false;
   renderer.autoClear = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -130,12 +160,28 @@ export function updateRenderQuality(now, active) {
     renderer.setPixelRatio(qualityController.ratio);
     renderer.setSize(window.innerWidth, window.innerHeight);
     resizeMobileTarget();
+    if (gradeFilter) setGrade(gradeFilter, gradeDaylight);
   }
 }
-export function renderFrame(dt, filter, daylight) {
-  if (mobilePipeline) mobilePipeline.render(filter, daylight);
+export function renderFrame(dt) {
+  gradeUniforms.uTime.value = (gradeUniforms.uTime.value + dt) % 600;
+  if (mobilePipeline) mobilePipeline.render();
   else if (usePostProcessing && composer) composer.render(dt);
   else renderer.render(scene, camera);
+}
+// ブルームの強さ（0で無効）と、光り始める輝度。PC・スマホの両経路に効く。
+export function setBloom(intensity, threshold) {
+  gradeUniforms.uBloom.value = intensity;
+  if (mobilePipeline) mobilePipeline.setBloom(intensity, threshold);
+  if (bloomEffect) bloomEffect.luminanceMaterial.threshold = threshold;
+}
+// 画面フィルターの色づくり（filters.js の1件）。昼は控えめにする。
+export function setGrade(filter, daylight) {
+  gradeFilter = filter;
+  gradeDaylight = daylight;
+  gradeUniforms.uMaskScale.value = Math.max(1, Math.round(renderer.getPixelRatio()));
+  renderer.getDrawingBufferSize(gradeUniforms.uResolution.value);
+  applyGradeUniforms(gradeUniforms, filter, daylight, window.innerHeight);
 }
 export async function prepareGraphics() {
   if (mobilePipeline) await mobilePipeline.compile();
@@ -207,5 +253,6 @@ function resizeGraphics() {
   renderer.setSize(w, h);
   if (composer) composer.setSize(w, h);
   resizeMobileTarget();
+  if (gradeFilter) setGrade(gradeFilter, gradeDaylight);
 }
 window.addEventListener('resize', resizeGraphics);

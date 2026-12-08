@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { FILTER_CONFIG } from './filters.js';
 import { MOODS } from './config.js';
 import { state, showToast } from './state.js';
-import { scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect } from './graphics.js';
+import { scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect, setBloom, setGrade } from './graphics.js';
 import { updateSkyTexture, updateCelestial, waterPlane, roadMat, retroSun } from './environment.js';
 import { cities } from './cities.js';
 import { captureGradeBase } from './districtGrade.js';
@@ -80,6 +80,15 @@ function applyLocationAtmosphere() {
   captureGradeBase(!!m.daylight);
 }
 
+// ブルーム（ムード × フィルター）と画面の色づくり（フィルター、昼は控えめ）をまとめて反映する。
+function applyLook() {
+  const m = MOODS[state.mood];
+  const f = FILTER_CONFIG[state.screenFilter] || FILTER_CONFIG.none;
+  const fb = f.bloom || { scale: 1, shift: 0 };
+  setBloom(m.bloom.intensity * fb.scale, Math.max(0.15, m.bloom.threshold + fb.shift));
+  setGrade(f, !!m.daylight);
+}
+
 export function applyMood(moodKey) {
   if (!MOODS[moodKey]) return;
   state.mood = moodKey;
@@ -102,6 +111,7 @@ export function applyMood(moodKey) {
   rainSystem.visible = m.showRain;
   snowSystem.visible = !!m.showSnow;
   document.body.classList.toggle('daylight', !!m.daylight);
+  applyLook();
 
   // 歩行者（新宿・お台場の地上区間）は雨・雪で傘を開く
   const umbrella = m.showRain || !!m.showSnow;
@@ -132,6 +142,7 @@ export function applyFilter(filterKey) {
   if (chromaEffect && chromaEffect.offset) {
     chromaEffect.offset.set(cfg.chromaOffset[0], cfg.chromaOffset[1]);
   }
+  applyLook();
   document.querySelectorAll('.filter-btn').forEach(btn => {
     btn.classList.toggle('pill-active', btn.dataset.filter === key);
     btn.setAttribute('aria-pressed', String(btn.dataset.filter === key));

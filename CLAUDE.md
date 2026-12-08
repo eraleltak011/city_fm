@@ -7,7 +7,7 @@
 - **Zero-Allocation ループ**: `requestAnimationFrame` アニメーションループ内での `new` 演算（Vector3, Color, Object等のインスタンス生成）は厳禁。全プロパティは `setRGB` / `position.set` 等でインプレース更新。
 - **Draw Call 圧縮（Geometry Merging）**:
   - 同一マテリアルを使用する静的・半静的パーツ（コンクリート構造体、スチール設備、ピロティ柱、バルコニー、マリオン柱、トラス鉄骨等）は、初期化時に `BufferGeometryUtils.mergeGeometries` で結合してメッシュ数を極小化（60FPS維持）。
-- **Tone Mapping 設定**: ネオンのHDR発光を活かすため、発光マテリアル（MeshBasicMaterial等）には `toneMapped: false` を指定（BloomはGPU負荷削減のため廃止）。
+- **Tone Mapping 設定**: ネオンのHDR発光を活かすため、発光マテリアル（MeshBasicMaterial等）には `toneMapped: false` を指定。ブルームはトーンマップ前のHDRに輝度しきい値で掛けるので、光らせたい材質は色を1超え（`makeHDRNeonMat` 等）にする。強さ・しきい値はムードの `bloom`（`config.js`）× フィルターの `bloom`。
 
 ---
 
@@ -21,8 +21,8 @@
 - `js/cities.js`: 4つの街を起動時に1回だけ組み立てる（お台場 → 新宿 → 熱海 → 札幌の順＝生成順）。どの街も `group`・`update(dt, elapsed, dz, beatEnergy, now)` を持つ共通の形で返し、`main.js`・`sceneSettings.js` は `cities[state.location]` を通して扱う（街ごとの if 分岐を書かない）。
 - `js/config.js`: コース定数（コース長、日本規格レーン座標：0:走行車線, 1:ファストレーン, 2:対向追越, 3:対向走行、モバイル判定 `isMobileDevice`、MAX_DPR・雨パーティクル最適化）。
 - `js/state.js`: アプリケーション状態（巡航速度の初期値60km/h（速度スライダーで30〜240km/h）、初期俯瞰カメラ `aerial`、走行位置、天候、ビートエネルギー等、自車初期レーン0）。
-- `js/graphics.js`: Three.js レンダラー、カメラ（PC基準画角56°厳格維持＆スマホ適正広角化）、シーン、PostProcessing 初期化。PCの EffectComposer とスマホ用描画経路（`js/rendering/`）を選ぶ窓口で、サイズ変更・画質変更・毎フレーム描画もここを通す。
-- `js/rendering/`: スマホ用の描画経路（`mobile.js`：HDRターゲット1枚＋出力処理、`quality.js`：描画倍率の自動調整、`profile.js`：端末判定・比較用URL・画質の保存）。詳しくは `js/rendering/README.md`。
+- `js/graphics.js`: Three.js レンダラー、カメラ（PC基準画角56°厳格維持＆スマホ適正広角化）、シーン、PostProcessing 初期化。PCの EffectComposer（ブルーム・色収差・フィルターの色づくり＋SMAA）とスマホ用描画経路（`js/rendering/`）を選ぶ窓口で、サイズ変更・画質変更・毎フレーム描画・ブルームの強さ（`setBloom`）・フィルターの色づくり（`setGrade`）もここを通す。
+- `js/rendering/`: スマホ用の描画経路（`mobile.js`：HDRターゲット1枚＋1/4解像度のDual Kawaseブルーム＋出力処理、`quality.js`：描画倍率の自動調整、`profile.js`：端末判定・比較用URL・画質の保存）。詳しくは `js/rendering/README.md`。
 - `js/session.js`: 走行ループ（`CruiseLoop`：画面のrAFに追従し、停止・復帰中は時刻を進めない）と周回位置（`advanceCourse`）。長時間走行でも履歴を溜めない。
 - `js/curvature.js`: コースのカーブ（X）と勾配・起伏（Y）の算出と頂点シェーダー曲率変形。
 - `js/environment.js`: スカイドーム、星空、レトロサン、反射水面、プロシージャル道路。
@@ -32,14 +32,15 @@
 - `js/vehicles.js`: 車のモデル（他車6車種：セダン、クーペ、タクシー、1BOX、80s高速バス、80s大型トラック。自車 `playerCar` はパールホワイトの80sクーペ）と、灯火・路面ライトプール・ホイールの共有材質。読み込み時に他車と自車を1回だけ作る。
 - `js/traffic.js`: 他車と自車の走り。日本規格左側通行、ウインカー合図＋自然な巡航＆自律追越AI。自車はロービーム、ブレーキ灯・ウインカー、加減速のピッチと横加速度のロールをサスペンションのばねで表現（運転席視点では非表示）。車線変更は自車・他車とも「ウインカー先行→平滑化したハンドル目標に臨界減衰ばねで追従」のS字（約2秒）。
 - `js/driving.js`: 描画に依存しない追従・車線変更判断（速度はワールド座標のm/s）。
-- `js/roadGlow.js`: 路面の光。街灯の光だまりと、濡れた路面に縦へ伸びる映り込み（街灯・信号・新宿の袖看板・他車のテール／ヘッドライト）。部品側が `addRoadLight(obj, x, y, z, color, opts)` で登録し、全光源を InstancedMesh 2つ（描画コール2回）にまとめる。強さ・長さはムードの `roadGlow`（`config.js`）。
+- `js/roadGlow.js`: 路面の光と光源のハロー。街灯の光だまり、濡れた路面に縦へ伸びる映り込み（街灯・信号・新宿の袖看板・他車のテール／ヘッドライト）、光源のまわりのにじみ＋十字の光芒（クロスフィルター風）。部品側が `addRoadLight(obj, x, y, z, color, opts)` で登録し、全光源を InstancedMesh 3つ（描画コール3回）にまとめる。強さ・長さ・ハローの大きさはムードの `roadGlow`（`config.js`）。
 - `js/events.js`: ランダムパトロールヘリ（サーチライト）、上空旅客機（点滅灯）、雨・雪パーティクル（花火システムは廃止）。
 - `js/radio.js`: リアルFMラジオストリーミング受信、Web Audio API Analyser 連動、イコライザー同期。
-- `js/filters.js`: 画面フィルターのプリセット一覧（ボタン・ショートカット・描画で共通）。
+- `js/filters.js`: 画面フィルターのプリセット一覧（ボタン・ショートカット・描画で共通）。各フィルターは色づくり `grade`（昼の上書き `day`）、ブルームへの倍率・しきい値のずらし `bloom`、CSSの重ね `className`（文字・流れる帯だけ）を持つ。
+- `js/rendering/grade.js`: フィルターの色づくりシェーダー（読み出し位置のずらし＝ブラウン管の歪み・フィルムのコマ揺れ・テープの揺れとトラッキングノイズ・ピクセル化、色の横にじみ・ゴースト、ストロボの光の落ち方・アナモルフィックの横に伸びる光、ブルームの色付き合成・ACES・ホワイトバランス・黒の持ち上げ・影／ハイライトの色分け・彩度・コントラスト、グラデーションマップ・減色ディザ・網点・光漏れ、周辺減光・走査線・RGBマスク・フィルム粒子・シネスコ帯）。PCは GradeEffect（色収差の次の別パス）、スマホは出力シェーダーで同じGLSLを使い、使う側が画面の読み出し `gradeScene` / `gradeSceneRaw` を定義する。画面の色はCSSの `backdrop-filter` では作らない。
 - `js/cockpit.js`: 運転席視点（右ハンドル車内リグ、ルームミラー後方レンダーターゲット、80sデジアナメーター、ステアリング、カーオーディオVFD、フロントガラスのシェードバンド＆雨粒）。カメラの子としてNDCレイアウトし、PC横長・スマホ縦長の両方に対応。
 - `js/districtGrade.js`: 区間の演出。区間に入ったときの大きなタイトル（英字の区間名＋日本語名）と、区間ごとの空気の色（霧・キーライトへ少しだけ混ぜる。基準は `applyLocationAtmosphere` の最後に `captureGradeBase` で記録）。
 - `js/locations/variety.js`: 沿道の「繰り返し崩し」の共通処理（輪の何回目か `passIndex`、乱数なしの `hash01`）。
-- `js/sceneSettings.js`: ムード・画面フィルター・エリアの切替（`applyMood`・`applyFilter`・`applyLocation`）。エリアごとの空気感（霧・海・ライトの色）とエリア切替のロード演出もここ。
+- `js/sceneSettings.js`: ムード・画面フィルター・エリアの切替（`applyMood`・`applyFilter`・`applyLocation`）。ブルームと色づくりはムードとフィルターの両方から決まるので、どちらの切替でも `applyLook` でまとめて反映する。エリアごとの空気感（霧・海・ライトの色）とエリア切替のロード演出もここ。
 - `js/controls.js`: UIのイベント登録。UIトグルイベント（開閉・Zenモード時のボタン完全不活性化、視点ドラッグ時の誤タップ防止 `dragging-camera`）、速度スライダー、視点ドラッグ操作、エリア切替。
 
 ### 2.2 共有の材質・モデル部品

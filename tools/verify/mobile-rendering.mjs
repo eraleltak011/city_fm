@@ -92,8 +92,8 @@ async function loadGraphics({ mobile = true, search = '', hdr = true, complete =
     }
   }
   const three = { ...THREE, WebGLRenderer: Renderer, PMREMGenerator: PMREM };
-  const pp = { EffectComposer: Composer, RenderPass: Effect, EffectPass: Effect, ChromaticAberrationEffect: Effect,
-    VignetteEffect: Effect, ToneMappingEffect: Effect, ToneMappingMode: { ACES_FILMIC: 1 }, SMAAEffect: Effect, SMAAPreset: { HIGH: 1 } };
+  const pp = { EffectComposer: Composer, RenderPass: Effect, EffectPass: Effect, ChromaticAberrationEffect: Effect, BloomEffect: Effect,
+    Effect, EffectAttribute: { CONVOLUTION: 2 }, BlendFunction: { SKIP: 0, SRC: 1 }, SMAAEffect: Effect, SMAAPreset: { HIGH: 1 } };
   const cache = new Map();
   function synthetic(name, exports) {
     const mod = new vm.SyntheticModule(Object.keys(exports), function () {
@@ -120,10 +120,18 @@ assert.equal(mobile.canvas.height, 1688);
 assert.equal(mobile.graphics.composer, null);
 await mobile.graphics.prepareGraphics();
 mobile.calls.length = 0;
-mobile.graphics.renderFrame(1 / 60, 'none', false);
-assert.equal(mobile.calls.length, 2);
+mobile.graphics.renderFrame(1 / 60);
+// シーン1回＋ブルーム7回（1/4解像度の明部抽出・縮小3・拡大3）＋出力1回
+assert.equal(mobile.calls.length, 9);
 assert.equal(mobile.calls[0].target.width, mobile.canvas.width);
+assert.equal(mobile.calls[1].target.width, Math.floor(mobile.canvas.width / 4));
+assert.equal(mobile.calls[8].target, null);
+mobile.graphics.setBloom(0, 1);
+mobile.calls.length = 0;
+mobile.graphics.renderFrame(1 / 60);
+assert.equal(mobile.calls.length, 2, 'Bloom off skips the bloom passes');
 assert.equal(mobile.calls[1].target, null);
+mobile.graphics.setBloom(1, 0.6);
 assert.equal(mobile.graphics.renderer.autoClear, true);
 mobile.graphics.setRenderQuality('high');
 assert.equal(mobile.canvas.width, 1170);
@@ -138,7 +146,7 @@ mobile.graphics.setRenderQuality('light');
 assert.equal(mobile.graphics.getRenderQualityMode(), 'light');
 assert.equal(mobile.stored.get('cityfm.mobile.quality'), 'light');
 mobile.graphics.renderer.failRender = true;
-assert.throws(() => mobile.graphics.renderFrame(1 / 60, 'none', false));
+assert.throws(() => mobile.graphics.renderFrame(1 / 60));
 assert.equal(mobile.graphics.renderer.getRenderTarget(), null);
 assert.equal(mobile.graphics.renderer.autoClear, true, 'Renderer state must be restored even after an error');
 assert.equal(mobile.graphics.renderer.info.autoReset, true);
@@ -148,18 +156,18 @@ for (const options of [{ hdr: false }, { complete: false }]) {
   assert.equal(fallback.graphics.getRenderQuality().backend, 'native');
   assert.equal(fallback.graphics.renderer.toneMapping, THREE.ACESFilmicToneMapping);
   assert.equal(fallback.graphics.renderer.options.antialias, true);
-  fallback.graphics.renderFrame(1 / 60, 'none', false);
+  fallback.graphics.renderFrame(1 / 60);
   assert.equal(fallback.calls.length, 1);
   assert.equal(fallback.calls[0].target, null);
 }
 const legacy = await loadGraphics({ search: '?render=legacy' });
 assert.equal(legacy.graphics.mobileRendererEnabled, false);
 assert.equal(legacy.graphics.renderer.getPixelRatio(), 1.25);
-assert.equal(legacy.graphics.composer.passes.length, 2);
+assert.equal(legacy.graphics.composer.passes.length, 3);
 const desktop = await loadGraphics({ mobile: false });
 assert.equal(desktop.graphics.renderer.getPixelRatio(), 1.5);
-assert.equal(desktop.graphics.composer.passes.length, 3);
-desktop.graphics.renderFrame(1 / 60, 'none', false);
+assert.equal(desktop.graphics.composer.passes.length, 4);
+desktop.graphics.renderFrame(1 / 60);
 assert.equal(desktop.calls[0].composer, 1 / 60);
 // 描画を繰り返しても、描画リストと共有素材を破棄しない。
 const cachedList = desktop.graphics.renderer.renderLists.get(desktop.graphics.scene, 0);
@@ -169,7 +177,7 @@ material.addEventListener('dispose', () => { materialDisposed = true; });
 geometry.addEventListener('dispose', () => { geometryDisposed = true; });
 const mesh = new THREE.Mesh(geometry, material);
 desktop.graphics.scene.add(mesh);
-for (let i = 0; i < 100; i++) desktop.graphics.renderFrame(1 / 60, 'none', false);
+for (let i = 0; i < 100; i++) desktop.graphics.renderFrame(1 / 60);
 assert.equal(desktop.graphics.renderer.renderLists.get(desktop.graphics.scene, 0), cachedList);
 assert.equal(mesh.parent, desktop.graphics.scene);
 assert.equal(materialDisposed || geometryDisposed, false);
