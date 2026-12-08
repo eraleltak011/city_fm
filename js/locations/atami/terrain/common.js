@@ -1,6 +1,5 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
-import { makeHDRNeonMat } from '../../../materials.js';
 
 export function buildTerrainContext(ctx) {
   const atamiTerrainGroup = new THREE.Group();

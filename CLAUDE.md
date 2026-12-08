@@ -18,7 +18,7 @@
 - `cruise.html`: 走行画面。Tailwind CSS、Three.js ESM（importmap で esm.sh の three@0.170.0）、pmndrs/postprocessing、HTML UIレイアウト（Android/モバイルSafe-Area対応）。`js/bootstrap.js` の `boot()` から起動する。
 - `js/bootstrap.js`: Three.js と街の生成を始める前に、独立した初回ロード画面を一度描画する。
 - `js/main.js`: エントリーポイント（`cruise.html` から `bootstrap.js` 経由で読み込む）、メインアニメーションループ、日本規格左車線巡航＆約2秒かけて緩やかにファストレーンへ車線変更・追越するインテリジェント制御（俯瞰モードでは車線変更によるカメラ揺れを排除）。
-- `js/cities.js`: 4つの街を起動時に1回だけ組み立てる（お台場 → 新宿 → 熱海 → 札幌の順＝生成順）。どの街も `group`・`update(dt, elapsed, dz, beatEnergy, now)` を持つ共通の形で返し、`main.js`・`controls.js` は `cities[state.location]` を通して扱う（街ごとの if 分岐を書かない）。
+- `js/cities.js`: 4つの街を起動時に1回だけ組み立てる（お台場 → 新宿 → 熱海 → 札幌の順＝生成順）。どの街も `group`・`update(dt, elapsed, dz, beatEnergy, now)` を持つ共通の形で返し、`main.js`・`sceneSettings.js` は `cities[state.location]` を通して扱う（街ごとの if 分岐を書かない）。
 - `js/config.js`: コース定数（コース長、日本規格レーン座標：0:走行車線, 1:ファストレーン, 2:対向追越, 3:対向走行、モバイル判定 `isMobileDevice`、MAX_DPR・雨パーティクル最適化）。
 - `js/state.js`: アプリケーション状態（巡航速度の初期値60km/h（速度スライダーで30〜240km/h）、初期俯瞰カメラ `aerial`、走行位置、天候、ビートエネルギー等、自車初期レーン0）。
 - `js/graphics.js`: Three.js レンダラー、カメラ（PC基準画角56°厳格維持＆スマホ適正広角化）、シーン、PostProcessing 初期化。PCの EffectComposer とスマホ用描画経路（`js/rendering/`）を選ぶ窓口で、サイズ変更・画質変更・毎フレーム描画もここを通す。
@@ -29,7 +29,8 @@
 - `js/course.js`: セクション制コースの汎用ヘルパー（`makeCourse`：周回距離の正規化・区間判定・区間テーブル駆動の曲率・周回位置固定配置・同種区間の連結）。熱海・札幌が使う。
 - `js/tunnelBuilder.js`: 汎用トンネル生成（`createTunnel`：タイル／吹付けコンクリート、坑口、照明、ペースメーカーライト、岩山の坑門）。
 - `js/tunnelFx.js`: トンネル走行演出（画面オーバーレイ、ライティング、反響音、振動）。街側が `registerTunnel` で区間を登録する。
-- `js/traffic.js`: 他車トラフィック（日本規格左側通行、6車種：セダン、クーペ、タクシー、1BOX、80s高速バス、80s大型トラック＋ウインカー合図＋自然な巡航＆自律追越AI）と自車モデル `playerCar`（パールホワイトの80sクーペ。ロービーム、ブレーキ灯・ウインカー、加減速のピッチと横加速度のロールをサスペンションのばねで表現。運転席視点では非表示）。車線変更は自車・他車とも「ウインカー先行→平滑化したハンドル目標に臨界減衰ばねで追従」のS字（約2秒）。
+- `js/vehicles.js`: 車のモデル（他車6車種：セダン、クーペ、タクシー、1BOX、80s高速バス、80s大型トラック。自車 `playerCar` はパールホワイトの80sクーペ）と、灯火・路面ライトプール・ホイールの共有材質。読み込み時に他車と自車を1回だけ作る。
+- `js/traffic.js`: 他車と自車の走り。日本規格左側通行、ウインカー合図＋自然な巡航＆自律追越AI。自車はロービーム、ブレーキ灯・ウインカー、加減速のピッチと横加速度のロールをサスペンションのばねで表現（運転席視点では非表示）。車線変更は自車・他車とも「ウインカー先行→平滑化したハンドル目標に臨界減衰ばねで追従」のS字（約2秒）。
 - `js/driving.js`: 描画に依存しない追従・車線変更判断（速度はワールド座標のm/s）。
 - `js/roadGlow.js`: 路面の光。街灯の光だまりと、濡れた路面に縦へ伸びる映り込み（街灯・信号・新宿の袖看板・他車のテール／ヘッドライト）。部品側が `addRoadLight(obj, x, y, z, color, opts)` で登録し、全光源を InstancedMesh 2つ（描画コール2回）にまとめる。強さ・長さはムードの `roadGlow`（`config.js`）。
 - `js/events.js`: ランダムパトロールヘリ（サーチライト）、上空旅客機（点滅灯）、雨・雪パーティクル（花火システムは廃止）。
@@ -38,7 +39,8 @@
 - `js/cockpit.js`: 運転席視点（右ハンドル車内リグ、ルームミラー後方レンダーターゲット、80sデジアナメーター、ステアリング、カーオーディオVFD、フロントガラスのシェードバンド＆雨粒）。カメラの子としてNDCレイアウトし、PC横長・スマホ縦長の両方に対応。
 - `js/districtGrade.js`: 区間の演出。区間に入ったときの大きなタイトル（英字の区間名＋日本語名）と、区間ごとの空気の色（霧・キーライトへ少しだけ混ぜる。基準は `applyLocationAtmosphere` の最後に `captureGradeBase` で記録）。
 - `js/locations/variety.js`: 沿道の「繰り返し崩し」の共通処理（輪の何回目か `passIndex`、乱数なしの `hash01`）。
-- `js/controls.js`: ムード・エリアの適用（`applyMood`・`applyLocation`）、UIトグルイベント（開閉・Zenモード時のボタン完全不活性化、視点ドラッグ時の誤タップ防止 `dragging-camera`）、速度スライダー、視点ドラッグ操作、エリア切替。
+- `js/sceneSettings.js`: ムード・画面フィルター・エリアの切替（`applyMood`・`applyFilter`・`applyLocation`）。エリアごとの空気感（霧・海・ライトの色）とエリア切替のロード演出もここ。
+- `js/controls.js`: UIのイベント登録。UIトグルイベント（開閉・Zenモード時のボタン完全不活性化、視点ドラッグ時の誤タップ防止 `dragging-camera`）、速度スライダー、視点ドラッグ操作、エリア切替。
 
 ### 2.2 共有の材質・モデル部品
 - `js/materials.js`: 共有の材質・テクスチャの窓口（読み込み時に共有インスタンスを1回だけ作る）。中身は `js/materials/`（`README.md` あり）。

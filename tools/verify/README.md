@@ -71,7 +71,7 @@ npm run verify:run                      # 作業ツリーを動かして保存�
 
 ## リファクタでファイルを移したら
 
-ハーネスがアプリから使うのは `graphics.js`（scene / renderer / camera）、`state.js`（state）、`controls.js`（applyLocation / applyMood / applyFilter）だけ。
+ハーネスがアプリから使うのは `graphics.js`（scene / renderer / camera）、`state.js`（state）、`controls.js`（applyLocation / applyMood / applyFilter。実体は `sceneSettings.js` で、`controls.js` が再公開している）だけ。
 場所が変わったら `lib/browser.mjs` の `APP_MODULES` を直す。基準側は古い場所のままなので、そのときは基準用と比較用で別のパスを渡せるようにする。
 
 ## 不一致が出たとき

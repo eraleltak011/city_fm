@@ -35,10 +35,10 @@
 | `streets/layout.js` | 交差点・デッキの周回位置、ホテルの退避幅、ガントリー・街路樹の退避判定 `nearBayshoreStreet`（データと純粋関数のみ） |
 | `streets/intersections.js` | 信号交差点（右へ伸びるT字路・横断歩道・3灯と歩行者信号・青い交差点名看板・横道の店並みと突き当たりの看板ビル） |
 | `streets/decks.js` | 本線をまたぐペデストリアンデッキ（ガラスの手すり・桁下照明・行き先の青看板・右の階段と左の展望テラス） |
-| `streets/pedestrians.js` | 右歩道と左プロムナードの歩行者（地上区間だけ表示。傘は `controls.js` の `applyMood` が開閉） |
+| `streets/pedestrians.js` | 右歩道と左プロムナードの歩行者（地上区間だけ表示。傘は `sceneSettings.js` の `applyMood` が開閉） |
 | `skylineBatches.js` | 対岸ビル群を2区画・材質単位に結合し、GPUオフセットと動的な描画範囲を更新 |
 
-`js/cities.js` が起動時に `createBayshore()` を1回だけ呼ぶ。`main.js`・`controls.js` は `cities.bayshore` の共通の窓口（`group`・`update`・`noCurveMeshes` など）だけを使う。
+`js/cities.js` が起動時に `createBayshore()` を1回だけ呼ぶ。`main.js`・`sceneSettings.js` は `cities.bayshore` の共通の窓口（`group`・`update`・`noCurveMeshes` など）だけを使う。
 
 ### 組み立ての順
 

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { CONFIG, MOODS, getLapDistance, isMobileDevice } from './config.js';
 import { FILTER_CONFIG } from './filters.js';
-import { state, showToast } from './state.js';
+import { state } from './state.js';
 import {
   renderer,
   scene,
@@ -44,11 +44,8 @@ import {
   renderCockpitMirror,
   leaveCockpit
 } from './cockpit.js';
-import {
-  initControls,
-  applyMood,
-  applyLocation
-} from './controls.js';
+import { initControls } from './controls.js';
+import { applyMood, applyLocation } from './sceneSettings.js';
 
 // 空間曲率シェーダーの注入
 applyWorldCurvature(

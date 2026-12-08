@@ -53,7 +53,7 @@
 - 沿道16棟は店・旅館・ホテルを混ぜて生成する。種類別にまとめない。その後に斜面ホテル9棟、民家クラスター24個を生成する。
 - 地形の生成順は護岸 → 砂浜 → 断崖 → 消波ブロック。内部の材質・一時オブジェクト・インスタンス行列の生成順も保つ。
 - `setAtamiWet` は地形の舗装材質を変更する。`createAtami()` の `applyMood` から呼ばれる。
-- `atamiMoonRoad` は街Groupへ入れずscene直下に置く。`main.js` が同じ参照を曲率適用から除外し、`controls.js` がvisibleを制御する。
+- `atamiMoonRoad` は街Groupへ入れずscene直下に置く。`main.js` が `cities.atami.moonRoad` を曲率適用から除外し、`sceneSettings.js` がvisibleを制御する。
 - トンネルは既存 `createTunnel` を使い、`registerTunnel` を元と同じタイミングで1回呼ぶ。共有の生成器や演出は変更しない。
 - ループ物はZ加算方式。再入場でZ・標識・前回区間・船のvisibleをリセットしない。
 - ヨットの退避判定は再出現時だけ行う。初島は周回配置へ変更しない。湯けむりの非表示中の更新分岐も維持する。
