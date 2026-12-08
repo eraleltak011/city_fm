@@ -2,7 +2,7 @@
 // 運転席（コックピット）視点：右ハンドル80sスポーツセダンの車内
 //  - フロントガラス（ピラー・ルーフ・ダッシュで縁取り、上端のシェードバンド、雨粒）
 //  - ルームミラー（後方カメラのレンダーターゲットを左右反転表示）
-//  - 80s デジアナ・メータークラスター（タコ＋スピード＋VFDデジタル速度＆ODO）
+//  - 80s デジタル・メータークラスター（棒グラフのタコ＋大きな速度表示＋ギア・時計・ODO）
 //  - ステアリング（車線変更・カーブに合わせて回転）
 //  - センターコンソールのカーオーディオ VFD（周波数・局名・スペアナ・時計）
 //
@@ -32,8 +32,11 @@ function cockpitFov(aspect) {
 // -------------------------------------------------------------------------
 const mat = {
   trim: new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }),
-  leather: new THREE.MeshStandardMaterial({ color: 0x2b2735, emissive: 0x0b0912, roughness: 0.55, metalness: 0.12, fog: false }),
-  leatherStitch: new THREE.MeshStandardMaterial({ color: 0x3d3548, emissive: 0x0d0a14, roughness: 0.45, metalness: 0.12, fog: false }),
+  leather: new THREE.MeshStandardMaterial({ color: 0x3a3447, emissive: 0x16111f, roughness: 0.5, metalness: 0.12, fog: false }),
+  leatherStitch: new THREE.MeshStandardMaterial({ color: 0x4d4460, emissive: 0x1a1426, roughness: 0.42, metalness: 0.12, fog: false }),
+  housing: new THREE.MeshBasicMaterial({ color: 0x15131d, fog: false }),
+  housingRim: new THREE.MeshBasicMaterial({ color: 0x3a3650, fog: false }),
+  glow: new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
   chrome: new THREE.MeshStandardMaterial({ color: 0xb9c3d6, roughness: 0.22, metalness: 0.9, fog: false }),
   darkPlastic: new THREE.MeshStandardMaterial({ color: 0x0c0b12, roughness: 0.7, metalness: 0.15, fog: false }),
   emblem: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff4fc6).multiplyScalar(1.6), toneMapped: false, fog: false })
@@ -63,8 +66,8 @@ if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
 }
 
-const cluster = makeCanvasTex(1024, 380);
-const audio = makeCanvasTex(640, 200);
+const cluster = makeCanvasTex(1024, 400);
+const audio = makeCanvasTex(640, 220);
 
 // フロントガラス：上端のブルーグリーンのシェードバンド＋微かな拭き跡と埃
 const glass = (() => {
@@ -78,16 +81,6 @@ const glass = (() => {
   g.addColorStop(1, 'rgba(10, 10, 20, 0.0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 256);
-  // ワイパーの拭き跡（扇形の薄い筋）
-  ctx.strokeStyle = 'rgba(200, 220, 255, 0.012)';
-  ctx.lineWidth = 2;
-  for (const [cx, r0] of [[70, 150], [190, 150]]) {
-    for (let r = r0; r < r0 + 40; r += 7) {
-      ctx.beginPath();
-      ctx.arc(cx, 270, r, Math.PI * 1.08, Math.PI * 1.92);
-      ctx.stroke();
-    }
-  }
   // 埃
   ctx.fillStyle = 'rgba(220, 230, 255, 0.05)';
   for (let i = 0; i < 160; i++) ctx.fillRect(Math.random() * 256, 60 + Math.random() * 196, 1, 1);
@@ -188,6 +181,35 @@ function arcEdge(x0, x1, yEdge, bulge, segs = 16) {
   return pts;
 }
 
+// NDC の横帯（左→右の色の段、加算合成の光）。ダッシュのアンビエントライン用
+function ndcGlowStrip(x0, x1, yTop, yBottom, d, stops, alphaTop = 1, alphaBottom = 1) {
+  const segs = stops.length - 1;
+  const geo = new THREE.PlaneGeometry(1, 1, segs, 1);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i) + 0.5, top = pos.getY(i) > 0;
+    pos.setXYZ(i, (x0 + (x1 - x0) * u) * halfW(d), (top ? yTop : yBottom) * halfH(d), -d);
+    c.set(stops[Math.round(u * segs)]).multiplyScalar(top ? alphaTop : alphaBottom);
+    colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return new THREE.Mesh(geo, mat.glow);
+}
+
+// 角丸の板（カメラ空間、z は呼び出し側で）
+function roundedPlate(w, h, r, material) {
+  const s = new THREE.Shape();
+  const x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  return new THREE.Mesh(new THREE.ShapeGeometry(s, 6), material);
+}
+
 // -------------------------------------------------------------------------
 // リグ構築
 // -------------------------------------------------------------------------
@@ -205,25 +227,26 @@ function layoutFor(a) {
       roofBottom: 0.9,
       pillarR: [[0.86, -0.36], [1.02, -0.36], [1.02, 1.02], [0.6, 1.02], [0.66, 0.9]],
       pillarL: [[-1.02, -0.36], [-0.92, -0.36], [-0.7, 0.9], [-0.72, 1.02], [-1.02, 1.02]],
-      cluster: { x: 0.34, y: -0.5, w: 0.46 },
+      cluster: { x: 0.34, y: -0.57, w: 0.46 },
       hoodLift: 0.12,
-      wheel: { x: 0.34, y: -1.1, r: 0.46 },
-      audio: { x: -0.24, y: -0.6, w: 0.3 },
+      wheel: { x: 0.34, y: -1.27, r: 0.46 },
+      audio: { x: -0.27, y: -0.55, w: 0.3 },
       mirror: { x: -0.1, y: 0.56, w: 0.32 }
     };
   }
   // 縦長スマホ：窓を上半分、ダッシュ・メーター・ハンドルを下半分に縦積み
-  // 縦長は横幅が貴重なので左右ピラーは描かず、ダッシュを下げて窓の割合を広げる
+  // 縦長は横幅が貴重なので左右ピラーは描かず、ダッシュを下げて窓の割合を広げる。
+  // 画面下は HUD のドック（カーステレオ）が覆うので、車内のオーディオは置かない
   return {
     dashTop: -0.42, dashBulge: 0.02,
     roofBottom: 0.95,
     pillarR: null,
     pillarL: null,
-    cluster: { x: 0.16, y: -0.56, w: 1.0 },
+    cluster: { x: 0.1, y: -0.6, w: 1.1 },
     hoodLift: 0.06,
-    wheel: { x: 0.32, y: -1.06, r: 0.3, rw: 0.6 },
-    audio: { x: -0.55, y: -0.77, w: 0.7 },
-    mirror: { x: -0.18, y: 0.66, w: 0.72 }
+    wheel: { x: 0.34, y: -1.02, r: 0.3, rw: 0.62 },
+    audio: null,
+    mirror: { x: -0.14, y: 0.72, w: 0.5 }
   };
 }
 
@@ -261,9 +284,12 @@ function buildRig() {
     0.8, 0x2a2637, 0x15131d
   );
   const dashFace = ndcShape([[-1.05, L.dashTop - 0.1], [1.05, L.dashTop - 0.1], [1.05, -1.05], [-1.05, -1.05]], 0.78, 0x14121b, 0x07060b);
-  // ダッシュ上面の映り込みライン（街のネオンを拾うソフトパッド縁）
-  const dashLip = ndcShape([[-1.05, L.dashTop - 0.1], [1.05, L.dashTop - 0.1], [1.05, L.dashTop - 0.112], [-1.05, L.dashTop - 0.112]], 0.779, 0x6a4a8c, 0x3a2c55);
-  cockpitRig.add(dashUpper, dashFace, dashLip);
+  // ダッシュ上面とダッシュ前面の境のアンビエントライン（シアン→マゼンタ）と、上へにじむ光
+  const lineY = L.dashTop - 0.1;
+  const ambient = ['#1a6f8a', '#38e8ff', '#7a6cff', '#ff71ce', '#ff71ce', '#7a6cff', '#38e8ff', '#1a6f8a'];
+  const dashLine = ndcGlowStrip(-1.05, 1.05, lineY + 0.004, lineY - 0.006, 0.779, ambient, 0.95, 0.95);
+  const dashHalo = ndcGlowStrip(-1.05, 1.05, lineY + 0.05, lineY + 0.004, 0.7795, ambient, 0, 0.22);
+  cockpitRig.add(dashUpper, dashFace, dashLine, dashHalo);
 
   // 5. メーターフード（クラスター上の庇）
   const c = L.cluster;
@@ -271,9 +297,12 @@ function buildRig() {
   const hoodTop = c.y + L.hoodLift + 0.1;
   const hood = ndcShape(
     [[c.x - hw - 0.06, c.y - 0.06], ...arcEdge(c.x - hw - 0.04, c.x + hw + 0.04, hoodTop - 0.03, 0.03), [c.x + hw + 0.06, c.y - 0.06]],
-    0.66, 0x1f1c2a, 0x0b0a11
+    0.66, 0x24203a, 0x0b0a11
   );
-  cockpitRig.add(hood);
+  // フードの縁の細い光
+  const hoodRim = ndcGlowStrip(c.x - hw - 0.02, c.x + hw + 0.02, hoodTop + 0.004, hoodTop - 0.004, 0.659,
+    ['#000000', '#ff71ce', '#38e8ff', '#ff71ce', '#000000'], 0.7, 0.7);
+  cockpitRig.add(hood, hoodRim);
 
   // 6. メータークラスター（キャンバス）
   const cd = 0.64;
@@ -285,8 +314,22 @@ function buildRig() {
   clusterMesh.position.y += ch * 0.05;
   cockpitRig.add(clusterMesh);
 
-  // 7. センターコンソール＋オーディオ VFD
-  const a = L.audio;
+  // 7. センターコンソール＋オーディオ VFD（縦長では置かない）
+  if (L.audio) buildAudio(L.audio);
+
+  // 8. ルームミラー
+  buildMirror(L.mirror);
+
+  // 9. ステアリング
+  buildWheel(L.wheel);
+
+  cockpitRig.traverse((o) => { o.layers.set(COCKPIT_LAYER); o.frustumCulled = false; });
+  // 透明ガラスは最後に描画
+  glassMesh.renderOrder = 10;
+  rainLayer.renderOrder = 11;
+}
+
+function buildAudio(a) {
   const ad = 0.7;
   const aw = a.w * halfW(ad);
   const ah = aw * (audio.h / audio.w);
@@ -311,23 +354,30 @@ function buildRig() {
     cockpitRig.add(b);
   }
   cockpitRig.add(bezel, audioMesh);
+}
 
-  // 8. ルームミラー
-  const m = L.mirror;
+function buildMirror(m) {
   const md = 0.6;
   const mw = m.w * halfW(md);
   const mh = mw / MIRROR_ASPECT;
   const mp = ndc(m.x, m.y, md);
-  const housing = new THREE.Mesh(new THREE.BoxGeometry(mw * 1.08, mh * 1.3, 0.03), mat.darkPlastic);
-  housing.position.set(mp.x, mp.y, mp.z - 0.018);
-  const mirror = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), mirrorMat);
+  // 角丸のハウジング（縁だけ明るく）に、少し内側へ鏡面
+  const rim = roundedPlate(mw * 1.07, mh * 1.22, mh * 0.32, mat.housingRim);
+  rim.position.set(mp.x, mp.y, mp.z - 0.004);
+  const housing = roundedPlate(mw * 1.05, mh * 1.17, mh * 0.3, mat.housing);
+  housing.position.set(mp.x, mp.y, mp.z - 0.002);
+  const mirror = roundedPlate(mw, mh, mh * 0.22, mirrorMat);
+  // 角丸の形に合わせて UV を 0〜1 に
+  const uv = mirror.geometry.attributes.uv, mpos = mirror.geometry.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, mpos.getX(i) / mw + 0.5, mpos.getY(i) / mh + 0.5);
   mirror.position.copy(mp);
   const stem = new THREE.Mesh(new THREE.BoxGeometry(mh * 0.12, (halfH(md) * 1.05) - mp.y, 0.015), mat.darkPlastic);
   stem.position.set(mp.x, (mp.y + halfH(md) * 1.05) / 2, mp.z - 0.03);
-  cockpitRig.add(stem, housing, mirror);
+  cockpitRig.add(stem, rim, housing, mirror);
+}
 
-  // 9. ステアリング（3本スポーク・革巻きリム・センターパッドのエンブレム）
-  const w = L.wheel;
+// ステアリング（3本スポーク・革巻きリム・センターパッドのエンブレム）
+function buildWheel(w) {
   const wd = 0.52;
   const R = Math.min(w.r * halfH(wd), (w.rw || 0.9) * halfW(wd));
   const wheelRoot = new THREE.Group();
@@ -362,11 +412,6 @@ function buildRig() {
   column.position.z = -R * 0.85;
   wheelRoot.add(column);
   cockpitRig.add(wheelRoot);
-
-  cockpitRig.traverse((o) => { o.layers.set(COCKPIT_LAYER); o.frustumCulled = false; });
-  // 透明ガラスは最後に描画
-  glassMesh.renderOrder = 10;
-  rainLayer.renderOrder = 11;
 }
 
 // -------------------------------------------------------------------------
@@ -381,133 +426,111 @@ function engineRpm(kmh) {
   return { rpm: kmh < 1 ? 850 : 1700 + t * 3900, gear: g + 1 };
 }
 
-function drawDial(ctx, cx, cy, r, value, max, majorStep, labelDiv, redFrom, label, unit, accent) {
-  const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
-  // 文字盤
-  const face = ctx.createRadialGradient(cx, cy - r * 0.3, r * 0.1, cx, cy, r);
-  face.addColorStop(0, '#16142a');
-  face.addColorStop(1, '#05040c');
-  ctx.fillStyle = face;
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#3a3550';
-  ctx.lineWidth = 4;
-  ctx.stroke();
-  // レッドゾーン
-  if (redFrom < max) {
-    ctx.strokeStyle = 'rgba(255, 40, 80, 0.85)';
-    ctx.lineWidth = r * 0.08;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.86, a0 + (a1 - a0) * (redFrom / max), a1);
-    ctx.stroke();
-  }
-  // 目盛り
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  for (let v = 0; v <= max + 1e-6; v += majorStep / 2) {
-    const major = Math.abs(v / majorStep - Math.round(v / majorStep)) < 1e-6;
-    const ang = a0 + (a1 - a0) * (v / max);
-    const r0 = r * (major ? 0.74 : 0.8), r1 = r * 0.9;
-    ctx.strokeStyle = v >= redFrom ? '#ff4d6d' : accent;
-    ctx.lineWidth = major ? 4 : 2;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
-    ctx.lineTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
-    ctx.stroke();
-    if (major) {
-      ctx.fillStyle = v >= redFrom ? '#ff7a90' : '#e6f4ff';
-      ctx.font = `700 ${Math.round(r * 0.15)}px "Orbitron", sans-serif`;
-      ctx.fillText(String(Math.round(v / labelDiv)), cx + Math.cos(ang) * r * 0.6, cy + Math.sin(ang) * r * 0.6);
-    }
-  }
-  ctx.fillStyle = 'rgba(200, 220, 255, 0.55)';
-  ctx.font = `600 ${Math.round(r * 0.11)}px "Orbitron", sans-serif`;
-  ctx.fillText(label, cx, cy - r * 0.32);
-  ctx.fillText(unit, cx, cy + r * 0.52);
-  // 針
-  const ang = a0 + (a1 - a0) * Math.min(1, Math.max(0, value / max));
-  ctx.save();
-  ctx.shadowColor = '#ff3b6b';
-  ctx.shadowBlur = 14;
-  ctx.strokeStyle = '#ff4d78';
-  ctx.lineWidth = 5;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(cx - Math.cos(ang) * r * 0.12, cy - Math.sin(ang) * r * 0.12);
-  ctx.lineTo(cx + Math.cos(ang) * r * 0.84, cy + Math.sin(ang) * r * 0.84);
-  ctx.stroke();
-  ctx.restore();
-  ctx.fillStyle = '#20202c';
-  ctx.beginPath(); ctx.arc(cx, cy, r * 0.08, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#59607a';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+// 80s のデジタルダッシュ：上に棒グラフのタコ、中央に大きな速度、左にギア、右に時計・ODO
+const TACH_SEGS = 34;
+const TACH_MAX = 8000, TACH_RED = 6500;
+function tachColor(t, on) {
+  if (!on) return 'rgba(120, 140, 200, 0.10)';
+  if (t >= TACH_RED / TACH_MAX) return '#ff3d6e';
+  if (t >= 0.62) return '#ffcf6e';
+  return '#38e8ff';
 }
 
 let odometer = 18942.0;
 function drawCluster(kmh, rpm, gear) {
   const { ctx, w, h } = cluster;
   ctx.clearRect(0, 0, w, h);
-  // パネル（角丸の黒い樹脂）
-  ctx.fillStyle = '#07060d';
-  ctx.beginPath();
-  ctx.roundRect(4, 4, w - 8, h - 8, 36);
-  ctx.fill();
-  ctx.strokeStyle = '#26223a';
-  ctx.lineWidth = 4;
-  ctx.stroke();
-
-  drawDial(ctx, 190, 196, 160, rpm, 8000, 1000, 1000, 6500, 'RPM', 'x1000 r/min', '#7fe9ff');
-  drawDial(ctx, w - 190, 196, 160, kmh, 180, 20, 1, 999, 'SPEED', 'km/h', '#7fe9ff');
-
-  // 中央 VFD デジタル速度
-  const cx = w / 2;
-  ctx.fillStyle = '#020a0c';
-  ctx.beginPath(); ctx.roundRect(cx - 150, 60, 300, 210, 14); ctx.fill();
-  ctx.strokeStyle = '#123038';
+  // 黒いスモークのパネル＋細い縁の光
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#0a0916');
+  bg.addColorStop(1, '#030308');
+  ctx.fillStyle = bg;
+  ctx.beginPath(); ctx.roundRect(6, 6, w - 12, h - 12, 40); ctx.fill();
+  ctx.strokeStyle = 'rgba(56, 232, 255, 0.35)';
   ctx.lineWidth = 3;
   ctx.stroke();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  // 消灯セグメントのゴースト
-  ctx.font = '900 112px "Orbitron", monospace';
-  ctx.fillStyle = 'rgba(40, 255, 220, 0.07)';
-  ctx.fillText('888', cx, 180);
-  ctx.save();
-  ctx.shadowColor = '#22ffd6';
-  ctx.shadowBlur = 18;
-  ctx.fillStyle = '#5cffe0';
-  ctx.fillText(String(Math.round(kmh)).padStart(3, ' '), cx, 180);
-  ctx.restore();
-  ctx.font = '700 22px "Orbitron", sans-serif';
-  ctx.fillStyle = '#3fd8c0';
-  ctx.fillText('km/h', cx + 100, 212);
-  // ギア表示
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#ffb347';
-  ctx.font = '800 30px "Orbitron", sans-serif';
-  ctx.fillText(`${gear}`, cx - 132, 214);
-  ctx.font = '600 14px "Orbitron", sans-serif';
-  ctx.fillText('GEAR', cx - 132, 236);
-  // ODO
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#7ab8ff';
-  ctx.font = '600 20px "Orbitron", monospace';
-  ctx.fillText(`ODO ${odometer.toFixed(1).padStart(8, '0')} km`, cx, 258);
 
-  // 警告灯・インジケーター（ヘッドライト点灯中の緑ランプ等）
-  const lamps = [['◐', '#2bff88', true], ['P', '#ff3355', false], ['⛽', '#ffb347', false], ['ABS', '#ffb347', false]];
-  lamps.forEach(([t, col, on], i) => {
-    ctx.fillStyle = on ? col : 'rgba(120, 120, 140, 0.22)';
-    ctx.font = '700 22px "Orbitron", sans-serif';
-    ctx.fillText(t, cx - 105 + i * 70, 316);
-  });
-  // 水温・燃料バー
-  for (let i = 0; i < 10; i++) {
-    ctx.fillStyle = i < 6 ? '#3fd8c0' : 'rgba(63, 216, 192, 0.15)';
-    ctx.fillRect(cx - 140 + i * 13, 342, 9, 14);
-    ctx.fillStyle = i < 8 ? '#ffb347' : 'rgba(255, 179, 71, 0.15)';
-    ctx.fillRect(cx + 10 + i * 13, 342, 9, 14);
+  // タコ（左→右に背が伸びる棒）
+  const tx0 = 64, tx1 = w - 64, tyBase = 128;
+  const segW = (tx1 - tx0) / TACH_SEGS;
+  const lit = rpm / TACH_MAX;
+  for (let i = 0; i < TACH_SEGS; i++) {
+    const t = (i + 0.5) / TACH_SEGS;
+    const hh = 16 + Math.pow(t, 1.25) * 62;
+    ctx.fillStyle = tachColor(t, t <= lit);
+    ctx.fillRect(tx0 + i * segW + 2, tyBase - hh, segW - 5, hh);
   }
+  ctx.font = '700 20px "Orbitron", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (let k = 0; k <= 8; k++) {
+    ctx.fillStyle = k * 1000 >= TACH_RED ? '#ff6d8f' : 'rgba(200, 225, 255, 0.6)';
+    ctx.fillText(String(k), tx0 + (tx1 - tx0) * (k / 8), tyBase + 8);
+  }
+  ctx.textAlign = 'left';
+  ctx.font = '600 15px "Orbitron", sans-serif';
+  ctx.fillStyle = 'rgba(200, 225, 255, 0.45)';
+  ctx.fillText('x1000 r/min', tx0, 18);
+
+  // 中央：速度（消灯セグメントのゴースト＋発光）
+  const cx = w / 2 + 40, baseY = 330;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = '900 168px "Orbitron", monospace';
+  ctx.fillStyle = 'rgba(56, 232, 255, 0.07)';
+  ctx.fillText('888', cx + 60, baseY);
+  ctx.save();
+  ctx.shadowColor = '#38e8ff';
+  ctx.shadowBlur = 26;
+  ctx.fillStyle = '#9ff6ff';
+  ctx.fillText(String(Math.round(kmh)), cx + 60, baseY);
+  ctx.restore();
+  ctx.textAlign = 'left';
+  ctx.font = '800 30px "Orbitron", sans-serif';
+  ctx.fillStyle = '#38e8ff';
+  ctx.fillText('km/h', cx + 74, baseY);
+
+  // 左：ギア
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255, 207, 110, 0.12)';
+  ctx.beginPath(); ctx.roundRect(70, 186, 130, 150, 18); ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 207, 110, 0.5)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.font = '900 100px "Orbitron", sans-serif';
+  ctx.fillStyle = '#ffcf6e';
+  ctx.fillText(String(gear), 135, 306);
+  ctx.font = '700 17px "Orbitron", sans-serif';
+  ctx.fillStyle = 'rgba(255, 207, 110, 0.75)';
+  ctx.fillText('GEAR', 135, 210);
+
+  // 右：時計・ODO
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  ctx.textAlign = 'right';
+  ctx.font = '800 50px "Orbitron", monospace';
+  ctx.fillStyle = '#ff9fdc';
+  ctx.fillText(`${hh}:${mm}`, w - 70, 236);
+  ctx.font = '700 22px "Orbitron", monospace';
+  ctx.fillStyle = 'rgba(200, 225, 255, 0.7)';
+  ctx.fillText(`ODO ${odometer.toFixed(1).padStart(8, '0')}`, w - 70, 276);
+  // 燃料・水温
+  for (let i = 0; i < 8; i++) {
+    ctx.fillStyle = i < 6 ? '#38e8ff' : 'rgba(56, 232, 255, 0.15)';
+    ctx.fillRect(w - 270 + i * 26, 304, 20, 12);
+    ctx.fillStyle = i < 4 ? '#ffcf6e' : 'rgba(255, 207, 110, 0.15)';
+    ctx.fillRect(w - 270 + i * 26, 324, 20, 12);
+  }
+  ctx.font = '700 13px "Orbitron", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(200, 225, 255, 0.55)';
+  ctx.fillText('F', w - 64, 316);
+  ctx.fillText('T', w - 64, 336);
+  // ヘッドライト点灯ランプ
+  ctx.fillStyle = '#39f5a8';
+  ctx.font = '800 22px "Orbitron", sans-serif';
+  ctx.fillText('◐ LIGHT', 70, 372);
   cluster.tex.needsUpdate = true;
 }
 
@@ -517,76 +540,79 @@ function drawCluster(kmh, rpm, gear) {
 let marquee = 0;
 function drawAudio(eqLevels) {
   const { ctx, w, h } = audio;
-  ctx.fillStyle = '#04040a';
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#06070f');
+  bg.addColorStop(1, '#020205');
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#1d2236';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, w - 4, h - 4);
+  ctx.strokeStyle = 'rgba(108, 255, 224, 0.3)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(3, 3, w - 6, h - 6);
 
   const band = BAND_CONFIG[state.radioBand] || BAND_CONFIG.citypop;
   const freq = (band.freqBase + (radioState.index % 15) * 0.2).toFixed(1);
   const st = radioState.stations[radioState.index];
   const on = state.isRadioOn;
-  const vfd = '#4dffd2';
-  const dim = 'rgba(77, 255, 210, 0.08)';
+  const vfd = '#6cffe0';
+  const dim = 'rgba(108, 255, 224, 0.09)';
 
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
-  ctx.font = '700 22px "Orbitron", sans-serif';
-  ctx.fillStyle = on ? '#ffb347' : dim;
-  ctx.fillText('FM', 22, 52);
-  ctx.fillStyle = on && state.isRadioPlaying ? '#ff5c9a' : dim;
-  ctx.fillText('ST', 22, 84);
+  ctx.font = '800 22px "Orbitron", sans-serif';
+  ctx.fillStyle = on ? '#ffcf6e' : dim;
+  ctx.fillText('FM', 24, 50);
+  ctx.fillStyle = on && state.isRadioPlaying ? '#ff71ce' : dim;
+  ctx.fillText('ST', 24, 82);
 
-  ctx.font = '900 70px "Orbitron", monospace';
+  ctx.font = '900 84px "Orbitron", monospace';
   ctx.fillStyle = dim;
-  ctx.fillText('888.8', 74, 92);
+  ctx.fillText('88.8', 80, 98);
   if (on) {
     ctx.save();
     ctx.shadowColor = vfd;
-    ctx.shadowBlur = 14;
+    ctx.shadowBlur = 16;
     ctx.fillStyle = vfd;
-    ctx.fillText(freq.padStart(5, ' '), 74, 92);
+    ctx.fillText(freq.padStart(4, ' '), 80, 98);
     ctx.restore();
   }
   ctx.font = '700 20px "Orbitron", sans-serif';
-  ctx.fillStyle = on ? '#7ab8ff' : dim;
-  ctx.fillText('MHz', 300, 92);
+  ctx.fillStyle = on ? 'rgba(108, 255, 224, 0.7)' : dim;
+  ctx.fillText('MHz', 330, 98);
 
   // 時計
   const now = new Date();
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
   ctx.textAlign = 'right';
-  ctx.font = '800 30px "Orbitron", monospace';
-  ctx.fillStyle = '#ffb347';
-  ctx.fillText(`${hh}${now.getSeconds() % 2 ? ':' : ' '}${mm}`, w - 22, 52);
+  ctx.font = '800 32px "Orbitron", monospace';
+  ctx.fillStyle = '#ffcf6e';
+  ctx.fillText(`${hh}${now.getSeconds() % 2 ? ':' : ' '}${mm}`, w - 24, 50);
 
   // スペクトラムアナライザー
-  const bars = 14;
-  const bx = w - 22 - bars * 15, by = 132;
+  const bars = 12;
+  const bx = w - 24 - bars * 15, by = 108;
   for (let i = 0; i < bars; i++) {
     const v = on ? eqLevels[i % eqLevels.length] : 0;
-    const segs = Math.round(v * 8);
-    for (let s = 0; s < 8; s++) {
-      ctx.fillStyle = s < segs ? (s > 5 ? '#ff5c9a' : vfd) : dim;
+    const segs = Math.round(v * 6);
+    for (let s = 0; s < 6; s++) {
+      ctx.fillStyle = s < segs ? (s > 3 ? '#ff71ce' : vfd) : dim;
       ctx.fillRect(bx + i * 15, by - s * 9, 11, 6);
     }
   }
 
   // 局名（長い場合はスクロール）
   ctx.textAlign = 'left';
-  ctx.font = '700 26px "Noto Sans JP", "Orbitron", sans-serif';
-  const name = on ? (st ? st.name : `${band.label} SEEK...`) : 'FM STANDBY · PRESS FM ON';
-  const label = `${band.label}  ${name}`;
+  ctx.font = '700 30px "Noto Sans JP", "Orbitron", sans-serif';
+  const name = on ? (st ? st.name : `${band.label} SEEK...`) : 'RADIO OFF';
+  const label = on ? `${band.label}  ${name}` : name;
   const tw = ctx.measureText(label).width;
-  const boxW = w - 44;
+  const boxW = w - 48;
   ctx.save();
-  ctx.beginPath(); ctx.rect(22, 150, boxW, 40); ctx.clip();
-  ctx.fillStyle = on ? '#e6fff8' : 'rgba(200, 220, 255, 0.4)';
-  const x = tw > boxW ? 22 - (marquee % (tw + 60)) : 22;
-  ctx.fillText(label, x, 180);
-  if (tw > boxW) ctx.fillText(label, x + tw + 60, 180);
+  ctx.beginPath(); ctx.rect(24, 136, boxW, 60); ctx.clip();
+  ctx.fillStyle = on ? '#effffb' : 'rgba(200, 220, 255, 0.35)';
+  const x = tw > boxW ? 24 - (marquee % (tw + 60)) : 24;
+  ctx.fillText(label, x, 182);
+  if (tw > boxW) ctx.fillText(label, x + tw + 60, 182);
   ctx.restore();
 
   audio.tex.needsUpdate = true;
