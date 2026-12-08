@@ -1,13 +1,9 @@
 // =========================================================================
-// 共有プロシージャルテクスチャ・マテリアルプール（互換窓口）
-//   中身は js/materials/ に分割した。ここは読み込み時に共有インスタンスを1回だけ作り
-//   （createMaterialPools の並び＝元の生成順）、既存の export 名でそのまま公開する。
+// 共有プロシージャルテクスチャ・マテリアルプールの窓口
+//   中身は js/materials/。ここは読み込み時に共有インスタンスを1回だけ作り
+//   （createMaterialPools の並び＝生成順）、各街のファイルが import する名前で公開する。
 //   部品の追加・変更は js/materials/README.md を参照。
 // =========================================================================
-// 元のファイルと同じ順に依存モジュールを評価させるため、元の import を残す
-import 'three';
-import 'three/addons/utils/BufferGeometryUtils.js';
-
 import { createMaterialPools } from './materials/pools.js';
 import { buildRooftopBillboard as buildRooftopBillboardWith } from './materials/rooftopAds.js';
 

@@ -1,12 +1,11 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { CONFIG } from '../../config.js';
+import { palmFrondGeometry } from '../../vegetationGeometry.js';
+import { mergeGeos, addCylinderToGeoList } from '../../materials.js';
 
 export function buildPalms(ctx) {
   const {
-    CONFIG,
-    palmFrondGeometry,
-    mergeGeos,
-    addCylinderToGeoList,
     atamiMat,
     beachUplightMat,
     atamiGroup,

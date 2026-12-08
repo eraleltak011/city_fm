@@ -1,10 +1,16 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { mergeGeos, addBoxToGeoList } from '../../../materials.js';
 
 // 雪国の木造住宅：道路側に妻面を向けた急勾配の切妻屋根（棟は道路と直交）、
 // 玄関の風除室、窓枠と屋根裏の窓、ストーブの煙突、軒下の雪だまり。
 export function buildHouseFactory(ctx) {
-  const { mergeGeos, addBoxToGeoList, snowMat, houseWallMats, darkConc, warmWinMat } = ctx;
+  const {
+    snowMat,
+    houseWallMats,
+    darkConc,
+    warmWinMat,
+  } = ctx;
   function createHouses(i, side) {
     const g = new THREE.Group();
     const count = 2 + (i % 2);

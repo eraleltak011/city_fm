@@ -1,11 +1,9 @@
 // 生成はbuild呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { createSignTexture, mergeGeos, addBoxToGeoList } from '../../../materials.js';
 
 export function buildShopFactory(ctx) {
   const {
-    createSignTexture,
-    mergeGeos,
-    addBoxToGeoList,
     atamiMat,
     lanternMat,
     norenMat,

@@ -1,12 +1,9 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { sharedMat, makeHDRNeonMat, addBoxToGeoList, addCylinderToGeoList } from '../../../materials.js';
 
 export function buildAkarenga(ctx) {
   const {
-    sharedMat,
-    makeHDRNeonMat,
-    addBoxToGeoList,
-    addCylinderToGeoList,
     sapporoLandmarkGroup,
     addMerged,
     makeCanvasTex,

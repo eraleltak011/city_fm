@@ -1,11 +1,9 @@
 // 生成は呼び出し時のみ。既存の生成順・共有参照を維持する。
 import * as THREE from 'three';
+import { createSignTexture, addBoxToGeoList, addCylinderToGeoList } from '../../../materials.js';
 
 export function buildClockTower(ctx) {
   const {
-    createSignTexture,
-    addBoxToGeoList,
-    addCylinderToGeoList,
     sapporoLandmarkGroup,
     addMerged,
     makeCanvasTex,

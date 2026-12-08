@@ -29,20 +29,13 @@ import {
   roadTexture,
   updateWater
 } from './environment.js';
-import { updateBayshore } from './bayshore.js';
-import { shinjukuSectionAt } from './shinjukuSections.js';
-import { BAYSHORE_SECTIONS, sectionIndexAt as bayshoreSectionIndexAt } from './bayshoreSections.js';
-import { updateDistrictGrade, showDistrictTitle } from './districtGrade.js';
-import { updateShinjuku, updateShinjukuVision } from './shinjuku.js';
-import { updateAtami, atamiMoonRoad } from './atami.js';
-import { updateSapporo } from './sapporo.js';
+import { cities } from './cities.js';
+import { updateDistrictGrade } from './districtGrade.js';
 import { updateTraffic, updatePlayerDriving } from './traffic.js';
 import { rainSystem, snowSystem, updateEvents } from './events.js';
-import { skylineNoCurveMeshes } from './bayshoreSkyline.js';
-import { setRadioMuffle } from './radio.js';
+import { setRadioMuffle, radioState } from './radio.js';
 import { updateTunnelFx, getTunnelProgress } from './tunnelFx.js';
 import { updateRoadGlow } from './roadGlow.js';
-import { radioState } from './radio.js';
 import {
   initCockpit,
   isCockpit,
@@ -60,7 +53,7 @@ import {
 // 空間曲率シェーダーの注入
 applyWorldCurvature(
   scene,
-  [skyDome, starField, retroSun, waterPlane, rainSystem, snowSystem, atamiMoonRoad, ...skylineNoCurveMeshes],
+  [skyDome, starField, retroSun, waterPlane, rainSystem, snowSystem, cities.atami.moonRoad, ...cities.bayshore.noCurveMeshes],
   Object.values(signalMats)
 );
 
@@ -73,9 +66,9 @@ export const startCruise = initControls();
 // 初期状態適用
 applyMood('midnight');
 const launchArea = new URLSearchParams(window.location.search).get('area');
-const initialLocation = ['shinjuku', 'atami', 'sapporo'].includes(launchArea) ? launchArea : 'bayshore';
+const initialLocation = Object.hasOwn(cities, launchArea ?? '') ? launchArea : 'bayshore';
 applyLocation(initialLocation, false);
-updateShinjukuVision(0, 0);
+cities.shinjuku.redrawVision();
 
 // =========================================================================
 // メインアニメーションループ（Zero-Allocation最適化）
@@ -93,7 +86,6 @@ let lastShownSpeed = -1;
 let lastDrivingMode = '';
 
 let fpsFrames = 0;
-let lastShinjukuSection = null;
 let lastTunnelShake = 0;
 let lastFpsTime = performance.now();
 
@@ -124,17 +116,9 @@ function animate(dt, elapsed, now) {
   courseUniforms.uCurveX.value = state.courseCurveX;
   courseUniforms.uSlopeY.value = state.courseSlopeY;
 
-  // 区間ごとの空気の色と、新宿の区間タイトル（他のエリアは各エリアの更新で出す）
-  const sectionKey = state.location === 'shinjuku' ? shinjukuSectionAt(state.lapDistance).key
-    : state.location === 'bayshore' ? BAYSHORE_SECTIONS[bayshoreSectionIndexAt(state.lapDistance)].key : null;
-  updateDistrictGrade(dt, state.location, sectionKey);
-  if (state.location === 'shinjuku') {
-    if (lastShinjukuSection !== null && sectionKey !== lastShinjukuSection && state.isStarted) {
-      const sec = shinjukuSectionAt(state.lapDistance);
-      showDistrictTitle('shinjuku', sec.label, sec.name);
-    }
-    lastShinjukuSection = sectionKey;
-  } else lastShinjukuSection = null;
+  // 区間ごとの空気の色（区間タイトルは各街の更新で出す）
+  const city = cities[state.location];
+  updateDistrictGrade(dt, state.location, city.sectionKey ? city.sectionKey(state.lapDistance) : null);
 
   retroSun.position.x = (state.celestialBaseX || 0) + state.courseCurveX * 42000;
   retroSun.position.y = (state.celestialBaseY || 120) + state.courseSlopeY * 22000;
@@ -224,20 +208,10 @@ function animate(dt, elapsed, now) {
   if (!MOODS[state.mood].daylight) updateWindowLife(elapsed, isMobileDevice ? 1.2 : 0.4);
 
   // 5. ロケーション別オブジェクト更新
-  const tunnelP = getTunnelProgress();
-  if (state.location === 'bayshore') {
-    updateBayshore(dt, elapsed, dz);
-    // 東京港トンネル：V字の下り区間は水面を隠す（雨・ラジオはエリア共通で下で処理）
-    waterPlane.visible = !(tunnelP >= 0 && tunnelP < 0.6);
-  } else if (state.location === 'atami') {
-    updateAtami(dt, elapsed, dz);
-  } else if (state.location === 'sapporo') {
-    updateSapporo(dt, elapsed, dz);
-  } else {
-    updateShinjuku(dt, elapsed, dz, state.beatEnergy, now);
-  }
+  city.update(dt, elapsed, dz, state.beatEnergy, now);
 
   // 6. 航空機・雨・雪
+  const tunnelP = getTunnelProgress();
   const inTunnel = tunnelP >= 0;
   rainSystem.visible = MOODS[state.mood].showRain && !inTunnel;
   snowSystem.visible = !!MOODS[state.mood].showSnow && !inTunnel;

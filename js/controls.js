@@ -8,10 +8,7 @@ import { CONFIG, MOODS, BAND_CONFIG } from './config.js';
 import { state, showToast } from './state.js';
 import { canvas, scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect, mobileRendererEnabled, getRenderQualityMode, setRenderQuality } from './graphics.js';
 import { updateSkyTexture, updateCelestial, waterPlane, roadMat, retroSun } from './environment.js';
-import { bayshoreGroup, bayshorePedestrians } from './bayshore.js';
-import { shinjukuGroup, sidewalkMat, pedestrians, updateShinjukuVision } from './shinjuku.js';
-import { atamiGroup, setAtamiWet, setAtamiDaylight, atamiMoonRoad } from './atami.js';
-import { sapporoGroup } from './sapporo.js';
+import { cities } from './cities.js';
 import { captureGradeBase } from './districtGrade.js';
 import { radioState, updateRadioHUD, turnRadioOn, turnRadioOff, tuneStation, playStaticNoise, loadStationList, selectStationFromList } from './radio.js';
 import { rainSystem, snowSystem } from './events.js';
@@ -67,6 +64,7 @@ export function applyLocationAtmosphere() {
   // 月・太陽の位置（熱海は左手の海の上に大きく浮かべる）
   updateCelestial(state.mood);
   const atami = state.location === 'atami';
+  const atamiMoonRoad = cities.atami.moonRoad;
   if (atami) {
     state.celestialBaseX = state.mood === 'sunset' ? -105 : -118;
     state.celestialBaseY = m.daylight ? 185 : (state.mood === 'sunset' ? 36 : 66);
@@ -74,7 +72,7 @@ export function applyLocationAtmosphere() {
     atamiMoonRoad.material.color.setHex(m.daylight ? 0xe6fff5 :
       (state.mood === 'sunset' ? 0xffc18e : (state.mood === 'snow' ? 0xcfe2ff : 0xffd98a))).multiplyScalar(m.daylight || atamiSunset ? 1 : 1.5);
   }
-  setAtamiDaylight(!!m.daylight);
+  cities.atami.setDaylight(!!m.daylight);
   atamiMoonRoad.visible = atami;
   // 区間ごとの空気の色は、ここで決まった色を基準に重ねる
   captureGradeBase(!!m.daylight);
@@ -96,20 +94,19 @@ export function applyMood(moodKey) {
   rimLight.intensity = m.rimIntensity;
   roadMat.roughness = m.roadRoughness;
   roadMat.metalness = m.roadMetalness;
-  sidewalkMat.roughness = m.showRain ? 0.14 : 0.55;
-  setAtamiWet(m.showRain);
+  // 街ごとの材質（新宿の歩道・熱海のプロムナードの濡れ具合）。表示中でない街も合わせておく
+  for (const key in cities) cities[key].applyMood?.(m);
   applyLocationAtmosphere();
   rainSystem.visible = m.showRain;
   snowSystem.visible = !!m.showSnow;
   document.body.classList.toggle('daylight', !!m.daylight);
 
-  // 新宿の歩行者に雨・雪の傘を自動開閉！
-  for (let i = 0; i < pedestrians.length; i++) {
-    pedestrians[i].userData.umbrella.visible = m.showRain || !!m.showSnow;
-  }
-  // お台場の地上区間の歩行者も同じく
-  for (let i = 0; i < bayshorePedestrians.length; i++) {
-    bayshorePedestrians[i].userData.umbrella.visible = m.showRain || !!m.showSnow;
+  // 歩行者（新宿・お台場の地上区間）は雨・雪で傘を開く
+  const umbrella = m.showRain || !!m.showSnow;
+  for (const key in cities) {
+    const people = cities[key].pedestrians;
+    if (!people) continue;
+    for (let i = 0; i < people.length; i++) people[i].userData.umbrella.visible = umbrella;
   }
 
   document.querySelectorAll('.mood-btn').forEach(btn => {
@@ -179,11 +176,9 @@ export function commitLocation(locKey) {
   const oldLocation = state.location;
   const enteringSapporo = locKey === 'sapporo' && oldLocation !== 'sapporo';
   const enteringAtami = locKey === 'atami' && oldLocation !== 'atami';
+  if (oldLocation !== locKey) cities[oldLocation]?.leave?.();
   state.location = locKey;
-  bayshoreGroup.visible = locKey === 'bayshore';
-  shinjukuGroup.visible = locKey === 'shinjuku';
-  atamiGroup.visible = locKey === 'atami';
-  sapporoGroup.visible = locKey === 'sapporo';
+  for (const key in cities) cities[key].group.visible = key === locKey;
   waterPlane.visible = locKey === 'bayshore' || locKey === 'atami';
   state.lapDistance = 0;
   if (enteringSapporo) applyMood('snow');
@@ -218,7 +213,7 @@ export function commitLocation(locKey) {
     btn.classList.toggle('pill-active', btn.dataset.location === locKey);
   });
   updateRadioHUD(radioState.stations[radioState.index], state.isRadioPlaying ? 'ON AIR' : 'STANDBY');
-  if (locKey === 'shinjuku') updateShinjukuVision(0, 0);
+  if (locKey === 'shinjuku') cities.shinjuku.redrawVision();
 }
 
 export function applyLocation(locKey, withTransition = false) {

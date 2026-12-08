@@ -51,7 +51,6 @@ export function computeOptimalFov(aspect) {
   return 56 + t * 12;
 }
 
-export const isPortrait = () => window.innerHeight > window.innerWidth;
 const initAspect = window.innerWidth / window.innerHeight;
 export const camera = new THREE.PerspectiveCamera(computeOptimalFov(initAspect), initAspect, 0.2, 900);
 camera.position.set(-6.9, 2.4, 11.2);

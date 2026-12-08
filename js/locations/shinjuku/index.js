@@ -2,11 +2,12 @@
 // 新宿（Shinjuku）の組み立てと毎フレーム更新
 //   buildShinjuku() の呼び出し列が、そのまま生成順（Object3D / 材質 / テクスチャの id 順）。
 //   新しい部品は既存の呼び出しの「後ろ」に足すこと（README.md 参照）。
-//   互換窓口 js/shinjuku.js が元の評価タイミングでこれを1回だけ呼ぶ。
+//   js/cities.js が起動時に createShinjuku() を1回だけ呼ぶ。
 // =========================================================================
 import * as THREE from 'three';
 import { state } from '../../state.js';
-import { placeInShinjuku, wrapShinjuku, SHINJUKU_LAP } from '../../shinjukuSections.js';
+import { placeInShinjuku, wrapShinjuku, SHINJUKU_LAP, shinjukuSectionAt } from '../../shinjukuSections.js';
+import { showDistrictTitle } from '../../districtGrade.js';
 import { aviationBeaconMat } from '../../materials.js';
 import { scene } from '../../graphics.js';
 import { buildStreetLandmarks, updateStreetLandmarks } from './landmarks/index.js';
@@ -48,8 +49,8 @@ const PLACE = {
   godzilla: [3960, 140]
 };
 
-export function buildShinjuku() {
-  // 1. 区間専用景観（旧 shinjukuLandmarks.js。街本体より先に作られていた）
+function buildShinjuku() {
+  // 1. 区間専用景観（街本体より先に作る）
   const landmarks = buildStreetLandmarks();
 
   // 2. 街のルート
@@ -82,7 +83,7 @@ export function buildShinjuku() {
 }
 
 // 3Dビジョンの描き直し（エリア切替・起動時にも外から呼ばれる）
-export function updateVision(city, elapsed, beat) {
+function updateVision(city, elapsed, beat) {
   drawVision(city.vision, elapsed, beat);
 }
 
@@ -90,7 +91,7 @@ export function updateVision(city, elapsed, beat) {
 let lastVisionTime = 0;
 
 // 新宿アニメーション更新（呼び出し順は元の updateShinjuku と同じ）
-export function updateShinjuku(city, dt, elapsed, dz, beatEnergy, now) {
+function updateShinjuku(city, dt, elapsed, dz, beatEnergy, now) {
   const WRAP_LIMIT = 60;
   const lapD = state.lapDistance;
 
@@ -118,4 +119,35 @@ export function updateShinjuku(city, dt, elapsed, dz, beatEnergy, now) {
     updateVision(city, elapsed, beatEnergy);
     lastVisionTime = now;
   }
+}
+
+// 区間タイトル：街に入った最初のフレームは出さず、区間が変わったときだけ出す（街を出ると忘れる）
+let lastSectionKey = null;
+function updateSectionTitle(lapD) {
+  const sec = shinjukuSectionAt(lapD);
+  if (lastSectionKey !== null && sec.key !== lastSectionKey && state.isStarted) {
+    showDistrictTitle('shinjuku', sec.label, sec.name);
+  }
+  lastSectionKey = sec.key;
+}
+
+// 街の窓口（js/cities.js の4都市で共通の形）
+export function createShinjuku() {
+  const city = buildShinjuku();
+  return {
+    group: city.group,
+    pedestrians: city.pedestrians,
+    // 3Dビジョン（visionBuilding・visionTex。長時間走行の検証でも見る）
+    vision: city.vision,
+    // 区間ごとの空気の色（districtGrade）に使う区間名
+    sectionKey: lapD => shinjukuSectionAt(lapD).key,
+    // 3Dビジョンを今の時刻で描き直す（起動時・エリア切替時）
+    redrawVision() { updateVision(city, 0, 0); },
+    applyMood(m) { city.sidewalks.sidewalkMat.roughness = m.showRain ? 0.14 : 0.55; },
+    leave() { lastSectionKey = null; },
+    update(dt, elapsed, dz, beatEnergy, now) {
+      updateSectionTitle(state.lapDistance);
+      updateShinjuku(city, dt, elapsed, dz, beatEnergy, now);
+    }
+  };
 }
