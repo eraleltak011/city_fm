@@ -14,7 +14,46 @@ import { applyMood, applyFilter, applyLocation, commitLocation, nextLocation } f
 export { applyMood, applyFilter, applyLocation, commitLocation } from './sceneSettings.js';
 
 // DOMイベント登録
+// 設定シートの「時間帯・天気」と「画面フィルター」のボタンを設定から作る
+const MOOD_CARDS = [
+  ['midnight', '🌃', '真夜中'], ['sunset', '🌇', '夕暮れ'], ['rain', '☔', '雨の夜'],
+  ['snow', '❄️', '雪の夜'], ['daylight', '☀️', '昼']
+];
+function buildSheetButtons() {
+  const moodGrid = document.getElementById('mood-grid');
+  if (moodGrid && !moodGrid.childElementCount) {
+    for (const [key, icon, label] of MOOD_CARDS) {
+      if (!MOODS[key]) continue;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mood-btn mood-card';
+      b.dataset.mood = key;
+      b.setAttribute('aria-pressed', 'false');
+      b.title = MOODS[key].name;
+      b.innerHTML = `<span>${icon}</span><b>${label}</b>`;
+      if (key === state.mood) { b.classList.add('pill-active'); b.setAttribute('aria-pressed', 'true'); }
+      moodGrid.appendChild(b);
+    }
+  }
+  const filterGrid = document.getElementById('filter-grid');
+  if (filterGrid && !filterGrid.childElementCount) {
+    for (const key of FILTER_ORDER) {
+      const f = FILTER_CONFIG[key];
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'filter-btn filter-card';
+      b.dataset.filter = key;
+      b.setAttribute('aria-pressed', 'false');
+      b.innerHTML = `<span class="filter-swatch"></span><span></span>`;
+      b.firstChild.style.setProperty('--sw', f.swatch || '#222');
+      b.lastChild.textContent = f.name;
+      filterGrid.appendChild(b);
+    }
+  }
+}
+
 export function initControls() {
+  buildSheetButtons();
   const qualityButtons = document.querySelectorAll('[data-render-quality]');
   const syncQuality = () => qualityButtons.forEach(button => {
     const active = button.dataset.renderQuality === getRenderQualityMode();
@@ -153,113 +192,63 @@ export function initControls() {
     });
   });
 
-  // スマホ専用上部メニュー＆ドロップダウン制御
-  const mobileTabs = document.querySelectorAll('.mobile-menu-tab');
-  const mobileDropdownContainer = document.getElementById('mobile-dropdown-container');
-  const mobilePanels = document.querySelectorAll('.mobile-panel');
-  let activeMobileMenu = null;
+  // 設定シート（ドックの設定ボタン・ステレオ表示から開く。タブは ドライブ／景色／ラジオ）
+  const sheet = document.getElementById('hud-sheet');
+  const menuBtn = document.getElementById('toggle-panel-btn');
+  const sheetTabs = document.querySelectorAll('[data-sheet-tab]');
+  const sheetPages = document.querySelectorAll('[data-sheet-page]');
+  let activeSheet = null;
 
-  function closeMobileMenu() {
-    if (!activeMobileMenu) return;
-    activeMobileMenu = null;
-    if (mobileDropdownContainer) mobileDropdownContainer.classList.add('hidden');
-    mobileTabs.forEach(t => t.classList.remove('mobile-tab-active'));
-    mobilePanels.forEach(p => p.classList.add('hidden'));
+  function showSheetTab(key) {
+    activeSheet = key;
+    sheetTabs.forEach(t => {
+      const on = t.dataset.sheetTab === key;
+      t.classList.toggle('is-active', on);
+      t.setAttribute('aria-selected', String(on));
+    });
+    sheetPages.forEach(p => { p.hidden = p.dataset.sheetPage !== key; });
+    if (key === 'radio' && !state.isRadioOn) loadStationList(state.radioBand);
   }
-
-  function toggleMobileMenu(menuKey) {
-    if (activeMobileMenu === menuKey) {
-      closeMobileMenu();
-      return;
-    }
-    activeMobileMenu = menuKey;
-    if (mobileDropdownContainer) mobileDropdownContainer.classList.remove('hidden');
-    mobilePanels.forEach(p => {
-      const isTarget = p.id === `mobile-panel-${menuKey}`;
-      p.classList.toggle('hidden', !isTarget);
-    });
-    mobileTabs.forEach(t => {
-      t.classList.toggle('mobile-tab-active', t.dataset.mobileMenu === menuKey);
-    });
+  function closeSheet() {
+    if (!activeSheet) return;
+    activeSheet = null;
+    if (sheet) sheet.hidden = true;
+    if (menuBtn) menuBtn.classList.remove('is-open');
   }
-
-  mobileTabs.forEach(tab => {
-    tab.addEventListener('click', (e) => {
-      e.stopPropagation();
-      // エリアタブは直接押下でワンタップ切り替え
-      if (tab.dataset.mobileMenu === 'location') {
-        closeMobileMenu();
-        const nextLoc = nextLocation(state.location);
-        applyLocation(nextLoc, true);
-        return;
-      }
-      toggleMobileMenu(tab.dataset.mobileMenu);
-    });
+  function openSheet(key) {
+    if (activeSheet === key || (key === 'drive' && activeSheet && menuBtn)) { closeSheet(); return; }
+    if (sheet) sheet.hidden = false;
+    if (menuBtn) menuBtn.classList.add('is-open');
+    showSheetTab(key);
+  }
+  sheetTabs.forEach(t => t.addEventListener('click', (e) => { e.stopPropagation(); showSheetTab(t.dataset.sheetTab); }));
+  document.querySelectorAll('[data-open-sheet]').forEach(btn => {
+    btn.addEventListener('click', (e) => { e.stopPropagation(); openSheet(btn.dataset.openSheet); });
   });
+  document.querySelectorAll('.sheet-close').forEach(btn => {
+    btn.addEventListener('click', (e) => { e.stopPropagation(); closeSheet(); });
+  });
+  // シートとドックの外をタップしたら閉じる
+  window.addEventListener('click', (e) => {
+    if (activeSheet && e.target instanceof Element && !e.target.closest('#hud-sheet, #hud-dock')) closeSheet();
+  });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
 
-  // 上部クイックエリア切替ボタン（ヘッダー配置）
+  // ドックのエリアボタン：次のエリアへ
   const quickLocBtn = document.getElementById('quick-location-btn');
   if (quickLocBtn) {
     quickLocBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const nextLoc = nextLocation(state.location);
-      applyLocation(nextLoc, true);
+      applyLocation(nextLocation(state.location), true);
     });
   }
 
-  document.querySelectorAll('.close-mobile-panel-btn').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      closeMobileMenu();
-    });
-  });
-
-  // メニュー外タップで閉じる
-  window.addEventListener('click', (e) => {
-    if (activeMobileMenu && !e.target.closest('#mobile-top-ui, .top-nav-container')) {
-      closeMobileMenu();
-    }
-  });
-
-  // 左上ヘッダーロゴのクリック演出
+  // 左上の現在地・曲：ラジオのシートを開く
   const headerLogo = document.getElementById('header-logo-badge');
   if (headerLogo) {
     headerLogo.addEventListener('click', (e) => {
       e.stopPropagation();
-      showToast('🌴 TOKYO // MIDNIGHT CITYPOP 1989');
-    });
-  }
-
-  const controlDeck = document.getElementById('control-deck');
-  const togglePanelBtn = document.getElementById('toggle-panel-btn');
-  function updatePanelOpenState(isOpen) {
-    state.isPanelOpen = isOpen;
-    if (controlDeck) {
-      controlDeck.classList.toggle('hidden', !isOpen);
-      controlDeck.classList.toggle('pointer-events-none', !isOpen);
-      controlDeck.classList.toggle('pointer-events-auto', isOpen);
-      controlDeck.querySelectorAll('button, input').forEach(el => {
-        el.disabled = !isOpen;
-        if (!isOpen) el.setAttribute('tabindex', '-1');
-        else el.removeAttribute('tabindex');
-      });
-    }
-  }
-
-  if (togglePanelBtn) {
-    togglePanelBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      // 上部メニューのラジオパネルを展開・トグル
-      toggleMobileMenu('radio');
-    });
-  }
-
-  // ラジオ詳細開閉ボタン（VFDチューナー・選局パネル開閉）
-  const radioDetailBtn = document.getElementById('radio-detail-btn');
-  if (radioDetailBtn) {
-    radioDetailBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleMobileMenu('radio');
+      openSheet('radio');
     });
   }
 
@@ -284,7 +273,6 @@ export function initControls() {
     if (hudLayer) {
       hudLayer.classList.remove('opacity-0', 'pointer-events-none');
       hudLayer.querySelectorAll('button, input').forEach(el => {
-        if (el.closest('#control-deck') && !state.isPanelOpen) return;
         el.disabled = false;
         el.removeAttribute('tabindex');
       });
@@ -308,7 +296,7 @@ export function initControls() {
 
   if (zenBtn && hudLayer && exitZenBtn) {
     zenBtn.addEventListener('click', () => {
-      closeMobileMenu();
+      closeSheet();
       state.isZen = true;
       hudLayer.classList.add('opacity-0', 'pointer-events-none');
       hudLayer.querySelectorAll('button, input').forEach(el => {
@@ -322,7 +310,6 @@ export function initControls() {
       state.isZen = false;
       hudLayer.classList.remove('opacity-0', 'pointer-events-none');
       hudLayer.querySelectorAll('button, input').forEach(el => {
-        if (el.closest('#control-deck') && !state.isPanelOpen) return;
         el.disabled = false;
         el.removeAttribute('tabindex');
       });
@@ -365,8 +352,8 @@ export function initControls() {
     if (state.isZen) {
       return !target.closest('#exit-zen-btn');
     }
-    // HUD表示時：ボタン、入力、HUDカード本体（.city-glass, #control-deck, #mobile-top-ui）上のタッチはUI操作とし除外
-    if (target.closest('button, input, a, select, textarea, [role="button"], #control-deck, .city-glass, #mobile-top-ui')) {
+    // HUD表示時：ボタン・入力・HUDの面（.hud-ui, .city-glass）上のタッチはUI操作として除外
+    if (target.closest('button, input, a, select, textarea, [role="button"], .hud-ui, .city-glass')) {
       return false;
     }
     return true;
@@ -374,7 +361,7 @@ export function initControls() {
 
   // キャンバス操作（ドラッグ視点回転・ドラッグ中の誤タップ防止）
   function onDown(x, y) {
-    if (activeMobileMenu) closeMobileMenu();
+    closeSheet();
     state.isDragging = true;
     state.pointerDownTime = performance.now();
     state.pointerStart = { x, y };
@@ -410,7 +397,6 @@ export function initControls() {
   window.addEventListener('touchcancel', () => onUp());
   window.addEventListener('pointercancel', () => onUp());
 
-  updatePanelOpenState(state.isPanelOpen);
   applyFilter(state.screenFilter || 'tokyo_static');
   commitLocation(state.location);
   setCruiseSpeed(state.speedKmh);

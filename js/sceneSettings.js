@@ -143,26 +143,22 @@ const LOCATION_META = {
   bayshore: {
     icon: '🌉', short: 'お台場',
     title: 'BAYSIDE ODAIBA 1989', sub: '湾岸線・レインボーブリッジ＆お台場へ移動中...',
-    toast: '🌉 湾岸お台場ルートに到着',
-    btnClasses: ['border-cyan-400/50', 'shadow-cyan-500/20']
+    toast: '🌉 湾岸お台場ルートに到着'
   },
   shinjuku: {
-    icon: '🏢', short: '新宿',
+    icon: '🏙️', short: '新宿',
     title: 'SHINJUKU MIDNIGHT', sub: '新宿4.8km・西新宿〜中央公園〜歌舞伎町へ移動中...',
-    toast: '🏙️ 新宿ナイトクルーズに到着',
-    btnClasses: ['border-pink-400/60', 'shadow-pink-500/20']
+    toast: '🏙️ 新宿ナイトクルーズに到着'
   },
   atami: {
     icon: '♨️', short: '熱海',
     title: 'ATAMI RESORT 1989', sub: '国道135号・熱海サンビーチ＆温泉街へ移動中...',
-    toast: '♨️ 熱海オーシャンクルーズに到着',
-    btnClasses: ['border-amber-400/60', 'shadow-amber-500/20']
+    toast: '♨️ 熱海オーシャンクルーズに到着'
   },
   sapporo: {
     icon: '❄️', short: '札幌',
     title: 'SAPPORO WINTER 1989', sub: '札幌駅前通・大通公園＆すすきのへ移動中...',
-    toast: '❄️ 札幌スノーナイトクルーズに到着',
-    btnClasses: ['border-sky-300/60', 'shadow-sky-400/20']
+    toast: '❄️ 札幌スノーナイトクルーズに到着'
   }
 };
 const LOCATION_ORDER = Object.keys(LOCATION_META);
@@ -191,23 +187,13 @@ export function commitLocation(locKey) {
     applyLocationAtmosphere();
   }
 
-  // 上部クイックエリア切替ボタンの表示同期
+  // ドックのエリアボタンの表示同期
   const qLocIcon = document.getElementById('quick-loc-icon');
   const qLocName = document.getElementById('quick-loc-name');
   const qLocBtn = document.getElementById('quick-location-btn');
   if (qLocIcon) qLocIcon.textContent = meta.icon;
   if (qLocName) qLocName.textContent = meta.short;
-  if (qLocBtn) {
-    LOCATION_ORDER.forEach(key => {
-      LOCATION_META[key].btnClasses.forEach(cls => qLocBtn.classList.toggle(cls, key === locKey));
-    });
-  }
-
-  // 上部メニューバーのエリアタブ表示同期
-  const tabLocIcon = document.getElementById('mobile-loc-tab-icon');
-  const tabLocLabel = document.getElementById('mobile-loc-tab-label');
-  if (tabLocIcon) tabLocIcon.textContent = meta.icon;
-  if (tabLocLabel) tabLocLabel.textContent = meta.short;
+  if (qLocBtn) qLocBtn.dataset.loc = locKey;
 
   document.querySelectorAll('.loc-btn').forEach(btn => {
     btn.classList.toggle('pill-active', btn.dataset.location === locKey);

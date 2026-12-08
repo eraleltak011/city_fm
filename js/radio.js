@@ -58,7 +58,7 @@ export function updateRadioHUD(station, statusText) {
   const band = BAND_CONFIG[state.radioBand];
   const fakeFreq = (band.freqBase + (radioState.index % 15) * 0.2).toFixed(1);
   document.querySelectorAll('.vfd-freq').forEach(el => {
-    el.innerHTML = `${fakeFreq}<span class="text-[9px] text-cyan-300 ml-0.5 font-mono">MHz</span>`;
+    el.innerHTML = `${fakeFreq}<small>MHz</small>`;
   });
 
   // アナログ周波数メーターの針の位置を更新（76.0MHz〜90.0MHz）
@@ -75,16 +75,16 @@ export function updateRadioHUD(station, statusText) {
 
   if (!state.isRadioOn) {
     document.querySelectorAll('.vfd-station-name').forEach(el => {
-      el.textContent = 'FM ONを押して世界中のネットラジオを受信';
+      el.textContent = '▶ でラジオを再生';
     });
     document.querySelectorAll('.vfd-station-sub').forEach(el => {
       el.textContent = 'STANDBY · 4 BANDS READY';
     });
     if (labelEl) labelEl.textContent = `FM STANDBY · ${({ bayshore: 'BAYSIDE', shinjuku: 'SHINJUKU', atami: 'ATAMI', sapporo: 'SAPPORO' })[state.location] || 'TOKYO'}`;
     if (metaEl) metaEl.textContent = 'RADIO BROWSER API';
-    if (dotEl) { dotEl.className = 'inline-block w-1.5 h-1.5 rounded-full bg-slate-500 shrink-0'; }
+    if (dotEl) dotEl.className = 'hud-dot';
     if (pwrBtn) pwrBtn.classList.remove('pill-active');
-    if (pwrLabel) pwrLabel.textContent = 'FM ON';
+    if (pwrLabel) { pwrLabel.textContent = 'STANDBY'; pwrLabel.classList.remove('is-live'); }
     if (pwrSub) pwrSub.textContent = 'FM TUNER';
     document.querySelectorAll('.radio-power-toggle-label').forEach(el => el.textContent = 'FM ON');
     document.querySelectorAll('.radio-power-toggle-btn').forEach(btn => btn.classList.remove('pill-active'));
@@ -93,14 +93,12 @@ export function updateRadioHUD(station, statusText) {
   }
 
   if (pwrBtn) pwrBtn.classList.add('pill-active');
-  if (pwrLabel) pwrLabel.textContent = 'FM LIVE';
+  if (pwrLabel) { pwrLabel.textContent = state.isRadioPlaying ? 'ON AIR' : 'TUNING'; pwrLabel.classList.toggle('is-live', state.isRadioPlaying); }
   if (pwrSub) pwrSub.textContent = 'LIVE STEREO';
   document.querySelectorAll('.radio-power-toggle-label').forEach(el => el.textContent = 'FM LIVE');
   document.querySelectorAll('.radio-power-toggle-btn').forEach(btn => btn.classList.add('pill-active'));
   if (dotEl) {
-    dotEl.className = state.isRadioPlaying
-      ? 'inline-block w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0'
-      : 'inline-block w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping shrink-0';
+    dotEl.className = state.isRadioPlaying ? 'hud-dot is-live' : 'hud-dot is-tuning';
   }
   const stName = station ? station.name : `${band.label} TUNING...`;
   document.querySelectorAll('.vfd-station-name').forEach(el => {
@@ -112,7 +110,7 @@ export function updateRadioHUD(station, statusText) {
   document.querySelectorAll('.vfd-station-sub').forEach(el => {
     el.textContent = meta;
   });
-  if (labelEl) labelEl.textContent = `${fakeFreq} FM · ${stName}`;
+  if (labelEl) labelEl.textContent = stName;
   renderStationList();
   if (metaEl) metaEl.textContent = station ? `${station.bitrate || 128}kbps ${station.codec || 'MP3'}` : 'TUNING...';
 }

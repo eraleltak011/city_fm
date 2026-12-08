@@ -15,7 +15,7 @@
 
 ### 2.1 アプリ全体
 - `index.html`: タイトル（スタート）画面。中身は `js/title/`（`main.js`・`scene.js`・`areas.js`・`audio.js`）と `css/title.css`。エリアを選ぶと `cruise.html?area=<街>` へ移る。
-- `cruise.html`: 走行画面。Tailwind CSS、Three.js ESM（importmap で esm.sh の three@0.170.0）、pmndrs/postprocessing、HTML UIレイアウト（Android/モバイルSafe-Area対応）。`js/bootstrap.js` の `boot()` から起動する。
+- `cruise.html`: 走行画面。Tailwind CSS、Three.js ESM（importmap で esm.sh の three@0.170.0）、pmndrs/postprocessing、HTML UI（Safe-Area対応）。`js/bootstrap.js` の `boot()` から起動する。HUD は `css/hud.css`：上に現在地と曲・実速・HUDを隠すボタン、下にドック（エリア切替・カーステレオ・設定ボタン）、ドックから開く設定シート（ドライブ／景色／ラジオのタブ。スマホは下から、幅900px以上は右側）。
 - `js/bootstrap.js`: Three.js と街の生成を始める前に、独立した初回ロード画面を一度描画する。
 - `js/main.js`: エントリーポイント（`cruise.html` から `bootstrap.js` 経由で読み込む）、メインアニメーションループ、日本規格左車線巡航＆約2秒かけて緩やかにファストレーンへ車線変更・追越するインテリジェント制御（俯瞰モードでは車線変更によるカメラ揺れを排除）。
 - `js/cities.js`: 4つの街を起動時に1回だけ組み立てる（お台場 → 新宿 → 熱海 → 札幌の順＝生成順）。どの街も `group`・`update(dt, elapsed, dz, beatEnergy, now)` を持つ共通の形で返し、`main.js`・`sceneSettings.js` は `cities[state.location]` を通して扱う（街ごとの if 分岐を書かない）。
@@ -39,13 +39,13 @@
 - `js/roadGlow.js`: 路面の光。街灯の光だまりと、濡れた路面に縦へ伸びる映り込み（街灯・信号・新宿の袖看板・他車のテール／ヘッドライト）。部品側が `addRoadLight(obj, x, y, z, color, opts)` で登録し、全光源を InstancedMesh 2つ（描画コール2回）にまとめる。強さ・長さはムードの `roadGlow`（`config.js`）。
 - `js/events.js`: ランダムパトロールヘリ（サーチライト）、上空旅客機（点滅灯）、雨・雪パーティクル（花火システムは廃止）。
 - `js/radio.js`: リアルFMラジオストリーミング受信、Web Audio API Analyser 連動、イコライザー同期。
-- `js/filters.js`: 画面フィルターのプリセット一覧（ボタン・ショートカット・描画で共通）。
-- `js/cockpit.js`: 運転席視点（右ハンドル車内リグ、ルームミラー後方レンダーターゲット、80sデジアナメーター、ステアリング、カーオーディオVFD、フロントガラスのシェードバンド＆雨粒）。カメラの子としてNDCレイアウトし、PC横長・スマホ縦長の両方に対応。
+- `js/filters.js`: 画面フィルターのプリセット一覧（ボタン・ショートカット・描画で共通。`swatch` は設定シートの色見本）。
+- `js/cockpit.js`: 運転席視点（右ハンドル車内リグ、角丸ハウジングのルームミラー（後方レンダーターゲット）、80sデジタルメーター（棒グラフのタコ・大きな速度・ギア・時計・ODO）、ダッシュのアンビエントライン、ステアリング、カーオーディオVFD、フロントガラスのシェードバンド＆雨粒）。カメラの子としてNDCレイアウトし、PC横長・スマホ縦長の両方に対応（縦長は画面下を HUD のドックが覆うので車内オーディオを置かない）。視野角 `cockpitFov` は景色の見え方を決めるので変えない。
 - `js/districtGrade.js`: 区間の演出。区間に入ったときの大きなタイトル（英字の区間名＋日本語名）と、区間ごとの空気の色（霧・キーライトへ少しだけ混ぜる。基準は `applyLocationAtmosphere` の最後に `captureGradeBase` で記録）。
 - `js/locations/variety.js`: 沿道の「繰り返し崩し」の共通処理（輪の何回目か `passIndex`、乱数なしの `hash01`）。
 - `js/locations/streetLife.js`: 歩道ぞいの地上の明かり（光る自販機・置き看板・歩道の光だまり）。街が列（x・向き・`allow(lapD)`）を渡して `buildStreetLife` / `updateStreetLife` で使う。
 - `js/sceneSettings.js`: ムード・画面フィルター・エリアの切替（`applyMood`・`applyFilter`・`applyLocation`）。エリアごとの空気感（霧・海・ライトの色）とエリア切替のロード演出もここ。
-- `js/controls.js`: UIのイベント登録。UIトグルイベント（開閉・Zenモード時のボタン完全不活性化、視点ドラッグ時の誤タップ防止 `dragging-camera`）、速度スライダー、視点ドラッグ操作、エリア切替。
+- `js/controls.js`: UIのイベント登録。設定シートの開閉とタブ、時間帯・フィルターのボタン生成（`MOODS`・`FILTER_CONFIG` から）、Zenモード時のボタン完全不活性化、視点ドラッグ時の誤タップ防止 `dragging-camera`（`.hud-ui` 上ではドラッグを始めない）、速度スライダー、エリア切替、キーボード操作。
 
 ### 2.2 共有の材質・モデル部品
 - `js/materials.js`: 共有の材質・テクスチャの窓口（読み込み時に共有インスタンスを1回だけ作る）。中身は `js/materials/`（`README.md` あり）。
