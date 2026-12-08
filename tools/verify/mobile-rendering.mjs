@@ -45,9 +45,10 @@ async function loadGraphics({ mobile = true, search = '', hdr = true, complete =
     location: { search }, addEventListener(name, fn) { listeners.set(name, fn); } };
   const context = vm.createContext({ console: { ...console, warn: (...args) => warnings.push(args) }, URLSearchParams, window, navigator: { userAgent: mobile ? 'Android' : 'Desktop' },
     document: { hidden: false, getElementById: () => canvas, body: { classList: { toggle() {} } },
-      createElement: () => ({ width: 0, height: 0, getContext: () => ({
-        createLinearGradient: () => ({ addColorStop() {} }), fillRect() {}
-      }) }) },
+      // 2D 描画は中身を見ないので、どの呼び出しも何もしない（環境マップの絵などが通る）
+      createElement: () => ({ width: 0, height: 0, getContext: () => new Proxy({
+        createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} })
+      }, { get: (target, key) => key in target ? target[key] : () => {} }) }) },
     localStorage: { getItem(k) { if (blockedStorage) throw Error('Storage blocked'); return stored.get(k) ?? null; },
       setItem(k, v) { if (blockedStorage) throw Error('Storage blocked'); stored.set(k, v); } }
   });

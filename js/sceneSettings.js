@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { FILTER_CONFIG } from './filters.js';
 import { MOODS } from './config.js';
 import { state, showToast } from './state.js';
+import { setMassShadeMood } from './materials/massShade.js';
 import { scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect } from './graphics.js';
 import { updateSkyTexture, updateCelestial, waterPlane, roadMat, retroSun } from './environment.js';
 import { cities } from './cities.js';
@@ -86,6 +87,7 @@ export function applyMood(moodKey) {
   const m = MOODS[moodKey];
   updateSkyTexture(moodKey, cities[state.location].skyGlow ?? 1);
   rebuildEnvironment(moodKey, state.location);
+  setMassShadeMood(moodKey);
   hemiLight.color.setHex(m.hemiSky);
   hemiLight.groundColor.setHex(m.hemiGround);
   hemiLight.intensity = m.hemiIntensity ?? 1;

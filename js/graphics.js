@@ -151,6 +151,92 @@ export const rimLight = new THREE.DirectionalLight(0x01cdfe, 1.35);
 rimLight.position.set(45, 35, 30);
 scene.add(rimLight);
 
+// 車の塗装・ガラス・ビルのカーテンウォールに映る「街」：空、地平線のビル群と窓明かり、
+// ネオン、街灯の列、路面。光の点が映り込みのハイライトになり、のっぺりした面を崩す。
+// 乱数は固定シードの線形合同法（Math.random は使わない）。
+function paintEnvironment(ctx, m, atamiSunset) {
+  const W = 512, H = 256, HOR = 128;
+  let seed = 1989;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const day = !!m.daylight;
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, m.skyTop);
+  g.addColorStop(0.3, m.skyMid);
+  g.addColorStop(0.5, m.skyHorizon);
+  g.addColorStop(0.52, m.skyGround || '#080514');
+  g.addColorStop(1, day ? '#3a3d44' : '#050409');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  if (day) {
+    // 太陽のにじみと雲
+    const sun = ctx.createRadialGradient(140, 40, 2, 140, 40, 70);
+    sun.addColorStop(0, 'rgba(255, 255, 240, 1)');
+    sun.addColorStop(1, 'rgba(255, 255, 240, 0)');
+    ctx.fillStyle = sun;
+    ctx.fillRect(60, 0, 160, 120);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    for (let i = 0; i < 9; i++) ctx.fillRect(rnd() * W, 30 + rnd() * 60, 40 + rnd() * 70, 4 + rnd() * 6);
+  } else {
+    // 上空の街明かりのにじみ
+    const glow = ctx.createLinearGradient(0, HOR - 50, 0, HOR);
+    glow.addColorStop(0, 'rgba(255, 120, 170, 0)');
+    glow.addColorStop(1, atamiSunset ? 'rgba(255, 200, 150, 0.35)' : 'rgba(255, 120, 170, 0.3)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, HOR - 50, W, 50);
+  }
+  // 地平線のビル群（2層）
+  const layers = day ? ['#a4b0c4', '#7d8aa0'] : ['#120f24', '#07060f'];
+  for (let L = 0; L < 2; L++) {
+    let x = 0;
+    while (x < W) {
+      const w = 8 + rnd() * 22, h = (L ? 10 : 18) + rnd() * (L ? 26 : 40);
+      ctx.fillStyle = layers[L];
+      ctx.fillRect(x, HOR - h, w + 1, h);
+      if (!day) {
+        // 窓明かり
+        for (let wy = HOR - h + 3; wy < HOR - 2; wy += 3) {
+          for (let wx = x + 2; wx < x + w - 1; wx += 3) {
+            if (rnd() < (L ? 0.32 : 0.2)) {
+              ctx.fillStyle = rnd() < 0.7 ? 'rgba(255, 226, 170, 0.9)' : 'rgba(200, 230, 255, 0.85)';
+              ctx.fillRect(wx, wy, 1.5, 1.5);
+            }
+          }
+        }
+      }
+      x += w + (L ? 0 : rnd() * 6);
+    }
+  }
+  // ネオン（夜だけ）と、反射帯
+  if (!day) {
+    const neon = atamiSunset ? ['#ffd8b1', '#aec7d1'] : ['#ff71ce', '#01cdfe', '#ffcf6e', '#ff3d6e', '#9b5cff'];
+    for (let i = 0; i < 22; i++) {
+      ctx.fillStyle = neon[i % neon.length];
+      ctx.fillRect(rnd() * W, HOR - 4 - rnd() * 34, 3 + rnd() * 10, 2 + rnd() * 3);
+    }
+  }
+  ctx.fillStyle = day ? 'rgba(255, 255, 245, 0.35)' : (atamiSunset ? 'rgba(255, 216, 177, 0.25)' : 'rgba(255, 113, 206, 0.7)');
+  ctx.fillRect(40, HOR - 14, 140, 4);
+  ctx.fillStyle = day ? 'rgba(230, 247, 255, 0.3)' : (atamiSunset ? 'rgba(174, 199, 209, 0.2)' : 'rgba(1, 205, 254, 0.75)');
+  ctx.fillRect(300, HOR - 18, 170, 4);
+  // 街灯の列（ボンネット・屋根に流れる光の点）
+  for (let x = 6; x < W; x += 32) {
+    const lg = ctx.createRadialGradient(x, HOR - 44, 0, x, HOR - 44, 7);
+    lg.addColorStop(0, day ? 'rgba(255, 255, 255, 0)' : 'rgba(255, 236, 200, 1)');
+    lg.addColorStop(1, 'rgba(255, 236, 200, 0)');
+    ctx.fillStyle = lg;
+    ctx.fillRect(x - 7, HOR - 51, 14, 14);
+  }
+  // 路面：中央線と、濡れたような光の縦筋
+  ctx.fillStyle = day ? 'rgba(255, 255, 255, 0.25)' : 'rgba(255, 220, 160, 0.12)';
+  for (let x = 0; x < W; x += 64) ctx.fillRect(x, HOR + 6, 2, H - HOR);
+  if (!day) {
+    for (let i = 0; i < 14; i++) {
+      ctx.fillStyle = i % 2 ? 'rgba(255, 113, 206, 0.12)' : 'rgba(1, 205, 254, 0.1)';
+      ctx.fillRect(rnd() * W, HOR + 2, 3, 30 + rnd() * 40);
+    }
+  }
+}
+
 // プロシージャルPBR環境マップ生成（PMREM）
 export const pmrem = new THREE.PMREMGenerator(renderer);
 let envRT = null;
@@ -160,20 +246,8 @@ export function rebuildEnvironment(moodKey, location = '') {
   const m = atamiSunset ? { ...base, skyTop: '#31557d', skyMid: '#c88081', skyHorizon: '#ffd0a0', skyGround: '#dca995' } : base;
   const envScene = new THREE.Scene();
   const c = document.createElement('canvas');
-  c.width = 256; c.height = 128;
-  const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 0, 128);
-  g.addColorStop(0, m.skyTop);
-  g.addColorStop(0.45, m.skyMid);
-  g.addColorStop(0.7, m.skyHorizon);
-  g.addColorStop(1, m.skyGround || '#080514');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 128);
-  // 昼は白い空の反射、夜はネオン反射帯。
-  ctx.fillStyle = m.daylight ? 'rgba(255, 255, 245, 0.35)' : (atamiSunset ? 'rgba(255, 216, 177, 0.25)' : 'rgba(255, 113, 206, 0.85)');
-  ctx.fillRect(20, 68, 70, 8);
-  ctx.fillStyle = m.daylight ? 'rgba(230, 247, 255, 0.3)' : (atamiSunset ? 'rgba(174, 199, 209, 0.2)' : 'rgba(1, 205, 254, 0.9)');
-  ctx.fillRect(150, 62, 85, 8);
+  c.width = 512; c.height = 256;
+  paintEnvironment(c.getContext('2d'), m, atamiSunset);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const dome = new THREE.Mesh(
