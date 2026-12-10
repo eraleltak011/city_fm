@@ -59,7 +59,7 @@ export function createSignTexture(text, bg, fg, border, vertical = false, option
     });
   } else {
     ctx.font = `900 ${text.length > 9 ? 88 : 110}px "Noto Sans JP", "Orbitron", sans-serif`;
-    ctx.fillText(text, c.width / 2, c.height / 2 + 4);
+    ctx.fillText(text, c.width / 2, c.height / 2 + 4, c.width - 64); // 枠の内側に収める
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

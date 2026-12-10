@@ -42,8 +42,8 @@ export function buildIsetan(ctx) {
   merged(department, walls.concat(trim), stoneMat);
   merged(department, windows, officeTowerMats[0]);
   merged(department, lights, warm);
-  sign(department, 'ISETAN 伊勢丹', 25, 3.8, 35, 24, 37.7, '#33291e');
-  streetSign(department, 'ISETAN 伊勢丹', 26, 3.2, 18.05, 24, 0, '#33291e', -1);
+  sign(department, 'MIYAKO 都屋', 25, 3.8, 35, 24, 37.7, '#33291e');
+  streetSign(department, 'MIYAKO 都屋', 26, 3.2, 18.05, 24, 0, '#33291e', -1);
   fixture(ctx, department, SHINJUKU_STREET_LANDMARKS.isetan.distance, 100);
   return department;
 }

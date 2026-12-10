@@ -42,7 +42,7 @@ export function buildStreetLandmarks() {
   const southShops = buildSouthShops(ctx);
   // 頭上を横切る都市高速と、南口の鉄道橋（電車が行き交う）
   const expressway = buildExpressway(ctx);
-  const southRail = buildRailBridge(ctx, SHINJUKU_STREET_LANDMARKS.southRailL.distance, '新宿駅 南口 // JR LINES', 120);
+  const southRail = buildRailBridge(ctx, SHINJUKU_STREET_LANDMARKS.southRailL.distance, '新宿駅 南口 // TRAIN LINES', 120);
 
   return { group, fixtures, station, railway, isetan, hanazono, omoide, stationExits, goldenGai, westStation, eastShops, southShops,
     expressway, southRail };

@@ -5,7 +5,7 @@ import { mergeGeos, addBoxToGeoList } from './geometry.js';
 // 80s巨大ルーフトップ広告看板テクスチャ生成器
 export function createRooftopAdTexture(options = {}) {
   const {
-    brand = 'NATIONAL HI-FI',
+    brand = 'NOCTURNE HI-FI',
     slogan = 'TECHNOLOGY & SOUND 1989',
     subText = 'TOKYO STEREO // FM 89.4',
     bgCol = '#0c142c',
@@ -66,20 +66,20 @@ export function createRooftopAdTexture(options = {}) {
   ctx.font = '900 46px "Orbitron", "Noto Sans JP", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(brand, 256, 92);
+  ctx.fillText(brand, 256, 92, 436); // 長い名前は枠の内側に収まるよう横に詰める
 
   // スローガン（サブテキスト）
   ctx.shadowBlur = 10;
   ctx.shadowColor = accentCol;
   ctx.fillStyle = accentCol;
   ctx.font = '800 22px "Orbitron", "Noto Sans JP", sans-serif';
-  ctx.fillText(slogan, 256, 140);
+  ctx.fillText(slogan, 256, 140, 436);
 
   // 下部テックリードテキスト
   ctx.shadowBlur = 0;
   ctx.fillStyle = '#a8b8db';
   ctx.font = '700 16px "Orbitron", sans-serif';
-  ctx.fillText(subText, 256, 204);
+  ctx.fillText(subText, 256, 204, 436);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -93,7 +93,7 @@ export function createRooftopAdTexture(options = {}) {
 // 屋上広告の文言と配色（データのみ）
 export const rooftopAdPresets = [
   {
-    brand: 'NATIONAL HI-FI',
+    brand: 'NOCTURNE HI-FI',
     slogan: 'STEREO CASSETTE & AUDIO',
     subText: 'HIGH DENSITY DIGITAL SOUND 1989',
     bgCol: '#0a1838',
@@ -102,7 +102,7 @@ export const rooftopAdPresets = [
     accentCol: '#ffcc00'
   },
   {
-    brand: 'MAXELL 89',
+    brand: 'CHROMA TAPE 89',
     slogan: 'POSITION NORMAL // HIGH BIAS',
     subText: 'PURE METAL CASSETTE TAPE',
     bgCol: '#160822',
@@ -111,7 +111,7 @@ export const rooftopAdPresets = [
     accentCol: '#ffd166'
   },
   {
-    brand: 'SEIKO QUARTZ',
+    brand: 'MERIDIAN QUARTZ',
     slogan: 'THE WATCH OF TOKYO METROPOLIS',
     subText: 'CHRONOGRAPH PRECISION 1989',
     bgCol: '#071628',
@@ -129,7 +129,7 @@ export const rooftopAdPresets = [
     accentCol: '#00e5ff'
   },
   {
-    brand: 'SUNTORY WHISKY',
+    brand: 'AMBER HILL WHISKY',
     slogan: '琥珀色の夜風 // 80s HIGHBALL',
     subText: 'DISTILLED IN JAPAN // 1989',
     bgCol: '#140c04',
