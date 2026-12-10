@@ -1,6 +1,4 @@
-// =========================================================================
 // アプリケーションエントリーポイント & メインアニメーションループ
-// =========================================================================
 
 import * as THREE from 'three';
 import { CONFIG, MOODS, getLapDistance, isMobileDevice } from './config.js';
@@ -92,9 +90,7 @@ export const startCruise = initControls();
 applyMood('midnight');
 applyLocation(initialLocation, false);
 
-// =========================================================================
 // メインアニメーションループ（Zero-Allocation最適化）
-// =========================================================================
 const _camTargetPos = new THREE.Vector3();
 const _camLookAt = new THREE.Vector3();
 const eqBars = document.querySelectorAll('.eq-bar');

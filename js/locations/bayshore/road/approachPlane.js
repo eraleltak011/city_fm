@@ -5,9 +5,7 @@ import { BAYSHORE_SECTIONS, wrapLap } from '../../../bayshoreSections.js';
 
 const wanganSec = BAYSHORE_SECTIONS.find(s => s.key === 'wangan');
 
-// -------------------------------------------------------------------------
 // 湾岸線：羽田へ低空進入する旅客機（着陸灯つき）
-// -------------------------------------------------------------------------
 export function buildApproachPlane({ group }) {
   const approachPlane = new THREE.Group();
   let approachStrobe = null;

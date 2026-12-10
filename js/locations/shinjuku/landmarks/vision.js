@@ -133,9 +133,7 @@ export function buildVision(ctx) {
   return { visionCanvas, visionCtx, visionTex, visionBuilding, ledMask: createLedMask(), glow };
 }
 
-// ---------------------------------------------------------------------------
 // 描画
-// ---------------------------------------------------------------------------
 const CORNER_X = VW / 2;   // 角の継ぎ目（画面の折れ目）
 const BACK = { x0: 352, x1: 672, y0: 88, y1: 362 }; // 部屋の奥の壁
 const CYCLE = 26;          // 演出1巡の秒数

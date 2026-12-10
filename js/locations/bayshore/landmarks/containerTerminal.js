@@ -5,9 +5,7 @@ import { addMerged } from './common.js';
 
 export const TERMINAL_LEN = 220;
 
-// -------------------------------------------------------------------------
 // S8 湾岸線：コンテナターミナル（ガントリークレーン群＋コンテナ）
-// -------------------------------------------------------------------------
 export function buildContainerTerminal({ group }) {
   const containerTerminal = new THREE.Group();
   const g = containerTerminal;

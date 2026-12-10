@@ -90,7 +90,7 @@ function finShape(size) {
 export function buildGodzilla(ctx) {
   const godzillaPlaza = new THREE.Group();
 
-  // ---- 1. シネマビル ----
+  // 1. シネマビル
   const cinema = new THREE.Mesh(new THREE.BoxGeometry(CINEMA.w, CINEMA.h, CINEMA.d), shinjukuShopMats[0]);
   cinema.position.set(0, CINEMA.h / 2, 0);
   const marqueeTex = createSignTexture('CINEMA 89 // SHINJUKU', '#1c0726', '#ffd166', '#ff3596', false);
@@ -122,7 +122,7 @@ export function buildGodzilla(ctx) {
   lobby.position.set(CINEMA.w / 2 + 0.15, 2.2, 0);
   godzillaPlaza.add(cinema, marquee, lobby);
 
-  // ---- 2. 怪獣 ----
+  // 2. 怪獣
   const scaleTex = createScaleTexture();
   const skinMat = new THREE.MeshStandardMaterial({
     color: 0x3a435c, roughness: 0.6, metalness: 0.25, bumpMap: scaleTex, bumpScale: 2.2,
@@ -219,7 +219,7 @@ export function buildGodzilla(ctx) {
   godzillaMouthGlow.position.set(4.6, -0.6, 0);
   head.add(godzillaMouthGlow);
 
-  // ---- 3. 背びれ（首の背に沿って3列。根元→頭の順に7段で光る）----
+  // 3. 背びれ（首の背に沿って3列。根元→頭の順に7段で光る）
   const godzillaSpines = [];
   const finExtrude = { depth: 0.32, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 1 };
   const tangent = new THREE.Vector3(), point = new THREE.Vector3();
@@ -248,7 +248,7 @@ export function buildGodzilla(ctx) {
     godzillaSpines.push({ mesh, mat });
   }
 
-  // ---- 4. 放射熱線（芯の細い光＋外側の淡い光）----
+  // 4. 放射熱線（芯の細い光＋外側の淡い光）
   const beamLen = 140;
   const beamCore = new THREE.CylinderGeometry(0.7, 1.4, beamLen, 12, 1, true);
   beamCore.translate(0, beamLen / 2, 0);

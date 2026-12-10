@@ -1,4 +1,3 @@
-// =========================================================================
 // トンネル走行演出（エリア共通：お台場の東京港トンネル、熱海の錦ヶ浦トンネル など）
 //   各エリアは registerTunnel(locKey, start, end, lampSpacing) で周回位置を登録する
 //   ・坑口が近づくとナトリウム灯のオレンジが画面に滲み始める
@@ -8,14 +7,13 @@
 //   ・車体・路面のライティングをナトリウム色へ寄せ、照明の通過に合わせて明滅
 //   ・トンネル特有の「ゴォー」という反響ロードノイズ
 //   ・継ぎ目を越える微振動
-// =========================================================================
 
 import * as THREE from 'three';
 import { CONFIG, MOODS, getLapDistance } from './config.js';
 import { state } from './state.js';
 import { hemiLight, keyLight } from './graphics.js';
 
-// --- トンネル登録 ----------------------------------------------------------
+// トンネル登録
 const tunnels = {};
 export function registerTunnel(locKey, start, end, lampSpacing = 5) {
   (tunnels[locKey] || (tunnels[locKey] = [])).push({ start, end, lampSpacing });
@@ -55,7 +53,7 @@ function nearestTunnel(d) {
   return null;
 }
 
-// --- 画面オーバーレイ（不透明度と transform だけを毎フレーム更新） ---------
+// 画面オーバーレイ（不透明度と transform だけを毎フレーム更新）
 function makeLayer(css) {
   const el = document.createElement('div');
   el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;will-change:opacity,transform;' + css;
@@ -77,7 +75,7 @@ if (canvasEl && canvasEl.parentNode) {
   canvasEl.after(washLayer, sweepWrap, darkLayer);
 }
 
-// --- 反響ロードノイズ（最初のユーザー操作で AudioContext を用意） ---------
+// 反響ロードノイズ（最初のユーザー操作で AudioContext を用意）
 let audioCtx = null;
 let roarGain = null;
 let lastRoar = -1;
@@ -127,7 +125,7 @@ function setRoar(v) {
   roarGain.gain.setTargetAtTime(a, audioCtx.currentTime, 0.18);
 }
 
-// --- 状態 ----------------------------------------------------------------
+// 状態
 let wasInside = false;
 let entryFlash = 0;
 let exitDip = 0;

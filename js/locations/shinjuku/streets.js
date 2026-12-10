@@ -1,7 +1,5 @@
-// =========================================================================
 // 新宿の街路：歩道テクスチャ・地盤・街区歩道・交差点（交差道路・横断歩道・
 // 信号機・郵便ポスト・電話ボックス・青看板）
-// =========================================================================
 import * as THREE from 'three';
 import { CONFIG } from '../../config.js';
 import { roundedBox, modelMats, treeCrownGeometry, mergeStaticGroup } from '../../modelDetails.js';
@@ -104,7 +102,7 @@ export function buildSidewalks(ctx) {
   return { sidewalkTex, sidewalkMat, ground, blocks };
 }
 
-// ---- 街路設備（郵便ポスト・電話ボックス・歩行者信号） ----
+// 街路設備（郵便ポスト・電話ボックス・歩行者信号）
 function createMailbox(mats) {
   const mg = new THREE.Group();
   const box = new THREE.Mesh(roundedBox(0.55, 0.95, 0.45, 0.035), mats.mailboxMat);
@@ -313,7 +311,7 @@ export function buildIntersections(ctx, sidewalkMat) {
   return { intersections, districtSignMats };
 }
 
-// ---- 毎フレーム ----
+// 毎フレーム
 export function updateSidewalks(blocks, dz, wrapLimit) {
   for (let i = 0; i < blocks.length; i++) wrapStreetZ(blocks[i], dz, CONFIG.LOOP_DEPTH, wrapLimit);
 }

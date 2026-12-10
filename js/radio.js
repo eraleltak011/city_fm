@@ -1,6 +1,4 @@
-// =========================================================================
 // 80s 車載デジタルFMチューナー（Radio Browser API + 安全フォールバック）
-// =========================================================================
 
 import { BAND_CONFIG, RADIO_MIRRORS } from './config.js';
 import { state, showToast } from './state.js';
@@ -191,7 +189,7 @@ export function fetchBandStations(bandKey) {
   return pendingFetch[bandKey];
 }
 
-// ===== 局リスト（一覧から選局） =====
+// 局リスト（一覧から選局）
 // 表示中のリストのバンド（電源OFF時はプレビュー用に取得したもの）
 let listBand = null;
 let listStations = [];

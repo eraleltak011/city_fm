@@ -58,7 +58,7 @@ export function buildOmoide(ctx) {
   const smokeSources = [];
   const lightSpots = [];
 
-  // ---- 1. 沿道の店：路地の入口のあいだを2階建ての飲み屋が埋める ----
+  // 1. 沿道の店：路地の入口のあいだを2階建ての飲み屋が埋める
   const widths = [6, 5.2, 6.8, 5.6, 6.2, 5.0, 6.6, 5.8];
   let shopIndex = 0;
   const norenFor = (k) => atlas.board(SHOPS[k % SHOPS.length][1], NOREN_COLORS[k % NOREN_COLORS.length], '#ffffff', '#ffffff', true);
@@ -140,7 +140,7 @@ export function buildOmoide(ctx) {
     }
   }
 
-  // ---- 2. 奥へ続く路地（x方向）：両側の小さな店、頭上の提灯、突き当たりの灯り ----
+  // 2. 奥へ続く路地（x方向）：両側の小さな店、頭上の提灯、突き当たりの灯り
   ALLEYS.forEach((A, ai) => {
     const { z: zc, inner } = A;
     addBoxToGeoList(steel, -ALLEY_END + FRONT_X + 2, 0.12, inner * 2 + 1, (ALLEY_END + FRONT_X) / 2, 0.06, zc);
@@ -186,7 +186,7 @@ export function buildOmoide(ctx) {
     addRoadLight(alley, FRONT_X + 0.4, ay, zc, new THREE.Color(A.border), { edge: true, strength: 0.8 });
   });
 
-  // ---- 3. 入口ゲート：電球で縁取った大看板＋進行方向へ向く縦看板 ----
+  // 3. 入口ゲート：電球で縁取った大看板＋進行方向へ向く縦看板
   const gateY = 6.9;
   addBoxToGeoList(steel, 0.4, gateY + 1.3, 0.4, FRONT_X + 0.3, (gateY + 1.3) / 2, -GATE_HALF);
   addBoxToGeoList(steel, 0.4, gateY + 1.3, 0.4, FRONT_X + 0.3, (gateY + 1.3) / 2, GATE_HALF);
@@ -203,7 +203,7 @@ export function buildOmoide(ctx) {
   addBoxToGeoList(steel, 2.4, 0.12, 0.12, FRONT_X + 1.2, 8.2, GATE_HALF + 0.5);
   addBoxToGeoList(steel, 2.4, 0.12, 0.12, FRONT_X + 1.2, 2.3, GATE_HALF + 0.5);
 
-  // ---- 4. 路地のあいだの街区：低い屋根の重なりと、奥に立つ古い雑居ビル（屋上看板が道路向き） ----
+  // 4. 路地のあいだの街区：低い屋根の重なりと、奥に立つ古い雑居ビル（屋上看板が道路向き）
   //   手前2階建て → 屋根の海 → 奥の4〜5階建て、と奥へ段々に高くなり、横方向の奥行きが見える
   const blocks = [];
   let prev = -FRONTAGE;
@@ -231,7 +231,7 @@ export function buildOmoide(ctx) {
     }
   });
 
-  // ---- 5. 歩道の電柱と、道路をまたいで吊られた提灯の列（運転席から頭上を流れる） ----
+  // 5. 歩道の電柱と、道路をまたいで吊られた提灯の列（運転席から頭上を流れる）
   for (const pz of ROAD_LANTERN_Z) {
     for (const px of [FRONT_X + 2.6, ROAD_POLE_X]) {
       addCylinderToGeoList(steel, 0.16, 0.2, 10, 8, px, 5, pz);
@@ -274,7 +274,7 @@ export function buildOmoide(ctx) {
   merged(alley, crates, sharedMat.hvacBox);
   merged(alley, text, new THREE.MeshBasicMaterial({ map: atlas.finish(), side: THREE.DoubleSide, toneMapped: false }));
 
-  // ---- 5. 焼き鳥の煙（Points 1つ。粒ごとに上昇・拡散・薄れる） ----
+  // 5. 焼き鳥の煙（Points 1つ。粒ごとに上昇・拡散・薄れる）
   const PER = 14;
   const count = smokeSources.length * PER;
   const positions = new Float32Array(count * 3);

@@ -1,9 +1,7 @@
-// =========================================================================
 // 汎用トンネル生成（坑口・内壁・天井・照明・腰壁・ペースメーカーライト・距離表示）
 //   createTunnel({ length, ... }) → { group, update(elapsed) }
 //   group のローカル座標で z=0 が入口、z=-length が出口。
 //   照明の並びは tunnelFx の照明通過演出と同じ規則（入口80mは倍密度）。
-// =========================================================================
 
 import * as THREE from 'three';
 import { sharedMat, createSignTexture, makeHDRNeonMat, mergeGeos, addBoxToGeoList, addCylinderToGeoList } from './materials.js';

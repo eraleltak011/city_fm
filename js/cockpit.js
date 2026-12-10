@@ -1,4 +1,3 @@
-// =========================================================================
 // 運転席（コックピット）視点：右ハンドル80sスポーツセダンの車内
 //  - フロントガラス（ピラー・ルーフ・ダッシュで縁取り、上端のシェードバンド、雨粒）
 //  - ルームミラー（後方カメラのレンダーターゲットを左右反転表示）
@@ -9,7 +8,6 @@
 // 車内パーツはすべてカメラの子として配置し、画面の縦横比から求めた
 // NDC（正規化デバイス座標）でレイアウトするため、PCの横長・スマホの縦長の
 // どちらでも各パーツが画面内に収まる。
-// =========================================================================
 
 import * as THREE from 'three';
 import { CONFIG, BAND_CONFIG, isMobileDevice } from './config.js';
@@ -27,9 +25,7 @@ function cockpitFov(aspect) {
   return 66 + t * 16;
 }
 
-// -------------------------------------------------------------------------
 // 共有マテリアル（霧・曲率シェーダーの影響を受けない車内用）
-// -------------------------------------------------------------------------
 const mat = {
   trim: new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }),
   leather: new THREE.MeshStandardMaterial({ color: 0x3a3447, emissive: 0x16111f, roughness: 0.5, metalness: 0.12, fog: false }),
@@ -42,9 +38,7 @@ const mat = {
   emblem: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff4fc6).multiplyScalar(1.6), toneMapped: false, fog: false })
 };
 
-// -------------------------------------------------------------------------
 // キャンバステクスチャ（メーター / オーディオ / ガラス）
-// -------------------------------------------------------------------------
 const TEX_SCALE = mobileRendererEnabled ? 1 : (isMobileDevice ? 0.5 : 1.0);
 
 function makeCanvasTex(w, h) {
@@ -124,9 +118,7 @@ const rainMat = new THREE.MeshBasicMaterial({ map: rainTex, transparent: true, d
 const clusterMat = new THREE.MeshBasicMaterial({ map: cluster.tex, fog: false, toneMapped: false });
 const audioMat = new THREE.MeshBasicMaterial({ map: audio.tex, fog: false, toneMapped: false });
 
-// -------------------------------------------------------------------------
 // ルームミラー（後方レンダーターゲット）
-// -------------------------------------------------------------------------
 const MIRROR_ASPECT = 3.4;
 const mirrorRT = new THREE.WebGLRenderTarget(
   isMobileDevice ? 272 : 544,
@@ -143,9 +135,7 @@ const mirrorMat = new THREE.MeshBasicMaterial({ map: mirrorRT.texture, fog: fals
 let mirrorFrame = 0;
 let mirrorQuality = null;
 
-// -------------------------------------------------------------------------
 // NDC レイアウトユーティリティ
-// -------------------------------------------------------------------------
 let tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
 let aspect = camera.aspect;
 const ndc = (x, y, d) => new THREE.Vector3(x * d * tanH * aspect, y * d * tanH, -d);
@@ -210,9 +200,7 @@ function roundedPlate(w, h, r, material) {
   return new THREE.Mesh(new THREE.ShapeGeometry(s, 6), material);
 }
 
-// -------------------------------------------------------------------------
 // リグ構築
-// -------------------------------------------------------------------------
 export const cockpitRig = new THREE.Group();
 cockpitRig.name = 'cockpitRig';
 cockpitRig.visible = false;
@@ -414,9 +402,7 @@ function buildWheel(w) {
   cockpitRig.add(wheelRoot);
 }
 
-// -------------------------------------------------------------------------
 // メーター描画（80s デジアナ・クラスター）
-// -------------------------------------------------------------------------
 const GEARS = [0, 22, 45, 72, 105, 140, 999];
 function engineRpm(kmh) {
   let g = 0;
@@ -534,9 +520,7 @@ function drawCluster(kmh, rpm, gear) {
   cluster.tex.needsUpdate = true;
 }
 
-// -------------------------------------------------------------------------
 // オーディオ VFD 描画
-// -------------------------------------------------------------------------
 let marquee = 0;
 function drawAudio(eqLevels) {
   const { ctx, w, h } = audio;
@@ -618,9 +602,7 @@ function drawAudio(eqLevels) {
   audio.tex.needsUpdate = true;
 }
 
-// -------------------------------------------------------------------------
 // 公開 API
-// -------------------------------------------------------------------------
 let initialized = false;
 export function initCockpit() {
   if (initialized) return;

@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// =========================================================================
 // 挙動不変チェック：基準コミットと作業ツリーを同じ条件で動かして比較する
 //
 //   node tools/verify/run.mjs                 … HEAD と作業ツリーを比較
@@ -10,7 +9,6 @@
 //
 // 結果: tools/verify/out/report/report.md（差分画像は out/report/diffs/）
 // 終了コード: 一致 0 / 不一致 1 / 実行エラー 2
-// =========================================================================
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';

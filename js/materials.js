@@ -1,9 +1,7 @@
-// =========================================================================
 // 共有プロシージャルテクスチャ・マテリアルプールの窓口
 //   中身は js/materials/。ここは読み込み時に共有インスタンスを1回だけ作り
 //   （createMaterialPools の並び＝生成順）、各街のファイルが import する名前で公開する。
 //   部品の追加・変更は js/materials/README.md を参照。
-// =========================================================================
 import { createMaterialPools } from './materials/pools.js';
 import { buildRooftopBillboard as buildRooftopBillboardWith } from './materials/rooftopAds.js';
 

@@ -11,9 +11,7 @@ export function buildTerrainContext(ctx) {
     runs.push({ group, start, len });
   }
 
-  // -------------------------------------------------------------------------
   // 共有マテリアル
-  // -------------------------------------------------------------------------
   const seawallMat = new THREE.MeshStandardMaterial({ color: 0x1d1c2a, roughness: 0.8, metalness: 0.12 });
   const railMat = new THREE.MeshStandardMaterial({ color: 0xc9d4e6, roughness: 0.35, metalness: 0.7 });
   const seawallNeonMat = new THREE.MeshStandardMaterial({ color: 0x777568, roughness: 0.8 });

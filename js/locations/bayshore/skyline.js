@@ -4,7 +4,6 @@
 //   ・夜空を振り回すバブル期のサーチライト
 // 遠景は曲率シェーダーの対象外にし、クラスターごとに道路のカーブ分だけ横へずらして追従させる
 // （水面と同じ高さに立たせたまま、曲がる道路と向きを合わせるため）。
-// =========================================================================
 
 
 import * as THREE from 'three';
@@ -82,9 +81,7 @@ export function buildSkyline() {
   const beamGeo = new THREE.CylinderGeometry(6, 0.6, BEAM_LEN, 16, 1, true);
   beamGeo.translate(0, BEAM_LEN / 2, 0);
 
-  // -------------------------------------------------------------------------
   // スカイラインのクラスター（湾の向こうの超高層ビル群）
-  // -------------------------------------------------------------------------
   let seed = 4242;
   function rand() {
     seed = (seed * 16807) % 2147483647;
@@ -150,9 +147,7 @@ export function buildSkyline() {
   return { group, skylineNoCurveMeshes, skylineClusters, beaconMat, skylineOffsets, skylineBatchState };
 }
 
-// -------------------------------------------------------------------------
 // 毎フレーム更新
-// -------------------------------------------------------------------------
 export function updateSkyline(parts, dt, elapsed, dz, lapD) {
   const { group, skylineClusters, beaconMat } = parts;
   // 海底トンネル内は出さない

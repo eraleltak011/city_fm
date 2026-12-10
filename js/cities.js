@@ -1,4 +1,3 @@
-// =========================================================================
 // 4つの街（表示中の街だけを持つ）
 //   起動時は最初の街だけ作り、エリアを切り替えると新しい街を ensureCity で作って、前の街は
 //   disposeCity で捨てる（起動時間・メモリの節約）。共有の材質・テクスチャ（js/materials/pools.js など、
@@ -23,7 +22,6 @@
 //     roadReflectors        ガードレールの視線誘導標 { x: [...], y }（roadStuds.js）
 //     warmMaterials         走行中に差し替える材質（シーンに無いので、ロード中の下描き prewarmObjects に渡す）
 //     warmTextures          走行中に material.map へ差し替えるテクスチャ（同上。捨てるときも一緒に解放する）
-// =========================================================================
 import { createBayshore } from './locations/bayshore/index.js';
 import { createShinjuku } from './locations/shinjuku/index.js';
 import { createAtami } from './locations/atami/index.js';

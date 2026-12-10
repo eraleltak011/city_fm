@@ -1,8 +1,6 @@
-// =========================================================================
 // 新宿の区間専用景観
 //   周回距離に固定配置する景観をまとめて組み立てる。生成順はこの関数の呼び出し順。
 //   新しい景観は buildOmoide の後ろに足す（README.md 参照）。
-// =========================================================================
 import * as THREE from 'three';
 import { modelMats } from '../../../modelDetails.js';
 import { placeInShinjuku, SHINJUKU_STREET_LANDMARKS } from '../../../shinjukuSections.js';

@@ -1,8 +1,6 @@
-// =========================================================================
 // 歩道橋（新宿）：本線をまたぐ横断歩道橋。運転席から見ると、遠くから行き先の青看板が近づき、
 //   頭上を通り過ぎる。左右の歩道へ降りる階段と橋脚で、道路を横切る方向（x）の立体感を出す。
 //   周回距離に固定配置する（街区の中ほど＝交差点のあいだ）。材質は全橋で共有する。
-// =========================================================================
 import * as THREE from 'three';
 import { sharedMat, createSignTexture, makeHDRNeonMat, mergeGeos, addBoxToGeoList, addCylinderToGeoList } from '../../materials.js';
 import { placeInShinjuku } from '../../shinjukuSections.js';

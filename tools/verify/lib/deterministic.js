@@ -1,11 +1,9 @@
-// =========================================================================
 // 決定論モード（ページのスクリプトより先に addInitScript で注入する）
 //   - Math.random     → シード付き PRNG（mulberry32）
 //   - performance.now → 手動クロック（__verify.step で進める）
 //   - Date            → 固定日時＋手動クロック
 //   - requestAnimationFrame → キューに積むだけ。__verify.pump / step で実行する
 // 本番コードには一切手を入れない。検証用ブラウザの中だけで差し替える。
-// =========================================================================
 (({ seed, baseDate }) => {
   let s = seed >>> 0;
   Math.random = function random() {

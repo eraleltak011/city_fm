@@ -3,9 +3,7 @@ import * as THREE from 'three';
 import { sharedMat, createSignTexture, aviationBeaconMat, addBoxToGeoList } from '../../../materials.js';
 import { addMerged, signPlane } from './common.js';
 
-// -------------------------------------------------------------------------
 // S6 有明：逆ピラミッドのコンベンションホール
-// -------------------------------------------------------------------------
 export function buildConventionHall({ group }) {
   const conventionHall = new THREE.Group();
   const g = conventionHall;

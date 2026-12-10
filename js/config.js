@@ -1,6 +1,4 @@
-// =========================================================================
 // 定数・ムード定義・FM局設定
-// =========================================================================
 
 export const isMobileDevice = typeof navigator !== 'undefined' && (
   /Android|iPhone|iPad|iPod|webOS|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||

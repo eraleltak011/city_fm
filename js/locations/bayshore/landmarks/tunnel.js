@@ -12,9 +12,7 @@ import { BAYSHORE_SECTIONS, wrapLap } from '../../../bayshoreSections.js';
 import { registerTunnel } from '../../../tunnelFx.js';
 import { addMerged, signPlane } from './common.js';
 
-// -------------------------------------------------------------------------
 // 東京港トンネル
-// -------------------------------------------------------------------------
 const tunnelSec = BAYSHORE_SECTIONS.find(s => s.key === 'tunnel');
 export const TUNNEL_START = tunnelSec.start + 10; // 区間に入ってすぐ坑口（V字勾配の開始と揃える）
 export const TUNNEL_END = tunnelSec.end - 30;
