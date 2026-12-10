@@ -142,6 +142,6 @@ CPU側で変更前と頂点位置・法線・UV・窓テクスチャ・色を照
 ## 検証
 
 ```sh
-npm run verify -- --base origin/refactor/integration --locations bayshore   # 速い確認（約3分）
-npm run verify -- --base origin/refactor/integration                        # マージ前の確認（約12分）
+npm run verify -- --base main --locations bayshore   # 速い確認（約3分）
+npm run verify -- --base main                        # マージ前の確認（約12分）
 ```
