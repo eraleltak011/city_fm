@@ -153,6 +153,8 @@ export function createShinjuku() {
     skyGlow: 1.2,
     farSkyline: { sides: [-1, 1], near: 120, far: 430, minH: 35, maxH: 190, density: 1.2 },
     farTraffic: { roads: [{ x: -88, y: 12 }, { x: 150, y: 0.7 }] },
+    // 走行中に差し替える材質（区間ごとの地名標識）。ロード中の下描きで一緒に用意する
+    warmMaterials: city.streets.districtSignMats,
     // 3Dビジョンを今の時刻で描き直す（起動時・エリア切替時）
     redrawVision() { updateVision(city, 0, 0); },
     applyMood(m) { city.sidewalks.sidewalkMat.roughness = m.showRain ? 0.14 : 0.55; },

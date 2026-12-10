@@ -21,6 +21,14 @@ const ROOM_DEPTH = 1.25;
 // 壁の実写テクスチャ（js/surfaceTextures.js）1枚の大きさ（m）と、それを足す材質の一覧
 const WALL_DETAIL_TILE = 3.2;
 export const facadeMaterials = [];
+// 壁の実写テクスチャを読み終えた後に作った材質（後から作る街）にも掛けるための受け口（surfaceTextures.js が設定）
+let onFacadeMaterial = null;
+export function setFacadeMaterialHook(fn) { onFacadeMaterial = fn; }
+// 捨てた街の材質を一覧から外す（js/cities.js の disposeCity）
+export function releaseFacadeMaterial(material) {
+  const i = facadeMaterials.indexOf(material);
+  if (i >= 0) facadeMaterials.splice(i, 1);
+}
 
 export function applyFacadeMapping(material, { tileW, tileH, bays, floors, roofV, interior = true }) {
   const cellW = tileW / bays, cellH = tileH / floors;
@@ -132,6 +140,7 @@ export function applyFacadeMapping(material, { tileW, tileH, bays, floors, roofV
   material.customProgramCacheKey = () => key;
   material.userData.facadeMapping = { tileW, tileH, bays, floors };
   facadeMaterials.push(material);
+  if (onFacadeMaterial) onFacadeMaterial(material);
   // 窓ガラス・方立に夜景HDRIの光の点を映す
   return useCityReflections(material);
 }

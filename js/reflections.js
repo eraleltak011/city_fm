@@ -20,6 +20,11 @@ export function useCityReflections(material) {
   return material;
 }
 
+// 捨てた街の材質を登録から外す（js/cities.js の disposeCity）
+export function releaseCityReflections(material) {
+  materials.delete(material);
+}
+
 export function setCityReflections(texture) {
   current = texture;
   for (const material of materials) assign(material, texture);

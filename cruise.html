@@ -83,6 +83,9 @@
   </div>
 
   <!-- メインHUD（上：現在地と曲／下：ドック／ドックから開く設定シート） -->
+  <!-- 性能表示（設定の「性能表示」・P キー・?fps。HUD を隠しても出たまま） -->
+  <pre id="perf-badge" class="perf-badge" hidden aria-live="off"></pre>
+
   <div id="hud-layer" class="hud opacity-0 pointer-events-none">
 
     <!-- 上：現在地・選局中の曲（タップで設定シートのラジオ） -->
@@ -181,6 +184,12 @@
             <button type="button" data-location="sapporo" class="loc-btn area-card area-sapporo"><span class="area-emoji">❄️</span><b>札幌</b><small>SAPPORO</small></button>
           </div>
 
+          <h3 class="sheet-label">性能表示 <span class="sheet-hint">FPS・描画コール・メモリ（P）</span></h3>
+          <div class="seg seg-2" role="group" aria-label="性能表示">
+            <button type="button" data-perf-meter="off" aria-pressed="true">OFF</button>
+            <button type="button" data-perf-meter="on" aria-pressed="false">ON</button>
+          </div>
+
           <div data-mobile-quality-panel hidden>
             <h3 class="sheet-label">描画品質 <span class="sheet-hint">自動は負荷に合わせて調整</span></h3>
             <div class="seg seg-3" role="group" aria-label="描画品質">
@@ -225,7 +234,7 @@
           </div>
         </div>
       </div>
-      <p class="sheet-keys">ドラッグで視点回転 · C 運転席 · L エリア · M ラジオ · [ ] 選局 · F フィルター · ↑↓ 速度</p>
+      <p class="sheet-keys">ドラッグで視点回転 · C 運転席 · L エリア · M ラジオ · [ ] 選局 · F フィルター · ↑↓ 速度 · P 性能表示</p>
     </section>
   </div>
 

@@ -11,7 +11,7 @@ import {
   scene,
   camera,
   chromaEffect,
-  renderFrame, updateRenderQuality, prepareGraphics, loadEnvironmentAssets, updateSceneMatrices,
+  renderFrame, updateRenderQuality, prepareGraphics, loadEnvironmentAssets, updateSceneMatrices, prewarmObjects,
   computeOptimalFov
 } from './graphics.js';
 import { advanceCourse, CruiseLoop } from './session.js';
@@ -31,7 +31,7 @@ import {
   roadTexture,
   updateWater
 } from './environment.js';
-import { cities, ensureCity, isCityKey, setCitySetup } from './cities.js';
+import { cities, ensureCity, isCityKey, setCitySetup, setCityTeardown } from './cities.js';
 import { updateDistrictGrade } from './districtGrade.js';
 import { updateTraffic, updatePlayerDriving } from './traffic.js';
 import { rainSystem, snowSystem, updateEvents } from './events.js';
@@ -53,6 +53,7 @@ import {
   leaveCockpit
 } from './cockpit.js';
 import { initControls } from './controls.js';
+import { initPerfMeter, tickPerfMeter, resetPerfMeter } from './perfMeter.js';
 import { applyMood, applyLocation } from './sceneSettings.js';
 import { applyMassShadeTo } from './materials/massShade.js';
 
@@ -69,6 +70,12 @@ setCitySetup((city) => {
   if (city.moonRoad) curveExcludes.push(city.moonRoad);
   if (city.noCurveMeshes) curveExcludes.push(...city.noCurveMeshes);
   curveScene();
+});
+setCityTeardown((city) => {
+  for (let i = curveExcludes.length - 1; i >= 0; i--) {
+    const o = curveExcludes[i];
+    if (o === city.moonRoad || (city.noCurveMeshes && city.noCurveMeshes.includes(o))) curveExcludes.splice(i, 1);
+  }
 });
 const launchArea = new URLSearchParams(window.location.search).get('area');
 const initialLocation = isCityKey(launchArea) ? launchArea : 'bayshore';
@@ -91,7 +98,6 @@ applyLocation(initialLocation, false);
 const _camTargetPos = new THREE.Vector3();
 const _camLookAt = new THREE.Vector3();
 const eqBars = document.querySelectorAll('.eq-bar');
-const perfBadge = document.getElementById('perf-badge');
 const actualSpeedReadouts = document.querySelectorAll('.actual-speed-readout');
 const drivingModeReadouts = document.querySelectorAll('.driving-mode-readout');
 const drivingModeLabels = { cruise: '左車線巡航', passing: '追越加速', returning: '左車線へ復帰', following: '前車に追従' };
@@ -100,9 +106,7 @@ let lastSpeedTime = 0;
 let lastShownSpeed = -1;
 let lastDrivingMode = '';
 
-let fpsFrames = 0;
 let lastTunnelShake = 0;
-let lastFpsTime = performance.now();
 
 function animate(dt, elapsed, now) {
   const speedMps = updatePlayerDriving(dt);
@@ -138,14 +142,6 @@ function animate(dt, elapsed, now) {
 
   retroSun.position.x = (state.celestialBaseX || 0) + state.courseCurveX * 42000;
   retroSun.position.y = (state.celestialBaseY || 120) + state.courseSlopeY * 22000;
-
-  // FPS表示（周回数・周回履歴は記録しない）
-  fpsFrames++;
-  if (now - lastFpsTime >= 1000) {
-    if (perfBadge) perfBadge.textContent = `${Math.round(fpsFrames * 1000 / (now - lastFpsTime))} FPS · ${renderer.info.render.calls} CALLS`;
-    fpsFrames = 0;
-    lastFpsTime = now;
-  }
 
   // 2. リアルFMラジオ音声解析＆EQ＆ブルーム連動
   let beat = 0;
@@ -306,6 +302,7 @@ function animate(dt, elapsed, now) {
 
   // 8. 描画
   renderFrame(dt, state.screenFilter, !!MOODS[state.mood].daylight);
+  tickPerfMeter(now); // 性能表示（表示中だけ。周回数・周回履歴は記録しない）
 }
 
 const cruiseLoop = new CruiseLoop(animate);
@@ -317,8 +314,7 @@ function syncRenderVisibility() {
     state.isDragging = false;
     document.body.classList.remove('dragging-camera');
   } else {
-    fpsFrames = 0;
-    lastFpsTime = performance.now();
+    resetPerfMeter();
     cruiseLoop.start();
   }
 }
@@ -337,6 +333,9 @@ async function prepareRendering() {
   scene.updateMatrixWorld(true);
   if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
   else renderer.compile(scene, camera);
+  // 隠れている物・画面外の物も、シェーダーとGPUへの転送をロード中に済ませる（1周目の引っかかり対策）
+  const startCity = cities[state.location];
+  prewarmObjects([scene], [...Object.values(signalMats), ...(startCity?.warmMaterials ?? [])], startCity?.warmTextures);
   await prepareGraphics();
   renderingStarted = true;
   syncRenderVisibility();
