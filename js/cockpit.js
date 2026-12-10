@@ -429,7 +429,7 @@ function clockText(blink) {
   clockDate.setTime(Date.now());
   const hh = String(clockDate.getHours()).padStart(2, '0');
   const mm = String(clockDate.getMinutes()).padStart(2, '0');
-  return `${hh}${blink && clockDate.getSeconds() % 2 ? ' ' : ':'}${mm}`;
+  return `${hh}${blink && clockDate.getSeconds() % 2 === 0 ? ' ' : ':'}${mm}`;
 }
 
 // 動かない部分（パネル・目盛りの数字・ゴースト表示・ラベル・燃料計）は別のキャンバスに1回だけ描き、
