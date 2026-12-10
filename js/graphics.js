@@ -325,15 +325,20 @@ const MOOD_GAIN = { sunset: 0.75, rain: 1.15, snow: 0.9 };
 let hdriPromise = null;
 export function loadEnvironmentAssets() {
   if (!hdriPromise) {
+    // 環境マップの作り直しは、ほかの読み込み（路面・壁のテクスチャ）が済んでから main.js が
+    // applyEnvironmentAssets で行う。読み込み完了の早い遅いでテクスチャの生成順が入れ替わらないように
     hdriPromise = new RGBELoader().loadAsync(NIGHT_HDRI_URL).then((tex) => {
       // 球の UV へそのまま貼る（正距円筒の並びと同じ）
       nightHdri = tex;
-      if (lastEnvArgs) rebuildEnvironment(...lastEnvArgs);
     }).catch((error) => {
       console.warn('Night HDRI unavailable, using painted environment:', error);
     });
   }
   return hdriPromise;
+}
+
+export function applyEnvironmentAssets() {
+  if (nightHdri && lastEnvArgs) rebuildEnvironment(...lastEnvArgs);
 }
 
 function hdriDome(m, moodKey) {
