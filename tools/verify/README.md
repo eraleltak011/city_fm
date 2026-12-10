@@ -30,9 +30,12 @@ npm run verify:run                      # 作業ツリーを動かして保存�
 
 ## CI（GitHub Actions）
 
-- `.github/workflows/verify.yml`: PR で画面に関わるファイル（`js`・`css`・`assets`・`vendor`・HTML・このツール）が変わったら、PR のベースと比べる。画像は `--image-tolerance 40`（差 40px 以下を合格）、シーンの状態は完全一致。基準側の結果はベースのコミットごとにキャッシュする。レポートは実行結果の画面と成果物 `verify-report` に出る。手で回すときは Actions の「Run workflow」から基準を指定する。
+- `.github/workflows/verify.yml`: PR で画面に関わるファイル（`js`・`css`・`assets`・`vendor`・HTML・このツール）が変わったら、PR のベースと比べる。街ごとに4つのジョブを並列で回し、`--lenient`（緩い比較）で判定する。基準側の結果はベースのコミットと街ごとにキャッシュする。レポートは実行結果の画面と成果物 `verify-report-<街>` に出る。手で回すときは Actions の「Run workflow」から基準を指定する。
 - `.github/workflows/checks.yml`: push と PR のたびに、構文チェック・`verify:mobile`・`verify:session` を回す。
-- ローカルの `npm run verify` は今までどおり画像も差 0 が条件（`--image-tolerance` を付けたときだけ緩める）。
+- `--lenient`（緩い比較）の中身:
+  - 画像: どのチャンネルの差も8段階以下の画素は数えない。残った差の画素が全体の0.2%以下なら合格
+  - シーンの状態: 作る順番がずれただけの差（`id`・親や材質・テクスチャの参照）と、キャンバスの中身のハッシュだけなら「⚠️ 注意」として残し、失敗にしない。数・位置・材質の設定などの差は失敗
+- ローカルの `npm run verify` は今までどおり厳密（画像は差 0、状態は完全一致）。生成順を変えるリファクタはローカルで厳密に確かめる
 
 ## 何を固定しているか
 
