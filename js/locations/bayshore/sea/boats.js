@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { sharedMat, mergeGeos, addBoxToGeoList, addCylinderToGeoList } from '../../../materials.js';
 
-// 東京湾の屋形船・クルーズ船（専用材質・引き波テクスチャも、元の順でここで作る）
+// 東京湾の屋形船・クルーズ船（専用材質・引き波テクスチャもここで作る）
 export function buildBoats({ group }) {
   // 船専用マテリアルプール＆プロシージャル引き波テクスチャ
   const yakatabuneWoodMat = new THREE.MeshStandardMaterial({

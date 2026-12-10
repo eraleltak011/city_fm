@@ -23,7 +23,7 @@ export function makeCourse(sections, lap, { blend = 90, minSlope = -0.000035, ah
     return t * t * (3 - 2 * t);
   }
 
-  // Zero-Allocation：同一オブジェクトを再利用して返す
+  // 毎回同じオブジェクトを書き換えて返す
   function computeCurvature(lapDistance) {
     const d = wrap(lapDistance);
     const idx = sectionIndexAt(d);

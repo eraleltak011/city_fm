@@ -108,7 +108,7 @@ function smoothstep(x) {
   return t * t * (3 - 2 * t);
 }
 
-// lapDistance(m) から湾岸の曲率を返す（Zero-Allocation：同一オブジェクトを再利用）
+// lapDistance(m) から湾岸の曲率を返す（毎回同じオブジェクトを書き換えて返す）
 export function computeBayshoreCurvature(lapDistance) {
   const d = wrapLap(lapDistance);
   const idx = sectionIndexAt(d);
@@ -124,7 +124,7 @@ export function computeBayshoreCurvature(lapDistance) {
     sy = prev.slope(1) + (sy - prev.slope(1)) * k;
   }
   _curve.curveX = cx;
-  // 水面下に沈まない下限（従来と同じ）。トンネル区間のみ解除
+  // 水面下に沈まない下限。トンネル区間のみ解除
   _curve.slopeY = sec.dip ? sy : Math.max(-0.000035, sy);
   return _curve;
 }

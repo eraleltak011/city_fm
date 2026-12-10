@@ -1,4 +1,4 @@
-// 新宿の沿道ビル（交差点4箇所を完全に避ける4街区・スロット配置）
+// 新宿の沿道ビル（交差点4箇所を避けた4街区のスロット配置）
 //   スロットごとに「雑居ビル → （該当スロットなら）オフィスビル」の順で作る。
 //   種類ごとにまとめて作ると生成順が変わるので、このループの形を崩さないこと。
 import { CONFIG } from '../../../config.js';
@@ -15,7 +15,7 @@ const bCenters = [-90, -210, -330, -450];
 const bOffsets = [-32, -11, 11, 32];
 
 // 1つの区画（スロット × 左右）に外観違いを2通り（look 0 / 1）作り、輪を回るたびに見せる方を選ぶ。
-//   look 0 は従来の並び。look 1 は形の番号をずらし、工事現場・小公園・ガソリンスタンドの「抜け」を混ぜる。
+//   look 0 は基本の並び。look 1 は形の番号をずらし、工事現場・小公園・ガソリンスタンドの「抜け」を混ぜる。
 const LOOK1_STYLES = ['commercial', 'commercial', 'commercial', 'commercial', 'commercial', 'commercial',
   'low-shop', 'apartment', 'parking', 'construction', 'pocket-park', 'gas-station', 'gap'];
 const OPEN_LOTS = new Set(['gap', 'parking', 'pocket-park', 'gas-station']);

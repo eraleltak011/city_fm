@@ -56,7 +56,7 @@ export function updateSceneMatrices() {
 }
 scene.fog = new THREE.FogExp2(MOODS.midnight.fogColor, MOODS.midnight.fogDensity);
 
-// アスペクト比に基づく最適画角計算（PC横画面は従来の基準56度を厳格維持し、スマホ縦画面のみ適正広角化）
+// 画角（横長の画面は56°のまま、縦長のスマホだけ広げる）
 export function computeOptimalFov(aspect) {
   if (aspect >= 1.0) return 56;
   const t = Math.max(0, Math.min(1, (1.0 - aspect) / 0.55));

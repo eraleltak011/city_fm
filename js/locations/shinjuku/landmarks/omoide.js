@@ -274,7 +274,7 @@ export function buildOmoide(ctx) {
   merged(alley, crates, sharedMat.hvacBox);
   merged(alley, text, new THREE.MeshBasicMaterial({ map: atlas.finish(), side: THREE.DoubleSide, toneMapped: false }));
 
-  // 5. 焼き鳥の煙（Points 1つ。粒ごとに上昇・拡散・薄れる）
+  // 6. 焼き鳥の煙（Points 1つ。粒ごとに上昇・拡散・薄れる）
   const PER = 14;
   const count = smokeSources.length * PER;
   const positions = new Float32Array(count * 3);

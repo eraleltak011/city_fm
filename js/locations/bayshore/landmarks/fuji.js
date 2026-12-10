@@ -3,7 +3,7 @@
 //   - 2棟のあいだを、高さをずらした空中回廊（ガラス張り）と縦の格子がつなぎ、向こう側の夜空が抜ける
 //   - 上層に銀色の球体展望室。緯線・経線のパネル目地と、球を抱える支持リング・斜めの支柱
 //   - 道路側に大階段（屋上庭園へ上がる）、屋上のアンテナと航空障害灯
-//   静的部品は材質ごとに結合する。外形の寸法は旧モデルとほぼ同じ（周辺の退避範囲は変えない）。
+//   静的部品は材質ごとに結合する。外形の寸法は周辺の退避範囲に合わせてある。
 import * as THREE from 'three';
 import { sharedMat, bayshoreBuildMats, aviationBeaconMat, makeHDRNeonMat, mergeGeos, addBoxToGeoList, addCylinderToGeoList } from '../../../materials.js';
 

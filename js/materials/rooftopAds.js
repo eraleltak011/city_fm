@@ -139,7 +139,7 @@ export const rooftopAdPresets = [
   }
 ];
 
-// 80s巨大ルーフトップ広告看板ビルダー（看板本体＋トラス鉄骨組み骨＋外枠チェイスランプ列・マージ最適化済み）
+// 屋上の大型広告看板（看板本体・トラスの骨組み・外枠のチェイスランプ。部品は材質ごとに結合）
 // 共有の材質（sharedMat・広告材質・チェイス材質）は pools から受け取る
 export function buildRooftopBillboard({ sharedMat, rooftopAdMaterials, rooftopChaseMats }, width = 14, height = 7, adIndex = 0, facingAngle = 0) {
   const g = new THREE.Group();

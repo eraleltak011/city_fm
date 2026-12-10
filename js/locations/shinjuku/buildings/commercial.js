@@ -213,7 +213,7 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
   const signW1 = 1.8 + (bSeed % 3) * 0.22;
   const signH1 = 5.4 + ((bSeed * 5) % 4) * 0.65;
 
-  // 前後オフセットZ（中央固定を廃止し、ビル奥行きfd=13内で -3.6m 〜 +3.6m にばらつく）
+  // 前後のずれ（奥行き fd=13 の中で -3.6m 〜 +3.6m）
   const signZ1 = (((bSeed * 11) % 7) - 3) * 1.15;
 
   // 高さY（ビル高さfhおよびpodHに応じて2階〜4階付近にばらつく）
@@ -270,13 +270,13 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
     secondSign = { y: signY2, z: signZ2, color: pal2.border };
   }
 
-  // 5. コンクリート構造体＆スチールパーツを一括マージしてメッシュ化！
+  // 5. コンクリートとスチールの部品を材質ごとに結合
   const mergedConc = mergeGeos(concGeos);
   if (mergedConc) fg.add(new THREE.Mesh(mergedConc, sharedMat.concrete));
   const mergedSteel = mergeGeos(steelGeos);
   if (mergedSteel) fg.add(new THREE.Mesh(mergedSteel, sharedMat.hvacBox));
 
-  // 6. 80s巨大ルーフトップ広告看板（マージ最適化済み）
+  // 屋上の大型広告看板
   if (form !== FORM.LOW_RISE && form !== FORM.SIGN_TOWER
     && ((i === 1 && side === 1) || (i === 5 && side === -1) || (i === 11 && side === 1) || (i === 13 && side === -1))) {
     const adIdx = (i + (side > 0 ? 1 : 2)) % 5;

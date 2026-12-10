@@ -20,7 +20,7 @@ export let planeStrobe = null;
   scene.add(airplane);
 })();
 
-// 雨パーティクル（Zero-Allocation更新）
+// 雨パーティクル
 export const rainPositions = new Float32Array(CONFIG.RAIN_COUNT * 3);
 for (let i = 0; i < CONFIG.RAIN_COUNT; i++) {
   rainPositions[i * 3] = (Math.random() - 0.5) * 90;

@@ -5,7 +5,7 @@ import { MOODS } from './config.js';
 import { state } from './state.js';
 import { scene } from './graphics.js';
 
-// 空：グラデーション（従来の色の位置）＋地平線の街明かり＋下から照らされた夜の雲。
+// 空：グラデーション＋地平線の街明かり＋下から照らされた夜の雲。
 // 1枚のシェーダーで描き、ディザで8bitの段差（同心円の縞）を消す。
 // 色と強さはムードの sky*・skyGlow・clouds（config.js）、街ごとの街明かりの倍率は city.skyGlow。
 const skyUniforms = {
@@ -32,7 +32,7 @@ const skyMaterial = new THREE.ShaderMaterial({
     float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
     void main() {
       vec3 dir = normalize(vDir);
-      // 従来のキャンバスの色位置（上端0・空中0.45・地平0.62・地面0.75）
+      // 色の段の位置（上端0・空中0.45・地平0.62・地面0.75）
       float t = acos(clamp(dir.y, -1.0, 1.0)) / 3.14159265;
       vec3 col = t < 0.45 ? mix(uTop, uMid, t / 0.45)
         : t < 0.62 ? mix(uMid, uHorizon, (t - 0.45) / 0.17)
@@ -165,7 +165,7 @@ export function updateCelestial(moodKey) {
     }
     ctx.globalCompositeOperation = 'source-over';
   } else if (moodKey === 'midnight') {
-    // 澄み切ったミッドナイトの夜空高く右上に浮かぶ、上品で小さな黄金の月（以前の半分のサイズ）
+    // 澄み切ったミッドナイトの夜空高く右上に浮かぶ、上品で小さな黄金の月
     state.celestialBaseX = 85;
     state.celestialBaseY = 120;
     retroSun.scale.set(0.18, 0.18, 0.18);
@@ -311,7 +311,7 @@ waterPlane.rotation.x = -Math.PI / 2;
 waterPlane.position.set(0, -3.4, -220);
 scene.add(waterPlane);
 
-// 毎フレームの波紋スクロール（Zero-Allocation：既存Vector2をインプレース更新）
+// 毎フレームの波紋スクロール（既存の Vector2 を書き換える）
 export function updateWater(elapsed) {
   waterNormalMap.offset.set((elapsed * 0.004) % 1, (elapsed * 0.0025) % 1);
 }
@@ -402,7 +402,7 @@ roadRoughCanvas.width = 512; roadRoughCanvas.height = 1024;
   // 中央オレンジダブルライン
   paint(249, 0, 5, H, '#ff9c38');
   paint(258, 0, 5, H, '#ff9c38');
-  // 車線破線（以前と同じ 1タイル内8本 = 64px周期 を維持）
+  // 車線の破線（1タイルに8本 = 64px 周期）
   for (let y = 0; y < H; y += 128) {
     paint(132, y, 6, 60, '#c8f0ff');
     paint(374, y, 6, 60, '#c8f0ff');

@@ -51,7 +51,7 @@ export function buildSidewalks(ctx) {
   ground.position.set(0, -0.15, -240);
   ctx.group.add(ground);
 
-  // 新宿・街区歩道＆縁石＆ガードレール（交差点4箇所 z=-30, -150, -270, -390 に完全に合わせた4街区独立グループ、Z16分割でカーブ完全追従）
+  // 歩道・縁石・ガードレール（交差点 z=-30, -150, -270, -390 で区切った4街区。カーブに沿うよう Z を16分割）
   const blocks = [];
   const blockCenters = [-90, -210, -330, -450];
   const blockLen = 96.0;

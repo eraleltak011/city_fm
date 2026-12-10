@@ -71,7 +71,7 @@ export function createMaterialPools() {
   // 4. 屋上広告
   // 80s巨大ルーフトップ広告看板＆チェイス点滅用マテリアルプール
 
-  // 外枠チェイス点滅用HDRマテリアル（4フェーズ循環・Zero-Allocation一括更新）
+  // 看板の外枠のチェイス点滅用 HDR 材質（4色を順に送る。毎フレーム main.js が色を書き換える）
   const rooftopChaseMats = [
     makeHDRNeonMat(0xff1866, 3.0),
     makeHDRNeonMat(0x00e5ff, 3.0),

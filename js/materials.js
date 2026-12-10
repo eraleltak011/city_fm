@@ -16,7 +16,7 @@ export { createOfficeTowerMaterial } from './materials/facades/officeTower.js';
 export { updateWindowLife } from './materials/facade.js';
 export { createRooftopAdTexture, rooftopAdPresets } from './materials/rooftopAds.js';
 
-// 共有インスタンス（元と同じ評価タイミングで1回だけ作る）
+// 共有インスタンス（読み込み時に1回だけ作る）
 const pools = createMaterialPools();
 
 export const sharedMat = pools.sharedMat;

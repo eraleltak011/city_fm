@@ -25,7 +25,7 @@ export function buildMechaStatue({ group }) {
     emissive: 0x10131a, emissiveIntensity: 0.5 });
   const glowMat = makeHDRNeonMat(0x00e5ff, 2.1);  // 呼吸する発光ライン（update で色を変える）
   const visorMat = makeHDRNeonMat(0x7ff6ff, 2.6);
-  const mechaPsychoMats = [glowMat];               // 互換：export 名は旧モデルのまま
+  const mechaPsychoMats = [glowMat];
   const L = { white: [], teal: [], orange: [], frame: [], glow: [], visor: [], island: [], rail: [] };
   // 角丸の箱（共有ジオメトリを複製してから置く）
   const rb = (k, w, h, d, r, x, y, z, rx = 0, ry = 0, rz = 0) => placeGeo(L[k], roundedBox(w, h, d, r).clone(), x, y, z, rx, ry, rz);
