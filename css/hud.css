@@ -320,3 +320,16 @@
   .hud-sheet { animation: none; }
   .hud-dot.is-live, .hud-dot.is-tuning { animation: none; }
 }
+
+/* ---------- 性能表示（P キー・設定の「性能表示」） ---------- */
+.seg-2 { grid-template-columns: repeat(2, 1fr); }
+.seg-2 button { min-height: 40px; }
+.perf-badge {
+  position: fixed; z-index: 45; left: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 58px);
+  margin: 0; padding: 6px 9px; border-radius: 8px; pointer-events: none;
+  background: rgba(6, 4, 16, 0.72); border: 1px solid rgba(56, 232, 255, 0.35);
+  font: 600 11px/1.45 ui-monospace, 'SFMono-Regular', Menlo, monospace; color: #9ff3ff;
+  white-space: pre; font-variant-numeric: tabular-nums;
+}
+.perf-badge.perf-bad { color: #ffd27a; border-color: rgba(255, 180, 90, 0.5); }
+.perf-badge[hidden] { display: none; }

@@ -21,6 +21,11 @@ export function registerTunnel(locKey, start, end, lampSpacing = 5) {
   (tunnels[locKey] || (tunnels[locKey] = [])).push({ start, end, lampSpacing });
 }
 
+// 捨てた街のトンネルを外す（作り直すと registerTunnel がもう一度登録するため）
+export function clearTunnels(locKey) {
+  delete tunnels[locKey];
+}
+
 function lapD() {
   const lap = getLapDistance(state.location);
   const d = state.lapDistance % lap;

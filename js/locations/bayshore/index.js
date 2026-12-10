@@ -144,6 +144,8 @@ export function createBayshore() {
     group: city.group,
     // 曲率シェーダーの対象外にするメッシュ（main.js が applyWorldCurvature へ渡す）
     noCurveMeshes: city.skyline.skylineNoCurveMeshes,
+    // 走行中に差し替える区間ごとの標識テクスチャ（ロード中の下描きで先に送る）
+    warmTextures: city.gantries.sectionSignTexs.flat(),
     // 雨・雪で傘を開く歩行者
     pedestrians: city.streets.pedestrians.people,
     // 区間ごとの空気の色（districtGrade）に使う区間名

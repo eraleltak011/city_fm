@@ -365,13 +365,11 @@ export function addPodiumFacade(lists, { cx = 0, cz = 0, w, d, h, faces, entranc
   });
 }
 
-let lobbyGlassMat = null;
-// ロビーのガラス（中の照明が透けて暖かく光る）。初回の呼び出しで1回だけ作る
+// ロビーのガラス（中の照明が透けて暖かく光る）。読み込み時に1回だけ作る共有材質
+// （街の組み立て中に作ると、その街を捨てたときに一緒に解放されてしまう。js/cities.js の disposeCity）
+const lobbyGlassMat = new THREE.MeshStandardMaterial({ color: 0x23323f, emissive: 0xffe2bc, emissiveIntensity: 0.24,
+  roughness: 0.18, metalness: 0.55, envMapIntensity: 1.4 });
 export function getLobbyGlassMat() {
-  if (!lobbyGlassMat) {
-    lobbyGlassMat = new THREE.MeshStandardMaterial({ color: 0x23323f, emissive: 0xffe2bc, emissiveIntensity: 0.24,
-      roughness: 0.18, metalness: 0.55, envMapIntensity: 1.4 });
-  }
   return lobbyGlassMat;
 }
 

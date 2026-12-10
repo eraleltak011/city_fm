@@ -18,10 +18,10 @@
 - `cruise.html`: 走行画面。Tailwind CSS、Three.js ESM（importmap で esm.sh の three@0.170.0）、pmndrs/postprocessing、HTML UI（Safe-Area対応）。`js/bootstrap.js` の `boot()` から起動する。HUD は `css/hud.css`：上に現在地と曲・実速・HUDを隠すボタン、下にドック（エリア切替・カーステレオ・設定ボタン）、ドックから開く設定シート（ドライブ／景色／ラジオのタブ。スマホは下から、幅900px以上は右側）。
 - `js/bootstrap.js`: Three.js と街の生成を始める前に、独立した初回ロード画面を一度描画する。
 - `js/main.js`: エントリーポイント（`cruise.html` から `bootstrap.js` 経由で読み込む）、メインアニメーションループ、日本規格左車線巡航＆約2秒かけて緩やかにファストレーンへ車線変更・追越するインテリジェント制御（俯瞰モードでは車線変更によるカメラ揺れを排除）。
-- `js/cities.js`: 4つの街（お台場・新宿・熱海・札幌）。選んだ街だけ、初めて表示するときに `ensureCity` で1回だけ組み立てる（起動時は最初の街だけ。作った街は持ち続ける）。作った直後に `main.js` が `setCitySetup` で登録した処理（建物の量感・曲率シェーダー・曲げない物の除外）を掛け、`sceneSettings.js` が今のムードを合わせ、エリア切替のロード画面の間にシェーダーを用意する。`cities` には作った街だけが入るので、ほかの街を直接 `cities.atami` のように参照するときは未作成を考える。どの街も `group`・`update(dt, elapsed, dz, beatEnergy, now)` を持つ共通の形で返し、`main.js`・`sceneSettings.js` は `cities[state.location]` を通して扱う（街ごとの if 分岐を書かない）。
+- `js/cities.js`: 4つの街（お台場・新宿・熱海・札幌）。持つのは表示中の街だけ。表示するときに `ensureCity` で組み立て、エリアを切り替えると前の街は `disposeCity` で捨てる（次に来たら作り直す）。捨てるのは、その街を作る間に作られた形状・材質・テクスチャ（three.js の `id` の範囲で見分ける）と、走行中に付け替える `warmMaterials`・`warmTextures`。共有の材質（`pools.js` など）は残す。各登録（路面の光・映り込み・窓の明かり・トンネル・曲率の除外 `setCityTeardown`）からも外す。作った直後に `main.js` が `setCitySetup` で登録した処理（建物の量感・曲率シェーダー・曲げない物の除外）を掛け、`sceneSettings.js` が今のムードを合わせ、エリア切替のロード画面の間にシェーダーの用意と下描き（`prewarmObjects`）を済ませる。`cities` には今ある街だけが入るので、ほかの街を直接 `cities.atami` のように参照しない。どの街も `group`・`update(dt, elapsed, dz, beatEnergy, now)` を持つ共通の形で返し、`main.js`・`sceneSettings.js` は `cities[state.location]` を通して扱う（街ごとの if 分岐を書かない）。
 - `js/config.js`: コース定数（コース長、日本規格レーン座標：0:走行車線, 1:ファストレーン, 2:対向追越, 3:対向走行、モバイル判定 `isMobileDevice`、MAX_DPR・雨パーティクル最適化）。
 - `js/state.js`: アプリケーション状態（巡航速度の初期値60km/h（速度スライダーで30〜240km/h）、初期俯瞰カメラ `aerial`、走行位置、天候、ビートエネルギー等、自車初期レーン0）。
-- `js/graphics.js`: Three.js レンダラー、カメラ（PC基準画角56°厳格維持＆スマホ適正広角化）、シーン、PostProcessing 初期化。PCの EffectComposer とスマホ用描画経路（`js/rendering/`）を選ぶ窓口で、サイズ変更・画質変更・毎フレーム描画もここを通す。シーンの行列は自動更新を切り、`updateSceneMatrices` で1フレーム1回・非表示の一番上の物（他の街）を飛ばして更新する（`main.js` が描画の直前に呼ぶ）。環境マップ（`rebuildEnvironment`）：シーン全体は手描きの街。夜はもう1枚、実写の夜景HDRI（`assets/hdri/`、起動時に `loadEnvironmentAssets` で1回だけ読む）をムードの色で染めて手描きの街を加算で重ねた PMREM を作り、`js/reflections.js` に登録した光る材質だけに差す。昼と読み込み失敗時は手描きだけ。
+- `js/graphics.js`: Three.js レンダラー、カメラ（PC基準画角56°厳格維持＆スマホ適正広角化）、シーン、PostProcessing 初期化。PCの EffectComposer とスマホ用描画経路（`js/rendering/`）を選ぶ窓口で、サイズ変更・画質変更・毎フレーム描画もここを通す。`prewarmObjects` は隠れている物・画面外の物・付け替え用の材質も小さな画面へ1回描き、シェーダーとGPUへの転送をロード中に済ませる（1周目の引っかかり対策）。シーンの行列は自動更新を切り、`updateSceneMatrices` で1フレーム1回・非表示の一番上の物（他の街）を飛ばして更新する（`main.js` が描画の直前に呼ぶ）。環境マップ（`rebuildEnvironment`）：シーン全体は手描きの街。夜はもう1枚、実写の夜景HDRI（`assets/hdri/`、起動時に `loadEnvironmentAssets` で1回だけ読む）をムードの色で染めて手描きの街を加算で重ねた PMREM を作り、`js/reflections.js` に登録した光る材質だけに差す。昼と読み込み失敗時は手描きだけ。
 - `js/reflections.js`: 夜景HDRIを映す材質の登録（`useCityReflections(material)`）。車の塗装・ガラス・メッキ、共有の暗いガラス・銀の金属、窓の材質（`applyFacadeMapping`）が登録する。路面・水面は登録しない（ネオンの照りの色を変えないため）。
 - `js/rendering/`: スマホ用の描画経路（`mobile.js`：HDRターゲット1枚＋出力処理、`quality.js`：描画倍率の自動調整、`profile.js`：端末判定・比較用URL・画質の保存）。詳しくは `js/rendering/README.md`。
 - `js/session.js`: 走行ループ（`CruiseLoop`：画面のrAFに追従し、停止・復帰中は時刻を進めない）と周回位置（`advanceCourse`）。長時間走行でも履歴を溜めない。
@@ -42,6 +42,7 @@
 - `js/roadGlow.js`: 路面の光。街灯の光だまりと、濡れた路面に縦へ伸びる映り込み（街灯・信号・新宿の袖看板・他車のテール／ヘッドライト）。部品側が `addRoadLight(obj, x, y, z, color, opts)` で登録し、全光源を InstancedMesh 2つ（描画コール2回）にまとめる。強さ・長さはムードの `roadGlow`（`config.js`）。
 - `js/events.js`: ランダムパトロールヘリ（サーチライト）、上空旅客機（点滅灯）、雨・雪パーティクル（花火システムは廃止）。
 - `js/radio.js`: リアルFMラジオストリーミング受信、Web Audio API Analyser 連動、イコライザー同期。
+- `js/perfMeter.js`: 性能表示（画面左上）。1秒ごとに FPS・平均／最悪のフレーム時間・引っかかり（33ms超）・描画コール・三角形（ルームミラー・後処理を含む1フレームの合計）・GPU の形状とテクスチャの数・JS のメモリ（Chrome のみ）。設定シートのドライブ「性能表示」・P キー・URL の `?fps` で切り替え、状態は保存する。
 - `js/filters.js`: 画面フィルターのプリセット一覧（ボタン・ショートカット・描画で共通。`swatch` は設定シートの色見本、`film` はフィルム感の強さ）。
 - `js/filmGrain.js`: 80年代のフィルム感（粒子のノイズ・ごく弱い走査線）。PCは後処理の EffectPass のトーンマップの後に `FilmGrainEffect`、スマホは出力シェーダーに同じ GLSL（スマホは粒子のみ）。CSS で走査線を描くフィルター（Tokyo '89・VHS・CRT）は走査線0、OFFは両方0。動きを減らす設定では粒子を止める。
 - `js/cockpit.js`: 運転席視点（右ハンドル車内リグ、角丸ハウジングのルームミラー（後方レンダーターゲット）、80sデジタルメーター（棒グラフのタコ・大きな速度・ギア・時計・ODO）、ダッシュのアンビエントライン、ステアリング、カーオーディオVFD、フロントガラスのシェードバンド＆雨粒）。カメラの子としてNDCレイアウトし、PC横長・スマホ縦長の両方に対応（縦長は画面下を HUD のドックが覆うので車内オーディオを置かない）。視野角 `cockpitFov` は景色の見え方を決めるので変えない。
@@ -49,7 +50,7 @@
 - `js/locations/variety.js`: 沿道の「繰り返し崩し」の共通処理（輪の何回目か `passIndex`、乱数なしの `hash01`）。
 - `js/locations/streetLife.js`: 歩道ぞいの地上の明かり（光る自販機・置き看板・歩道の光だまり）。街が列（x・向き・`allow(lapD)`）を渡して `buildStreetLife` / `updateStreetLife` で使う。
 - `js/sceneSettings.js`: ムード・画面フィルター・エリアの切替（`applyMood`・`applyFilter`・`applyLocation`）。エリアごとの空気感（霧・海・ライトの色）とエリア切替のロード演出もここ。
-- `js/controls.js`: UIのイベント登録。設定シートの開閉とタブ、時間帯・フィルターのボタン生成（`MOODS`・`FILTER_CONFIG` から）、Zenモード時のボタン完全不活性化、視点ドラッグ時の誤タップ防止 `dragging-camera`（`.hud-ui` 上ではドラッグを始めない）、速度スライダー、エリア切替、キーボード操作。
+- `js/controls.js`: UIのイベント登録。設定シートの開閉とタブ、時間帯・フィルターのボタン生成（`MOODS`・`FILTER_CONFIG` から）、Zenモード時のボタン完全不活性化、視点ドラッグ時の誤タップ防止 `dragging-camera`（`.hud-ui` 上ではドラッグを始めない）、速度スライダー、エリア切替、性能表示の切替、キーボード操作。
 
 ### 2.2 共有の材質・モデル部品
 - `js/materials.js`: 共有の材質・テクスチャの窓口（読み込み時に共有インスタンスを1回だけ作る）。中身は `js/materials/`（`README.md` あり）。
@@ -90,4 +91,5 @@
 - `tools/verify/`: 挙動不変チェック（検証ハーネス）。基準コミットと作業ツリーを同じ乱数・時刻・操作列で動かし、画像とシーンの状態（生成順の `id` を含む）を比べる。`npm run verify -- --base <基準>`（基準コミットからは index.html・cruise.html・js・css・assets を取り出す）。使い方は `tools/verify/README.md`。
 - 検証ハーネスは生成順（`id`）まで比べる。構成を変えて生成順だけがずれた場合は、レポートの「生成順のずれ」と画像の差が0であることを確かめる。
 - `npm run verify:mobile`（スマホ描画経路）・`npm run verify:session`（長時間走行）: 代替レンダラーで動く単体の検証。
+- `npm run perf`（`tools/perf/`）: 実機の GPU（Google Chrome を画面ありで起動）で走行画面を動かし、街ごとのフレームレート（平均・p99・最悪・引っかかり）、エリア切替の時間、切替を繰り返したときのメモリ（JS・GPU の形状とテクスチャ・シェーダー数）を測る。時刻・乱数は固定しない。使い方は `tools/perf/README.md`。
 - 変更の経緯・過去の作業ログは `docs/changelog.md`、改善計画は `docs/improvement-roadmap.md`。

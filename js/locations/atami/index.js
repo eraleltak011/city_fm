@@ -212,7 +212,7 @@ function buildAtami() {
     }
   }
 
-  return { atamiGroup, atamiMoonRoad, updateAtami, setAtamiDaylight, setAtamiWet };
+  return { atamiGroup, atamiMoonRoad, updateAtami, setAtamiDaylight, setAtamiWet, atamiSectionSignTexs };
 }
 
 // 温泉街側（右）の歩道の明かり。駅前・港・サンビーチの区間だけ
@@ -231,6 +231,8 @@ export function createAtami() {
     group: city.atamiGroup,
     // 月の道（曲率シェーダーの対象外。ムードで色を変える）
     moonRoad: city.atamiMoonRoad,
+    // 走行中に差し替える区間ごとの標識テクスチャ（ロード中の下描きで先に送る）
+    warmTextures: city.atamiSectionSignTexs.flat(),
     setDaylight: city.setAtamiDaylight,
     // 夜景：右の山肌に旅館・ホテルの灯（奥ほど高い）。海側は出さない。左のガードレールに視線誘導標
     skyGlow: 0.45,

@@ -155,6 +155,11 @@ function findImage(items, it, key) {
   return null;
 }
 
+// 捨てた街の窓テクスチャを、窓の明かりの点け消しから外す
+export function releaseWindowLife(tex) {
+  for (let i = windowSets.length - 1; i >= 0; i--) if (windowSets[i].tex === tex) windowSets.splice(i, 1);
+}
+
 let nextWindowToggle = 0;
 export function updateWindowLife(elapsed, interval = 0.4) {
   if (!windowSets.length || elapsed < nextWindowToggle) return;

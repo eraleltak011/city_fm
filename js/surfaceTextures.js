@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { roadMat } from './environment.js';
 import { sharedMat } from './materials.js';
-import { facadeMaterials } from './materials/facadeMapping.js';
+import { facadeMaterials, setFacadeMaterialHook } from './materials/facadeMapping.js';
 
 const FILES = {
   asphaltNormal: 'assets/textures/asphalt025c_normal.jpg',
@@ -104,6 +104,8 @@ export function loadSurfaceTextures() {
     setupRoad(aN, aR);
     for (const t of [cN, cR]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
     for (const m of facadeMaterials) setupFacade(m, cN, cR);
+    // 後から作る街（js/cities.js の ensureCity）の窓の材質にも、作った時点で掛ける
+    setFacadeMaterialHook(m => setupFacade(m, cN, cR));
     setupSharedConcrete(cN);
   }).catch((error) => {
     console.warn('Surface textures unavailable, keeping painted surfaces:', error);

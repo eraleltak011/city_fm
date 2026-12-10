@@ -9,9 +9,9 @@ import { FILTER_CONFIG } from './filters.js';
 import { MOODS } from './config.js';
 import { state, showToast } from './state.js';
 import { setMassShadeMood } from './materials/massShade.js';
-import { scene, renderer, camera, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect } from './graphics.js';
+import { scene, renderer, camera, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect, prewarmObjects } from './graphics.js';
 import { updateSkyTexture, updateCelestial, waterPlane, roadMat, retroSun } from './environment.js';
-import { cities, ensureCity } from './cities.js';
+import { cities, ensureCity, disposeCity, cityRoots } from './cities.js';
 import { captureGradeBase } from './districtGrade.js';
 import { radioState, updateRadioHUD } from './radio.js';
 import { rainSystem, snowSystem } from './events.js';
@@ -192,7 +192,10 @@ export function commitLocation(locKey) {
   const oldLocation = state.location;
   const enteringSapporo = locKey === 'sapporo' && oldLocation !== 'sapporo';
   const enteringAtami = locKey === 'atami' && oldLocation !== 'atami';
-  if (oldLocation !== locKey) cities[oldLocation]?.leave?.();
+  if (oldLocation !== locKey) {
+    cities[oldLocation]?.leave?.();
+    disposeCity(oldLocation); // 前の街は捨てる（次に来たときに作り直す）
+  }
   const fresh = enterCity(locKey);
   state.location = locKey;
   for (const key in cities) cities[key].group.visible = key === locKey;
@@ -224,11 +227,15 @@ export function commitLocation(locKey) {
 }
 
 // 作ったばかりの街のシェーダーを、ロード画面の間に用意する（表示した最初のフレームで固まらないように）
-function prepareCity() {
+// 隠れている部品も一度描いて（prewarmObjects）、走行中に初めて見えた瞬間の引っかかりをなくす
+async function prepareCity(locKey) {
   scene.updateMatrixWorld(true);
-  if (renderer.compileAsync) return renderer.compileAsync(scene, camera).catch(() => {});
-  renderer.compile(scene, camera);
-  return Promise.resolve();
+  try {
+    if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
+    else renderer.compile(scene, camera);
+  } catch { /* 描画時に作られる */ }
+  const city = cities[locKey];
+  if (city && state.location === locKey) prewarmObjects(cityRoots(city), city.warmMaterials, city.warmTextures);
 }
 
 export function applyLocation(locKey, withTransition = false) {
@@ -256,7 +263,7 @@ export function applyLocation(locKey, withTransition = false) {
     if (bar) bar.style.width = '68%';
     // 初めて行く街はここで作り、シェーダーの用意が済むまでロード画面を出しておく
     const fresh = commitLocation(locKey);
-    await Promise.all([fresh ? prepareCity() : null, wait(200)]);
+    await Promise.all([fresh ? prepareCity(locKey) : null, wait(200)]);
     if (bar) bar.style.width = '100%';
     await wait(230);
     if (loader) { loader.classList.remove('opacity-100'); loader.classList.add('opacity-0', 'pointer-events-none'); }

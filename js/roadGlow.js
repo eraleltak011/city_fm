@@ -119,6 +119,15 @@ export function addRoadLight(obj, x, y, z, color, opts = {}) {
   });
 }
 
+// 捨てた街の光源を外す（root の下にある物に付いた光源すべて）
+export function removeRoadLightsUnder(root) {
+  for (let i = lights.length - 1; i >= 0; i--) {
+    for (let o = lights[i].obj; o; o = o.parent) {
+      if (o === root) { lights.splice(i, 1); break; }
+    }
+  }
+}
+
 const _pos = new THREE.Vector3();
 const _scale = new THREE.Vector3();
 const _quat = new THREE.Quaternion();

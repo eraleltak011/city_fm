@@ -163,6 +163,49 @@ export function renderFrame(dt, filter, daylight) {
   }
   else renderer.render(scene, camera);
 }
+// 下描き：roots の下の物を一時的に全部表示・画面外判定なしにして、小さな画面へ1回描く。
+// 走行中に初めて画面へ入った物のシェーダー生成とGPUへの転送（1周目の引っかかり）をロード中に済ませる。
+// 描き先は本描画と同じ HDR（HalfFloat）なので、シェーダーも本描画と同じ種類ができる。
+// materials：シーンに無い、走行中に差し替える材質（板1枚に貼って一緒に描く）。textures：走行中に差し替えるテクスチャ（先に送る）。
+// 運転席のレイヤーも描く。
+let warmTarget = null;
+let warmPlane = null;
+export function prewarmObjects(roots, materials = [], textures = []) {
+  for (const texture of textures) renderer.initTexture(texture);
+  if (!warmTarget) warmTarget = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
+  if (!warmPlane) warmPlane = new THREE.PlaneGeometry(1, 1);
+  const extra = new THREE.Group();
+  for (const material of materials) extra.add(new THREE.Mesh(warmPlane, material));
+  scene.add(extra);
+  roots = [...roots, extra];
+  const layerMask = camera.layers.mask;
+  camera.layers.enableAll();
+  const saved = [];
+  for (const root of roots) {
+    root.traverse(o => {
+      saved.push(o, o.visible, o.frustumCulled);
+      o.visible = true;
+      o.frustumCulled = false;
+    });
+    root.updateMatrixWorld(true);
+  }
+  const previous = renderer.getRenderTarget();
+  try {
+    renderer.setRenderTarget(warmTarget);
+    renderer.render(scene, camera);
+  } catch (error) {
+    console.warn('Prewarm skipped:', error);
+  } finally {
+    renderer.setRenderTarget(previous);
+    camera.layers.mask = layerMask;
+    scene.remove(extra);
+    for (let i = 0; i < saved.length; i += 3) {
+      saved[i].visible = saved[i + 1];
+      saved[i].frustumCulled = saved[i + 2];
+    }
+  }
+}
+
 export async function prepareGraphics() {
   if (mobilePipeline) await mobilePipeline.compile();
 }

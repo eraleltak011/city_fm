@@ -20,7 +20,7 @@ export const APP_MODULES = {
   controls: './js/controls.js'
 };
 
-function loadPlaywright() {
+export function loadPlaywright() {
   try {
     return require('playwright');
   } catch {
@@ -37,7 +37,8 @@ function resolveDep(spec) {
 }
 
 // CDN（esm.sh / Tailwind / Google Fonts）をローカルの固定版に差し替える
-async function installRoutes(page) {
+// deterministic: false（性能計測用）は three.js だけ差し替える（UUID の乱数・Tailwind・Webフォントはそのまま）
+export async function installRoutes(page, { deterministic = true } = {}) {
   const threeDir = resolveDep('three');
   const ppDir = resolveDep('postprocessing');
   const THREE_URL = 'https://esm.sh/three@0.170.0';
@@ -46,7 +47,7 @@ async function installRoutes(page) {
     .replace(/from\s*["']\.\/three\.core\.js["']/g, `from "${THREE_URL}/build/three.core.js"`)
     // UUID 生成（MathUtils.generateUUID）は景観用とは別の乱数列を使う。
     // オブジェクトの数が変わる変更（結合・インスタンス化）でも、後続の景観の乱数（窓の点灯など）がずれないようにする。
-    .replace(/(const d[0-3] = )Math\.random\(\)/g, '$1__uuidRandom()');
+    .replace(/(const d[0-3] = )Math\.random\(\)/g, deterministic ? '$1__uuidRandom()' : '$&');
 
   await page.route('https://esm.sh/**', route => {
     const u = new URL(route.request().url());
@@ -65,6 +66,7 @@ async function installRoutes(page) {
       headers: { 'access-control-allow-origin': '*' }
     });
   });
+  if (!deterministic) return; // 性能計測は Tailwind・Webフォントも本物を読む
   // Tailwind（Play CDN）は DOM の見た目だけなので空の実装にする。比較はキャンバスの画素だけ。
   await page.route('https://cdn.tailwindcss.com/**', route => route.fulfill({
     body: 'window.tailwind = { config: {} };', contentType: 'text/javascript'

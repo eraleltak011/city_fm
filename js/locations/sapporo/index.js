@@ -146,7 +146,7 @@ function buildSapporo() {
     }
   }
 
-  return { sapporoGroup, updateSapporo };
+  return { sapporoGroup, updateSapporo, sapporoSignTexs };
 }
 
 // 街の窓口（js/cities.js の4都市で共通の形）
@@ -154,6 +154,8 @@ export function createSapporo() {
   const city = buildSapporo();
   return {
     group: city.sapporoGroup,
+    // 走行中に差し替える区間ごとの標識テクスチャ（ロード中の下描きで先に送る）
+    warmTextures: city.sapporoSignTexs.flat(),
     // 夜景：両側に雪の街、奥にもう1本の通り
     skyGlow: 0.9,
     farSkyline: { sides: [-1, 1], near: 120, far: 400, minH: 18, maxH: 90, density: 0.85 },

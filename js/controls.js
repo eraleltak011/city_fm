@@ -6,7 +6,8 @@
 import { FILTER_CONFIG, FILTER_ORDER } from './filters.js';
 import { MOODS, BAND_CONFIG } from './config.js';
 import { state, showToast } from './state.js';
-import { mobileRendererEnabled, getRenderQualityMode, setRenderQuality } from './graphics.js';
+import { renderer, mobileRendererEnabled, getRenderQualityMode, setRenderQuality } from './graphics.js';
+import { initPerfMeter, setPerfMeter, isPerfMeterOn, onPerfMeterChange } from './perfMeter.js';
 import { radioState, turnRadioOn, turnRadioOff, tuneStation, playStaticNoise, loadStationList, selectStationFromList } from './radio.js';
 import { applyMood, applyFilter, applyLocation, nextLocation } from './sceneSettings.js';
 
@@ -67,6 +68,15 @@ export function initControls() {
     showToast(`描画品質: ${button.textContent.trim()}`);
   }));
   syncQuality();
+  const perfButtons = document.querySelectorAll('[data-perf-meter]');
+  const syncPerf = (on) => perfButtons.forEach(button => {
+    const active = (button.dataset.perfMeter === 'on') === on;
+    button.classList.toggle('pill-active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  onPerfMeterChange(syncPerf);
+  perfButtons.forEach(button => button.addEventListener('click', () => setPerfMeter(button.dataset.perfMeter === 'on')));
+  initPerfMeter(renderer);
   document.querySelectorAll('.loc-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const targetLoc = btn.dataset.location;
@@ -321,7 +331,8 @@ export function initControls() {
   // キーボードショートカット
   window.addEventListener('keydown', (e) => {
     if (!state.isStarted) return;
-    if (e.key.toLowerCase() === 'l') applyLocation(nextLocation(state.location), true);
+    if (e.key.toLowerCase() === 'p') setPerfMeter(!isPerfMeterOn());
+    else if (e.key.toLowerCase() === 'l') applyLocation(nextLocation(state.location), true);
     else if (e.key.toLowerCase() === 'm') { state.isRadioOn ? turnRadioOff() : turnRadioOn(state.radioBand); }
     else if (e.key.toLowerCase() === 'f') {
       const keys = FILTER_ORDER;
