@@ -1,10 +1,14 @@
 # TOKYO // MIDNIGHT CITYPOP 1989
 
-80年代バブル期の夜の街（湾岸お台場・新宿・熱海・札幌）をFMラジオを聴きながら流す、Three.js 製のレトロフューチャー・ドライブ。ビルドなしの ES Modules で動く。
+**▶ Play / 遊ぶ: https://eraleltak011.github.io/city_fm/**
 
-**▶ 遊ぶ: https://eraleltak011.github.io/city_fm/**
+![湾岸お台場・新宿・熱海・札幌を走る](assets/screens.jpg)
 
-![お台場のレインボーブリッジを走る夜景](assets/og.jpg)
+> **English** — A late-night drive through bubble-era Japan, 1989. Cruise the bayshore of Odaiba, neon Shinjuku, the seaside onsen town of Atami and snowy Sapporo while internet radio plays city pop, synthwave and lo-fi. Switch views, time of day, weather and VHS-style filters. Runs in the browser with Three.js — no build step, no install. Works on desktop and mobile.
+>
+> Controls: drag to look around, `C` cockpit / chase view, `L` change city, `M` radio on/off, `[` `]` tune, `↑` `↓` speed, `F` filter.
+
+80年代バブル期の夜の街（湾岸お台場・新宿・熱海・札幌）をFMラジオを聴きながら流す、Three.js 製のレトロフューチャー・ドライブ。ビルドなしの ES Modules で動く。PC でもスマホでも遊べる。
 
 ## 操作
 
