@@ -11,6 +11,7 @@
 | `surfaces.js` | コンクリート・鋼材の表面テクスチャ（固定シードの擬似乱数） |
 | `neon.js` | HDRネオン材質 `makeHDRNeonMat` |
 | `signs.js` | ネオン看板・標識テクスチャ `createSignTexture` |
+| `facadeMapping.js` | 窓テクスチャの実寸貼りと、ガラスの画素に掛ける窓の奥の部屋（インテリアマッピング）。`applyFacadeMapping(mat, { …, interior })` |
 | `facade.js` | ビル窓の共通補助（室内光の階調・ガラス/外壁のPBR分離・テクスチャの仕上げ）。`enableWindowLife(tex, glassRects)` で窓を登録すると、`updateWindowLife` が走行中に窓を1つずつ点け消しする（点灯率は保つ） |
 | `facades/bayshoreHotel.js` `onsenHotel.js` `shinjukuCommercial.js` `officeTower.js` | お台場のホテル・熱海の温泉ホテル・新宿の雑居ビル・西新宿のオフィスの窓材質 |
 | `rooftopAds.js` | 80s屋上広告のテクスチャ・文言と配色（`rooftopAdPresets`）・看板の組み立て |

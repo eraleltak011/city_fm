@@ -4,6 +4,7 @@
 //   新しい共有材質は最後に足すこと。窓口 js/materials.js が読み込み時に1回だけ呼ぶ。
 // =========================================================================
 import * as THREE from 'three';
+import { useCityReflections } from '../reflections.js';
 import { createSurfaceMaps } from './surfaces.js';
 import { makeHDRNeonMat } from './neon.js';
 import { createBayshoreBuildingMaterial } from './facades/bayshoreHotel.js';
@@ -36,6 +37,9 @@ export function createMaterialPools() {
     trussSteel: new THREE.MeshStandardMaterial({ color: 0x1c2030, roughness: 0.48, metalness: 0.75 }),
     parapetCap: new THREE.MeshStandardMaterial({ color: 0x30364d, roughness: 0.4, metalness: 0.6 })
   };
+
+  useCityReflections(sharedMat.darkGlass);
+  useCityReflections(sharedMat.silverMetal);
 
   // 航空障害灯用共有HDRネオンマテリアル（全塔一括で同調明滅制御）
   const aviationBeaconMat = makeHDRNeonMat(0xff1828, 3.2);

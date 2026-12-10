@@ -21,6 +21,7 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
+  '.hdr': 'application/octet-stream',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
 };

@@ -21,19 +21,21 @@
 - `js/cities.js`: 4つの街を起動時に1回だけ組み立てる（お台場 → 新宿 → 熱海 → 札幌の順＝生成順）。どの街も `group`・`update(dt, elapsed, dz, beatEnergy, now)` を持つ共通の形で返し、`main.js`・`sceneSettings.js` は `cities[state.location]` を通して扱う（街ごとの if 分岐を書かない）。
 - `js/config.js`: コース定数（コース長、日本規格レーン座標：0:走行車線, 1:ファストレーン, 2:対向追越, 3:対向走行、モバイル判定 `isMobileDevice`、MAX_DPR・雨パーティクル最適化）。
 - `js/state.js`: アプリケーション状態（巡航速度の初期値60km/h（速度スライダーで30〜240km/h）、初期俯瞰カメラ `aerial`、走行位置、天候、ビートエネルギー等、自車初期レーン0）。
-- `js/graphics.js`: Three.js レンダラー、カメラ（PC基準画角56°厳格維持＆スマホ適正広角化）、シーン、PostProcessing 初期化。PCの EffectComposer とスマホ用描画経路（`js/rendering/`）を選ぶ窓口で、サイズ変更・画質変更・毎フレーム描画もここを通す。
+- `js/graphics.js`: Three.js レンダラー、カメラ（PC基準画角56°厳格維持＆スマホ適正広角化）、シーン、PostProcessing 初期化。PCの EffectComposer とスマホ用描画経路（`js/rendering/`）を選ぶ窓口で、サイズ変更・画質変更・毎フレーム描画もここを通す。環境マップ（`rebuildEnvironment`）：シーン全体は手描きの街。夜はもう1枚、実写の夜景HDRI（`assets/hdri/`、起動時に `loadEnvironmentAssets` で1回だけ読む）をムードの色で染めて手描きの街を加算で重ねた PMREM を作り、`js/reflections.js` に登録した光る材質だけに差す。昼と読み込み失敗時は手描きだけ。
+- `js/reflections.js`: 夜景HDRIを映す材質の登録（`useCityReflections(material)`）。車の塗装・ガラス・メッキ、共有の暗いガラス・銀の金属、窓の材質（`applyFacadeMapping`）が登録する。路面・水面は登録しない（ネオンの照りの色を変えないため）。
 - `js/rendering/`: スマホ用の描画経路（`mobile.js`：HDRターゲット1枚＋出力処理、`quality.js`：描画倍率の自動調整、`profile.js`：端末判定・比較用URL・画質の保存）。詳しくは `js/rendering/README.md`。
 - `js/session.js`: 走行ループ（`CruiseLoop`：画面のrAFに追従し、停止・復帰中は時刻を進めない）と周回位置（`advanceCourse`）。長時間走行でも履歴を溜めない。
 - `js/curvature.js`: コースのカーブ（X）と勾配・起伏（Y）の算出と頂点シェーダー曲率変形。
 - `js/environment.js`: スカイドーム（シェーダーの空：色の段・地平線の街明かり・下から照らされた夜の雲・ディザでバンディング防止。設定はムードの `skyGlow`・`clouds` 等と街の `skyGlow` 倍率）、星空、レトロサン、反射水面、プロシージャル道路。
 - `js/lightSprites.js`: 加算合成の光点スプライト（InstancedBufferGeometry 1枚・描画1回、曲率対応）。遠景の車の光・航空障害灯・道路の反射物で共用。
+- `js/carGlow.js`: 他車の灯火のにじみ（テール・ブレーキ・ウインカー・ヘッドライトの光の玉。lightSprites の描画1回）。位置は車の `userData.glow`（`vehicles.js` が作る）、灯火がカメラを向くときだけ光る。
 - `js/farTraffic.js`: 遠くの車の光の流れ（同じ道路の先のテール／ヘッド、街の `farTraffic.roads` で横の道路）。
 - `js/farCity.js`: 遠景のビル群（InstancedMesh 1つ・窓はシェーダーで生成）と屋上の赤い航空障害灯の点滅。街の `farSkyline` で配置。
 - `js/roadStuds.js`: 道路鋲（キャッツアイ）と街の `roadReflectors` の視線誘導標。自車ライトの届く範囲だけ光る。
 - `js/course.js`: セクション制コースの汎用ヘルパー（`makeCourse`：周回距離の正規化・区間判定・区間テーブル駆動の曲率・周回位置固定配置・同種区間の連結）。熱海・札幌が使う。
 - `js/tunnelBuilder.js`: 汎用トンネル生成（`createTunnel`：タイル／吹付けコンクリート、坑口、照明、ペースメーカーライト、岩山の坑門）。
 - `js/tunnelFx.js`: トンネル走行演出（画面オーバーレイ、ライティング、反響音、振動）。街側が `registerTunnel` で区間を登録する。
-- `js/vehicles.js`: 車のモデル（車の下の接地の影は InstancedMesh 1つで `updateSpokes` が毎フレーム更新。他車6車種：セダン、クーペ、タクシー、1BOX、80s高速バス、80s大型トラック。自車 `playerCar` はパールホワイトの80sクーペ）と、灯火・路面ライトプール・ホイールの共有材質。読み込み時に他車と自車を1回だけ作る。
+- `js/vehicles.js`: 車のモデル（車の下の接地の影は InstancedMesh 1つで `updateSpokes` が毎フレーム更新。他車6車種：セダン、クーペ、タクシー、1BOX、80s高速バス、80s大型トラック。自車 `playerCar` はパールホワイトの80sクーペ）と、灯火・路面ライトプール・ホイールの共有材質。テール・ウインカーのレンズはシェーダーで横リブを付ける（`addLensRibs`）。読み込み時に他車と自車を1回だけ作る。
 - `js/traffic.js`: 他車と自車の走り。日本規格左側通行、ウインカー合図＋自然な巡航＆自律追越AI。自車はロービーム、ブレーキ灯・ウインカー、加減速のピッチと横加速度のロールをサスペンションのばねで表現（運転席視点では非表示）。車線変更は自車・他車とも「ウインカー先行→平滑化したハンドル目標に臨界減衰ばねで追従」のS字（約2秒）。
 - `js/driving.js`: 描画に依存しない追従・車線変更判断（速度はワールド座標のm/s）。
 - `js/roadGlow.js`: 路面の光。街灯の光だまりと、濡れた路面に縦へ伸びる映り込み（街灯・信号・新宿の袖看板・他車のテール／ヘッドライト）。部品側が `addRoadLight(obj, x, y, z, color, opts)` で登録し、全光源を InstancedMesh 2つ（描画コール2回）にまとめる。強さ・長さはムードの `roadGlow`（`config.js`）。
@@ -53,7 +55,7 @@
   - `geometry.js`: ジオメトリ結合ユーティリティ（`mergeGeos`, `addBoxToGeoList`, `addCylinderToGeoList`）。
   - `surfaces.js`・`neon.js`・`signs.js`・`facade.js`: 表面テクスチャ、HDRネオン材質、ネオン看板・標識テクスチャ、ビル窓の共通補助（窓の明かりの点け消し `enableWindowLife` / `updateWindowLife` を含む）。
   - `facades/`: お台場のホテル・熱海の温泉ホテル・新宿の雑居ビル・西新宿のオフィスの窓材質。
-  - `facadeMapping.js`: 窓テクスチャの**実寸貼り**（`applyFacadeMapping`）。オフィス・ホテル・温泉ホテルの材質は、箱の面ごとに1枚引き伸ばすのではなく、1タイル＝8柱間×12階を実寸で繰り返す（横は物体座標、高さはワールドの y）。窓の格子にそろえた凹凸は `modelDetails.js` の `facadeGrid` / `addFacadeRelief2` で置く。
+  - `facadeMapping.js`: 窓テクスチャの**実寸貼り**（`applyFacadeMapping`）。オフィス・ホテル・温泉ホテルの材質は、箱の面ごとに1枚引き伸ばすのではなく、1タイル＝8柱間×12階を実寸で繰り返す（横は物体座標、高さはワールドの y）。ガラスの画素には**窓の奥の部屋**（インテリアマッピング：1柱間×1階を奥行きのある箱とみなし、天井の照明列・奥の壁の机・横の壁・床で明るさを変える）を掛ける。ガラスは metalnessMap の B で見分け、部屋が画面で小さいときは効かせない。`interior: false` で外せる。窓の格子にそろえた凹凸は `modelDetails.js` の `facadeGrid` / `addFacadeRelief2` で置く。
   - `massShade.js`: 建物の量感（のっぺり対策）。街のグループの Standard/Physical 材質の立った面だけに、接地の暗がり・高さのグラデーション（昼は上ほど明るく、夜は上ほど暗く）・夜の低層への照り返し（ムードの色）・縦の汚れ筋・建物ごとの色味のずれを掛ける。`main.js` が曲率より先に `applyMassShadeTo` を呼び、ムードは `setMassShadeMood`。窓は増やさない。
   - `fogScale.js`: 霧の効きを材質ごとに弱める（`applyFogScale(material, { value })`）。遠景のランドマーク（新宿の超高層・お台場の吊り橋の遠景）用。
   - `rooftopAds.js`: 80s大型ルーフトップ広告看板（テクスチャ・文言と配色・`buildRooftopBillboard`）。
@@ -78,7 +80,11 @@
 
 街ごとに周回配置・ループ方式が異なる（例: 新宿の `placeInShinjuku` は非表示中も位置を書き換え、`makeCourse`・お台場の `placeOnCourse` は表示中だけ書き換える）。似た関数でも共通実装へ置き換えない。詳しくは各街の `README.md`。
 
-### 2.4 開発ツール
+### 2.4 外部アセット（`assets/`）
+- 使うのは CC0 のものだけ（クレジット表記は不要だが、出典は `assets/CREDITS.md` に書く）。
+- 読み込みは起動時に1回だけ（`main.js` の `prepareRendering` で待つ）。読めなくても手続き生成のままで動くようにする。
+
+### 2.5 開発ツール
 - `tools/verify/`: 挙動不変チェック（検証ハーネス）。基準コミットと作業ツリーを同じ乱数・時刻・操作列で動かし、画像とシーンの状態（生成順の `id` を含む）を比べる。`npm run verify -- --base <基準>`。使い方は `tools/verify/README.md`。
 - 検証ハーネスは生成順（`id`）まで比べる。構成を変えて生成順だけがずれた場合は、レポートの「生成順のずれ」と画像の差が0であることを確かめる。
 - `npm run verify:mobile`（スマホ描画経路）・`npm run verify:session`（長時間走行）: 代替レンダラーで動く単体の検証。
