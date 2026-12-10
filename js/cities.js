@@ -96,7 +96,8 @@ export function disposeCity(key) {
     root.traverse(o => {
       if (o.isInstancedMesh || o.isBatchedMesh) o.dispose();
       if (o.isSkinnedMesh) o.skeleton.dispose();
-      if (o.geometry && own('geometry', o.geometry)) geometries.add(o.geometry);
+      // Sprite の形状は three.js が最初の1つを作ったときに全 Sprite 共通で1つだけ作る（ほかの街も使う）ので解放しない
+      if (o.geometry && !o.isSprite && own('geometry', o.geometry)) geometries.add(o.geometry);
       const m = o.material;
       if (!m) return;
       for (const mat of Array.isArray(m) ? m : [m]) addMaterial(mat);
