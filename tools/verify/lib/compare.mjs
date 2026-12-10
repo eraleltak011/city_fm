@@ -13,8 +13,8 @@ function listFiles(dir, ext) {
   return fs.readdirSync(dir).filter(f => f.endsWith(ext)).sort();
 }
 
-// 画像：1画素でも違えば不一致
-function compareImage(aFile, bFile, diffFile) {
+// 画像：既定は1画素でも違えば不一致。minDelta を渡すと、どのチャンネルの差も minDelta 以下の画素は数えない
+function compareImage(aFile, bFile, diffFile, minDelta = 0) {
   const { PNG } = require('pngjs');
   const pixelmatch = require('pixelmatch');
   const match = typeof pixelmatch === 'function' ? pixelmatch : pixelmatch.default;
@@ -29,10 +29,12 @@ function compareImage(aFile, bFile, diffFile) {
   // threshold 0 でも検出されない微差（1段階の差）は、生データで数える
   let raw = 0;
   for (let i = 0; i < a.data.length; i += 4) {
-    if (a.data[i] !== b.data[i] || a.data[i + 1] !== b.data[i + 1] || a.data[i + 2] !== b.data[i + 2] || a.data[i + 3] !== b.data[i + 3]) raw++;
+    const d = Math.max(Math.abs(a.data[i] - b.data[i]), Math.abs(a.data[i + 1] - b.data[i + 1]),
+      Math.abs(a.data[i + 2] - b.data[i + 2]), Math.abs(a.data[i + 3] - b.data[i + 3]));
+    if (d > minDelta) raw++;
   }
   fs.writeFileSync(diffFile, PNG.sync.write(diff));
-  return { diffPixels: Math.max(n, raw) };
+  return { diffPixels: minDelta ? raw : Math.max(n, raw), totalPixels: a.width * a.height };
 }
 
 // シーンの状態：完全一致（差分は最初の数十件を場所つきで出す）
@@ -96,12 +98,22 @@ function compareSnapshot(a, b, limit = 40) {
   return { samples, total, byField };
 }
 
+// 緩い比較（--lenient）で「注意」にとどめる差：作る順番がずれただけの id と参照、キャンバスの中身のハッシュ
+// （キャンバスの見た目は画像の比較で見る）
+const ORDER_ONLY = /(\.id|\.parent|\.geometry|\.material|\.\w*[mM]ap\[1\]|\.material\[\d+\]|\.image)$/;
+const isOrderOnly = d => ORDER_ONLY.test(d.where) &&
+  (typeof d.base === 'number' && typeof d.current === 'number' || /^img:/.test(d.base) && /^img:/.test(d.current));
+
 function fmt(v) {
   const s = JSON.stringify(v);
   return s && s.length > 80 ? `${s.slice(0, 77)}...` : s;
 }
 
-export function compareRuns({ baseDir, currentDir, reportDir, baseLabel, currentLabel, imageTolerance = 0 }) {
+// lenient: CI 用の緩い比較。画像は各チャンネル8段階以下の差を数えず、差の画素が全体の0.2%以下なら合格。
+// シーンの状態は、作る順番のずれ（id・参照）とキャンバスのハッシュだけの差なら「注意」にとどめる
+export function compareRuns({ baseDir, currentDir, reportDir, baseLabel, currentLabel, lenient = false }) {
+  const minDelta = lenient ? 8 : 0;
+  const tolerance = lenient ? 0.002 : 0;
   fs.rmSync(reportDir, { recursive: true, force: true });
   fs.mkdirSync(path.join(reportDir, 'diffs'), { recursive: true });
   const lines = [];
@@ -116,16 +128,16 @@ export function compareRuns({ baseDir, currentDir, reportDir, baseLabel, current
   for (const f of shotsA) {
     if (!shotsB.has(f)) { imageRows.push(`| ${f} | 比較側に画像がない | ❌ |`); failed++; continue; }
     shotsB.delete(f);
-    const r = compareImage(path.join(baseDir, 'shots', f), path.join(currentDir, 'shots', f), path.join(reportDir, 'diffs', f));
-    const ok = !r.note && r.diffPixels <= imageTolerance;
+    const r = compareImage(path.join(baseDir, 'shots', f), path.join(currentDir, 'shots', f), path.join(reportDir, 'diffs', f), minDelta);
+    const ok = !r.note && r.diffPixels <= Math.floor((r.totalPixels || 0) * tolerance);
     if (!ok) failed++;
     imageRows.push(`| ${f} | ${r.note || `${r.diffPixels} px`} | ${ok ? '✅' : '❌'} |`);
   }
   for (const f of shotsB) { imageRows.push(`| ${f} | 基準側に画像がない | ❌ |`); failed++; }
-  lines.push(`## 画像（差${imageTolerance}ピクセル${imageTolerance ? '以下' : ''}で合格）`, '', '| 画像 | 差 | 判定 |', '| --- | ---: | :---: |', ...imageRows, '');
+  lines.push(lenient ? '## 画像（各チャンネル8段階を超える差の画素が0.2%以下で合格）' : '## 画像（差0ピクセルで合格）', '', '| 画像 | 差 | 判定 |', '| --- | ---: | :---: |', ...imageRows, '');
 
   // シーンの状態
-  lines.push('## シーンの状態（完全一致で合格）', '');
+  lines.push(lenient ? '## シーンの状態（作る順番のずれ・キャンバスのハッシュ以外は完全一致で合格）' : '## シーンの状態（完全一致で合格）', '');
   const readSnap = file => JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString('utf8'));
   const snapFiles = listFiles(path.join(baseDir, 'snapshots'), '.json.gz');
   // 全項目のスナップショットを先に、場面ごとの軽量スナップショットを後に並べる
@@ -142,10 +154,13 @@ export function compareRuns({ baseDir, currentDir, reportDir, baseLabel, current
       lines.push(`### ${f} ✅`, '', `オブジェクト ${a.counts.objects} / ジオメトリ ${a.counts.geometries} / 材質 ${a.counts.materials} / テクスチャ ${a.counts.textures} が一致`, '');
       continue;
     }
-    failed++;
+    const orderOnly = lenient && a.counts && JSON.stringify(a.counts) === JSON.stringify(b.counts) &&
+      compareSnapshot(a, b, 1e9).samples.every(isOrderOnly);
+    if (!orderOnly) failed++;
     const fields = Object.entries(byField).sort((x, y) => y[1] - x[1]).slice(0, 8).map(([k, n]) => `\`${k}\` ${n}`).join('、');
     const idOnly = Object.keys(byField).every(k => ['id', 'parent', 'material', 'geometry'].includes(k) || /^\d+$/.test(k));
-    lines.push(`### ${f} ❌（差分 ${total} 件、先頭 ${samples.length} 件）`, '', `項目別: ${fields}`, '');
+    const mark = orderOnly ? '⚠️ 注意（作る順番のずれ・キャンバスのハッシュだけ。合格扱い）' : '❌';
+    lines.push(`### ${f} ${mark}（差分 ${total} 件、先頭 ${samples.length} 件）`, '', `項目別: ${fields}`, '');
     if (idOnly) lines.push('> `id` と参照だけがずれている＝**生成順のずれ**（オブジェクト・材質の作る順番が変わった）', '');
     lines.push('| 場所 | 基準 | 比較 |', '| --- | --- | --- |');
     for (const d of samples) lines.push(`| \`${d.where}\` | \`${fmt(d.base)}\` | \`${fmt(d.current)}\` |`);

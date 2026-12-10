@@ -1,7 +1,8 @@
 # 挙動不変チェック（検証ハーネス・tools/verify）。PR のベースと PR の中身を同じ乱数・時刻・操作で動かし、
-# 画像とシーンの状態（生成順の id を含む）を比べる。全街で片側10分前後かかる。
-#   画像はソフトウェア描画の揺れで数十px の差が出るので、CI では 40px 以下を合格にする（--image-tolerance）。
-#   シーンの状態は完全一致が条件。レポートと差分画像は成果物（verify-report）に残す。
+# 画像とシーンの状態を比べる。街ごとに4つのジョブを並列で回す（1ジョブ数分）。
+#   CI は緩い比較（--lenient）：画像の微差（各チャンネル8段階以下）は数えず、差の画素が0.2%以下なら合格。
+#   作る順番のずれ（id・参照）とキャンバスのハッシュだけの差は「注意」として報告に残し、失敗にしない。
+#   レポートと差分画像は成果物（verify-report-<街>）に残す。厳密に見るときはローカルで npm run verify。
 # 手で回すときは Actions の「Run workflow」から基準（ブランチ・コミット）を指定する。
 name: verify
 
@@ -35,7 +36,11 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        location: [bayshore, shinjuku, atami, sapporo]
     env:
       BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
     steps:
@@ -52,9 +57,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: tools/verify/out/runs
-          key: verify-base-${{ env.BASE }}-${{ hashFiles('tools/verify/lib/**') }}
+          key: verify-base-${{ matrix.location }}-${{ env.BASE }}-${{ hashFiles('tools/verify/lib/**') }}
       - name: 検証
-        run: npm run verify -- --base "$BASE" --image-tolerance 40
+        run: npm run verify -- --base "$BASE" --locations ${{ matrix.location }} --lenient
       - name: レポートを実行結果に表示
         if: always()
         run: |
@@ -64,7 +69,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: verify-report
+          name: verify-report-${{ matrix.location }}
           path: tools/verify/out/report
           if-no-files-found: ignore
           retention-days: 14

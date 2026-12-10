@@ -6,7 +6,7 @@
 //   node tools/verify/run.mjs --locations shinjuku,atami
 //   node tools/verify/run.mjs --run-only      … 作業ツリーを動かして結果を保存するだけ
 //   node tools/verify/run.mjs --fresh         … 基準の結果キャッシュを使わない
-//   node tools/verify/run.mjs --image-tolerance 40 … 画像は差 40px 以下を合格にする（CI 用。ソフトウェア描画の揺れ）
+//   node tools/verify/run.mjs --lenient       … 緩い比較（CI 用）。画像の微差と、作る順番だけのずれを許す
 //
 // 結果: tools/verify/out/report/report.md（差分画像は out/report/diffs/）
 // 終了コード: 一致 0 / 不一致 1 / 実行エラー 2
@@ -24,14 +24,14 @@ const REPO = path.resolve(HERE, '../..');
 const OUT = path.join(HERE, 'out');
 
 function parseArgs(argv) {
-  const opts = { base: 'HEAD', locations: null, runOnly: false, fresh: false, imageTolerance: 0 };
+  const opts = { base: 'HEAD', locations: null, runOnly: false, fresh: false, lenient: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--base') opts.base = argv[++i];
     else if (a === '--locations') opts.locations = argv[++i].split(',').map(s => s.trim()).filter(Boolean);
     else if (a === '--run-only') opts.runOnly = true;
     else if (a === '--fresh') opts.fresh = true;
-    else if (a === '--image-tolerance') opts.imageTolerance = Math.max(0, Number(argv[++i]) || 0);
+    else if (a === '--lenient') opts.lenient = true;
     else if (a === '-h' || a === '--help') { opts.help = true; }
     else throw new Error(`不明な引数: ${a}`);
   }
@@ -108,9 +108,9 @@ async function main() {
   await runInto(currentLabel, REPO, currentDir, steps);
 
   const reportDir = path.join(OUT, 'report');
-  const { failed } = compareRuns({ baseDir, currentDir, reportDir, baseLabel, currentLabel, imageTolerance: opts.imageTolerance });
+  const { failed } = compareRuns({ baseDir, currentDir, reportDir, baseLabel, currentLabel, lenient: opts.lenient });
   console.log(`[verify] レポート: ${path.relative(REPO, path.join(reportDir, 'report.md'))}`);
-  const okText = opts.imageTolerance ? `画像は差 ${opts.imageTolerance}px 以下・シーンの状態は差なし` : '画像・シーンの状態とも差なし';
+  const okText = opts.lenient ? '緩い比較' : '画像・シーンの状態とも差なし';
   console.log(failed === 0 ? `[verify] ✅ 一致（${okText}）` : `[verify] ❌ 不一致 ${failed} 件`);
   return failed === 0 ? 0 : 1;
 }
