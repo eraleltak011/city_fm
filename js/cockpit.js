@@ -206,7 +206,7 @@ cockpitRig.name = 'cockpitRig';
 cockpitRig.visible = false;
 let wheelSpin = null; // ステアリング回転用グループ
 let rainLayer = null;
-let builtKey = '';
+let builtFov = NaN, builtAspect = NaN;
 
 function layoutFor(a) {
   if (a >= 1.0) {
@@ -415,6 +415,7 @@ function engineRpm(kmh) {
 // 80s のデジタルダッシュ：上に棒グラフのタコ、中央に大きな速度、左にギア、右に時計・ODO
 const TACH_SEGS = 34;
 const TACH_MAX = 8000, TACH_RED = 6500;
+const TACH_X0 = 64, TACH_X1 = cluster.w - 64, TACH_BASE = 128;
 function tachColor(t, on) {
   if (!on) return 'rgba(120, 140, 200, 0.10)';
   if (t >= TACH_RED / TACH_MAX) return '#ff3d6e';
@@ -422,10 +423,27 @@ function tachColor(t, on) {
   return '#38e8ff';
 }
 
-let odometer = 18942.0;
-function drawCluster(kmh, rpm, gear) {
-  const { ctx, w, h } = cluster;
-  ctx.clearRect(0, 0, w, h);
+// 時計（毎回 Date を作らない）
+const clockDate = new Date();
+function clockText(blink) {
+  clockDate.setTime(Date.now());
+  const hh = String(clockDate.getHours()).padStart(2, '0');
+  const mm = String(clockDate.getMinutes()).padStart(2, '0');
+  return `${hh}${blink && clockDate.getSeconds() % 2 === 0 ? ' ' : ':'}${mm}`;
+}
+
+// 動かない部分（パネル・目盛りの数字・ゴースト表示・ラベル・燃料計）は別のキャンバスに1回だけ描き、
+// 描き直しのたびに貼るだけにする。フォントが読み込まれたら描き直す
+let clusterStatic = null;
+if (document.fonts) document.fonts.addEventListener('loadingdone', () => { clusterStatic = null; });
+function clusterStaticLayer() {
+  if (clusterStatic) return clusterStatic;
+  const { w, h } = cluster;
+  clusterStatic = document.createElement('canvas');
+  clusterStatic.width = cluster.ctx.canvas.width;
+  clusterStatic.height = cluster.ctx.canvas.height;
+  const ctx = clusterStatic.getContext('2d');
+  ctx.scale(TEX_SCALE, TEX_SCALE);
   // 黒いスモークのパネル＋細い縁の光
   const bg = ctx.createLinearGradient(0, 0, 0, h);
   bg.addColorStop(0, '#0a0916');
@@ -436,45 +454,29 @@ function drawCluster(kmh, rpm, gear) {
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  // タコ（左→右に背が伸びる棒）
-  const tx0 = 64, tx1 = w - 64, tyBase = 128;
-  const segW = (tx1 - tx0) / TACH_SEGS;
-  const lit = rpm / TACH_MAX;
-  for (let i = 0; i < TACH_SEGS; i++) {
-    const t = (i + 0.5) / TACH_SEGS;
-    const hh = 16 + Math.pow(t, 1.25) * 62;
-    ctx.fillStyle = tachColor(t, t <= lit);
-    ctx.fillRect(tx0 + i * segW + 2, tyBase - hh, segW - 5, hh);
-  }
+  // タコの目盛り
   ctx.font = '700 20px "Orbitron", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   for (let k = 0; k <= 8; k++) {
     ctx.fillStyle = k * 1000 >= TACH_RED ? '#ff6d8f' : 'rgba(200, 225, 255, 0.6)';
-    ctx.fillText(String(k), tx0 + (tx1 - tx0) * (k / 8), tyBase + 8);
+    ctx.fillText(String(k), TACH_X0 + (TACH_X1 - TACH_X0) * (k / 8), TACH_BASE + 8);
   }
   ctx.textAlign = 'left';
   ctx.font = '600 15px "Orbitron", sans-serif';
   ctx.fillStyle = 'rgba(200, 225, 255, 0.45)';
-  ctx.fillText('x1000 r/min', tx0, 18);
+  ctx.fillText('x1000 r/min', TACH_X0, 18);
 
-  // 中央：速度（消灯セグメントのゴースト＋発光）
-  const cx = w / 2 + 40, baseY = 330;
+  // 中央：速度の消灯セグメントのゴースト
   ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
   ctx.font = '900 168px "Orbitron", monospace';
   ctx.fillStyle = 'rgba(56, 232, 255, 0.07)';
-  ctx.fillText('888', cx + 60, baseY);
-  ctx.save();
-  ctx.shadowColor = '#38e8ff';
-  ctx.shadowBlur = 26;
-  ctx.fillStyle = '#9ff6ff';
-  ctx.fillText(String(Math.round(kmh)), cx + 60, baseY);
-  ctx.restore();
+  ctx.fillText('888', CLUSTER_SPEED_X + 60, CLUSTER_SPEED_Y);
   ctx.textAlign = 'left';
   ctx.font = '800 30px "Orbitron", sans-serif';
   ctx.fillStyle = '#38e8ff';
-  ctx.fillText('km/h', cx + 74, baseY);
+  ctx.fillText('km/h', CLUSTER_SPEED_X + 74, CLUSTER_SPEED_Y);
 
   // 左：ギア
   ctx.textAlign = 'center';
@@ -483,24 +485,10 @@ function drawCluster(kmh, rpm, gear) {
   ctx.strokeStyle = 'rgba(255, 207, 110, 0.5)';
   ctx.lineWidth = 2;
   ctx.stroke();
-  ctx.font = '900 100px "Orbitron", sans-serif';
-  ctx.fillStyle = '#ffcf6e';
-  ctx.fillText(String(gear), 135, 306);
   ctx.font = '700 17px "Orbitron", sans-serif';
   ctx.fillStyle = 'rgba(255, 207, 110, 0.75)';
   ctx.fillText('GEAR', 135, 210);
 
-  // 右：時計・ODO
-  const now = new Date();
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  ctx.textAlign = 'right';
-  ctx.font = '800 50px "Orbitron", monospace';
-  ctx.fillStyle = '#ff9fdc';
-  ctx.fillText(`${hh}:${mm}`, w - 70, 236);
-  ctx.font = '700 22px "Orbitron", monospace';
-  ctx.fillStyle = 'rgba(200, 225, 255, 0.7)';
-  ctx.fillText(`ODO ${odometer.toFixed(1).padStart(8, '0')}`, w - 70, 276);
   // 燃料・水温
   for (let i = 0; i < 8; i++) {
     ctx.fillStyle = i < 6 ? '#38e8ff' : 'rgba(56, 232, 255, 0.15)';
@@ -517,6 +505,51 @@ function drawCluster(kmh, rpm, gear) {
   ctx.fillStyle = '#39f5a8';
   ctx.font = '800 22px "Orbitron", sans-serif';
   ctx.fillText('◐ LIGHT', 70, 372);
+  return clusterStatic;
+}
+
+const CLUSTER_SPEED_X = cluster.w / 2 + 40, CLUSTER_SPEED_Y = 330;
+let odometer = 18942.0;
+function drawCluster(kmh, rpm, gear) {
+  const { ctx, w, h } = cluster;
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(clusterStaticLayer(), 0, 0, w, h);
+
+  // タコ（左→右に背が伸びる棒）
+  const segW = (TACH_X1 - TACH_X0) / TACH_SEGS;
+  const lit = rpm / TACH_MAX;
+  for (let i = 0; i < TACH_SEGS; i++) {
+    const t = (i + 0.5) / TACH_SEGS;
+    const hh = 16 + Math.pow(t, 1.25) * 62;
+    ctx.fillStyle = tachColor(t, t <= lit);
+    ctx.fillRect(TACH_X0 + i * segW + 2, TACH_BASE - hh, segW - 5, hh);
+  }
+
+  // 中央：速度（発光）
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = '900 168px "Orbitron", monospace';
+  ctx.save();
+  ctx.shadowColor = '#38e8ff';
+  ctx.shadowBlur = 26;
+  ctx.fillStyle = '#9ff6ff';
+  ctx.fillText(String(Math.round(kmh)), CLUSTER_SPEED_X + 60, CLUSTER_SPEED_Y);
+  ctx.restore();
+
+  // 左：ギア
+  ctx.textAlign = 'center';
+  ctx.font = '900 100px "Orbitron", sans-serif';
+  ctx.fillStyle = '#ffcf6e';
+  ctx.fillText(String(gear), 135, 306);
+
+  // 右：時計・ODO
+  ctx.textAlign = 'right';
+  ctx.font = '800 50px "Orbitron", monospace';
+  ctx.fillStyle = '#ff9fdc';
+  ctx.fillText(clockText(false), w - 70, 236);
+  ctx.font = '700 22px "Orbitron", monospace';
+  ctx.fillStyle = 'rgba(200, 225, 255, 0.7)';
+  ctx.fillText(`ODO ${odometer.toFixed(1).padStart(8, '0')}`, w - 70, 276);
   cluster.tex.needsUpdate = true;
 }
 
@@ -563,14 +596,11 @@ function drawAudio(eqLevels) {
   ctx.fillStyle = on ? 'rgba(108, 255, 224, 0.7)' : dim;
   ctx.fillText('MHz', 330, 98);
 
-  // 時計
-  const now = new Date();
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
+  // 時計（秒ごとにコロンを点滅）
   ctx.textAlign = 'right';
   ctx.font = '800 32px "Orbitron", monospace';
   ctx.fillStyle = '#ffcf6e';
-  ctx.fillText(`${hh}${now.getSeconds() % 2 ? ':' : ' '}${mm}`, w - 24, 50);
+  ctx.fillText(clockText(true), w - 24, 50);
 
   // スペクトラムアナライザー
   const bars = 12;
@@ -648,12 +678,12 @@ export function updateCockpit(dt, elapsed, dz, playerZ) {
     camera.aspect = a;
     camera.updateProjectionMatrix();
   }
-  const key = `${camera.fov.toFixed(2)}_${camera.aspect.toFixed(4)}`;
-  if (key !== builtKey) {
+  if (camera.fov !== builtFov || camera.aspect !== builtAspect) {
     tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     aspect = camera.aspect;
     buildRig();
-    builtKey = key;
+    builtFov = camera.fov;
+    builtAspect = camera.aspect;
     lastClusterSpeed = -1;
   }
 

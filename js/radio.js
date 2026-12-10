@@ -11,10 +11,26 @@ export const radioState = {
   audioCtx: null,
   analyser: null,
   freqData: null,
+  sourceNode: null,
+  muffleFilter: null,
   corsConnected: false,
   seekTimer: null,
   retries: 0
 };
+
+// 選局の雑音（0.22秒）。波形は最初に1回だけ作って使い回す
+let noiseBuffer = null;
+function getNoiseBuffer(ctx) {
+  if (noiseBuffer && noiseBuffer.sampleRate === ctx.sampleRate) return noiseBuffer;
+  const len = Math.floor(ctx.sampleRate * 0.22);
+  noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < len; i++) {
+    const env = Math.sin((i / len) * Math.PI);
+    data[i] = (Math.random() * 2 - 1) * 0.14 * env;
+  }
+  return noiseBuffer;
+}
 
 export function playStaticNoise() {
   try {
@@ -25,15 +41,8 @@ export function playStaticNoise() {
     }
     const ctx = radioState.audioCtx;
     if (ctx.state === 'suspended') ctx.resume();
-    const len = Math.floor(ctx.sampleRate * 0.22);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      const env = Math.sin((i / len) * Math.PI);
-      data[i] = (Math.random() * 2 - 1) * 0.14 * env;
-    }
     const src = ctx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = getNoiseBuffer(ctx);
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
     bp.frequency.value = 1800;
@@ -41,41 +50,52 @@ export function playStaticNoise() {
     const gain = ctx.createGain();
     gain.gain.value = Math.max(0.08, state.radioVolume * 0.45);
     src.connect(bp).connect(gain).connect(ctx.destination);
+    src.onended = () => { src.disconnect(); bp.disconnect(); gain.disconnect(); };
     src.start();
   } catch (_) {}
 }
 
+// HUD の要素（静的な HTML なので最初の呼び出しで1回だけ探す）
+let hud = null;
+function hudElements() {
+  if (hud) return hud;
+  const all = (sel) => document.querySelectorAll(sel);
+  hud = {
+    label: document.getElementById('station-label'),
+    meta: document.getElementById('radio-meta-display'),
+    dot: document.getElementById('radio-live-dot'),
+    pwrBtn: document.getElementById('radio-power-btn'),
+    pwrLabel: document.getElementById('radio-power-label'),
+    pwrSub: document.getElementById('radio-power-sub'),
+    freqs: all('.vfd-freq'),
+    bandBtns: all('.band-btn'),
+    names: all('.vfd-station-name'),
+    subs: all('.vfd-station-sub'),
+    toggleLabels: all('.radio-power-toggle-label'),
+    toggleBtns: all('.radio-power-toggle-btn')
+  };
+  return hud;
+}
+
 export function updateRadioHUD(station, statusText) {
-  const labelEl = document.getElementById('station-label');
-  const metaEl = document.getElementById('radio-meta-display');
-  const dotEl = document.getElementById('radio-live-dot');
-  const pwrBtn = document.getElementById('radio-power-btn');
-  const pwrLabel = document.getElementById('radio-power-label');
-  const pwrSub = document.getElementById('radio-power-sub');
+  const { label: labelEl, meta: metaEl, dot: dotEl, pwrBtn, pwrLabel, pwrSub } = hudElements();
 
   const band = BAND_CONFIG[state.radioBand];
   const fakeFreq = (band.freqBase + (radioState.index % 15) * 0.2).toFixed(1);
-  document.querySelectorAll('.vfd-freq').forEach(el => {
+  hud.freqs.forEach(el => {
     el.innerHTML = `${fakeFreq}<small>MHz</small>`;
   });
 
-  // アナログ周波数メーターの針の位置を更新（76.0MHz〜90.0MHz）
-  const freqVal = parseFloat(fakeFreq);
-  const needlePct = Math.max(4, Math.min(96, ((freqVal - 76.0) / 14.0) * 100));
-  document.querySelectorAll('.vfd-needle').forEach(needle => {
-    needle.style.left = `${needlePct.toFixed(1)}%`;
-  });
-
   // バンドボタン／カードの選択状態を同期
-  document.querySelectorAll('.band-btn').forEach(b => {
+  hud.bandBtns.forEach(b => {
     b.classList.toggle('pill-active', b.dataset.band === state.radioBand);
   });
 
   if (!state.isRadioOn) {
-    document.querySelectorAll('.vfd-station-name').forEach(el => {
+    hud.names.forEach(el => {
       el.textContent = '▶ でラジオを再生';
     });
-    document.querySelectorAll('.vfd-station-sub').forEach(el => {
+    hud.subs.forEach(el => {
       el.textContent = 'STANDBY · 4 BANDS READY';
     });
     if (labelEl) labelEl.textContent = `FM STANDBY · ${({ bayshore: 'BAYSIDE', shinjuku: 'SHINJUKU', atami: 'ATAMI', sapporo: 'SAPPORO' })[state.location] || 'TOKYO'}`;
@@ -84,8 +104,8 @@ export function updateRadioHUD(station, statusText) {
     if (pwrBtn) pwrBtn.classList.remove('pill-active');
     if (pwrLabel) { pwrLabel.textContent = 'STANDBY'; pwrLabel.classList.remove('is-live'); }
     if (pwrSub) pwrSub.textContent = 'FM TUNER';
-    document.querySelectorAll('.radio-power-toggle-label').forEach(el => el.textContent = 'FM ON');
-    document.querySelectorAll('.radio-power-toggle-btn').forEach(btn => btn.classList.remove('pill-active'));
+    hud.toggleLabels.forEach(el => el.textContent = 'FM ON');
+    hud.toggleBtns.forEach(btn => btn.classList.remove('pill-active'));
     renderStationList();
     return;
   }
@@ -93,19 +113,19 @@ export function updateRadioHUD(station, statusText) {
   if (pwrBtn) pwrBtn.classList.add('pill-active');
   if (pwrLabel) { pwrLabel.textContent = state.isRadioPlaying ? 'ON AIR' : 'TUNING'; pwrLabel.classList.toggle('is-live', state.isRadioPlaying); }
   if (pwrSub) pwrSub.textContent = 'LIVE STEREO';
-  document.querySelectorAll('.radio-power-toggle-label').forEach(el => el.textContent = 'FM LIVE');
-  document.querySelectorAll('.radio-power-toggle-btn').forEach(btn => btn.classList.add('pill-active'));
+  hud.toggleLabels.forEach(el => el.textContent = 'FM LIVE');
+  hud.toggleBtns.forEach(btn => btn.classList.add('pill-active'));
   if (dotEl) {
     dotEl.className = state.isRadioPlaying ? 'hud-dot is-live' : 'hud-dot is-tuning';
   }
   const stName = station ? station.name : `${band.label} TUNING...`;
-  document.querySelectorAll('.vfd-station-name').forEach(el => {
+  hud.names.forEach(el => {
     el.textContent = stName;
   });
   const meta = station
     ? `${statusText} · ${station.countrycode || 'INTL'} · ${station.bitrate || 128}kbps (CH ${radioState.index + 1}/${Math.max(1, radioState.stations.length)})`
     : statusText;
-  document.querySelectorAll('.vfd-station-sub').forEach(el => {
+  hud.subs.forEach(el => {
     el.textContent = meta;
   });
   if (labelEl) labelEl.textContent = stName;
@@ -114,6 +134,7 @@ export function updateRadioHUD(station, statusText) {
 }
 
 const pendingFetch = {};
+let lastMuffle = -1; // setRadioMuffle が最後に掛けた値
 let tuneRequest = 0;
 
 function normalizeStation(st) {
@@ -132,20 +153,24 @@ function normalizeStation(st) {
   };
 }
 
+// ミラーはどれも同じ内容なので並列に問い合わせ、最初に返ってきたものを使う（残りは打ち切る）
 async function fetchQuery(query) {
-  for (const mirror of RADIO_MIRRORS) {
-    const ctrl = new AbortController();
-    const tId = setTimeout(() => ctrl.abort(), 3800);
-    try {
+  const ctrl = new AbortController();
+  const tId = setTimeout(() => ctrl.abort(), 3800);
+  try {
+    return await Promise.any(RADIO_MIRRORS.map(async (mirror) => {
       const res = await fetch(mirror + query, { signal: ctrl.signal });
-      if (!res.ok) continue;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
-      if (Array.isArray(json)) return json;
-    } catch (_) {} finally {
-      clearTimeout(tId);
-    }
+      if (!Array.isArray(json)) throw new Error('unexpected response');
+      return json;
+    }));
+  } catch (_) {
+    return [];
+  } finally {
+    clearTimeout(tId);
+    ctrl.abort();
   }
-  return [];
 }
 
 function fetchBandStations(bandKey) {
@@ -266,10 +291,15 @@ function teardownRadioAudio() {
       radioState.audioEl.load();
     } catch (_) {}
   }
+  for (const node of [radioState.sourceNode, radioState.analyser, radioState.muffleFilter]) {
+    if (node) try { node.disconnect(); } catch (_) {}
+  }
   radioState.audioEl = null;
+  radioState.sourceNode = null;
   radioState.analyser = null;
   radioState.freqData = null;
   radioState.muffleFilter = null;
+  lastMuffle = -1; // 次の局の新しいフィルターにも、今のこもり具合を掛け直す
   radioState.corsConnected = false;
   state.isRadioPlaying = false;
 }
@@ -334,6 +364,7 @@ export function tuneStation(index, tryCors = true) {
           muffle.Q.value = 0.7;
           src.connect(analyser);
           analyser.connect(muffle).connect(radioState.audioCtx.destination);
+          radioState.sourceNode = src;
           radioState.muffleFilter = muffle;
           radioState.analyser = analyser;
           radioState.freqData = new Uint8Array(analyser.frequencyBinCount);
@@ -385,7 +416,6 @@ export function turnRadioOff() {
 }
 
 // トンネル等でラジオをこもらせる（amount: 0=素通し 〜 1=強くこもる）
-let lastMuffle = -1;
 export function setRadioMuffle(amount) {
   const f = radioState.muffleFilter;
   if (!f || !radioState.audioCtx) return;

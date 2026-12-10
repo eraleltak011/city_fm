@@ -170,31 +170,34 @@ export function initControls() {
   });
 
   // 音量スライダー（PC・スマホ両対応・同期）
-  document.querySelectorAll('.radio-vol-slider').forEach(slider => {
+  const volumeSliders = document.querySelectorAll('.radio-vol-slider');
+  volumeSliders.forEach(slider => {
     slider.addEventListener('input', (e) => {
       const val = Number(e.target.value);
       state.radioVolume = val / 100;
       if (radioState.audioEl) radioState.audioEl.volume = state.radioVolume;
-      document.querySelectorAll('.radio-vol-slider').forEach(s => {
+      volumeSliders.forEach(s => {
         if (s !== e.target) s.value = val;
       });
     });
   });
 
   // スピード制御（巡航速度スライダー同期）
+  const speedSliders = document.querySelectorAll('.speed-slider');
+  const speedLabels = document.querySelectorAll('.speed-readout-label');
   function setCruiseSpeed(speed, notify = false) {
     const val = Math.max(30, Math.min(240, Math.round(speed)));
     state.speedKmh = val;
-    document.querySelectorAll('.speed-slider').forEach(s => {
+    speedSliders.forEach(s => {
       s.value = val;
     });
-    document.querySelectorAll('.speed-readout-label').forEach(el => {
+    speedLabels.forEach(el => {
       el.textContent = `${val} KM/H`;
     });
     if (notify) showToast(`⚡ 巡航速度: ${val} km/h`);
   }
 
-  document.querySelectorAll('.speed-slider').forEach(slider => {
+  speedSliders.forEach(slider => {
     slider.addEventListener('input', (e) => {
       setCruiseSpeed(Number(e.target.value));
     });
