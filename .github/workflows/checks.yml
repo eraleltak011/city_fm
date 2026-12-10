@@ -1,0 +1,32 @@
+# 速い検証（数十秒）。push と PR のたびに回す。
+#   verify:mobile  … スマホ用の描画経路（代替レンダラー）
+#   verify:session … 長時間走行（周回を重ねても形状・材質・テクスチャが増えない）
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: 構文チェック
+        run: git ls-files 'js/*.js' 'tools/*.js' 'tools/*.mjs' server.mjs | xargs -n1 node --check
+      - run: npm run verify:mobile
+      - run: npm run verify:session

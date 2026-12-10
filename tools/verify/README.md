@@ -28,6 +28,12 @@ npm run verify:run                      # 作業ツリーを動かして保存�
 
 **合格条件**: 画像の差が0ピクセル、かつシーンの状態が完全一致。性能の欄は参考値で、合否には使わない。
 
+## CI（GitHub Actions）
+
+- `.github/workflows/verify.yml`: PR で画面に関わるファイル（`js`・`css`・`assets`・`vendor`・HTML・このツール）が変わったら、PR のベースと比べる。画像は `--image-tolerance 40`（差 40px 以下を合格）、シーンの状態は完全一致。基準側の結果はベースのコミットごとにキャッシュする。レポートは実行結果の画面と成果物 `verify-report` に出る。手で回すときは Actions の「Run workflow」から基準を指定する。
+- `.github/workflows/checks.yml`: push と PR のたびに、構文チェック・`verify:mobile`・`verify:session` を回す。
+- ローカルの `npm run verify` は今までどおり画像も差 0 が条件（`--image-tolerance` を付けたときだけ緩める）。
+
 ## 何を固定しているか
 
 | 対象 | 方法 |

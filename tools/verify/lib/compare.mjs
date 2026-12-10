@@ -101,7 +101,7 @@ function fmt(v) {
   return s && s.length > 80 ? `${s.slice(0, 77)}...` : s;
 }
 
-export function compareRuns({ baseDir, currentDir, reportDir, baseLabel, currentLabel }) {
+export function compareRuns({ baseDir, currentDir, reportDir, baseLabel, currentLabel, imageTolerance = 0 }) {
   fs.rmSync(reportDir, { recursive: true, force: true });
   fs.mkdirSync(path.join(reportDir, 'diffs'), { recursive: true });
   const lines = [];
@@ -117,11 +117,12 @@ export function compareRuns({ baseDir, currentDir, reportDir, baseLabel, current
     if (!shotsB.has(f)) { imageRows.push(`| ${f} | 比較側に画像がない | ❌ |`); failed++; continue; }
     shotsB.delete(f);
     const r = compareImage(path.join(baseDir, 'shots', f), path.join(currentDir, 'shots', f), path.join(reportDir, 'diffs', f));
-    if (r.diffPixels !== 0) failed++;
-    imageRows.push(`| ${f} | ${r.note || `${r.diffPixels} px`} | ${r.diffPixels === 0 ? '✅' : '❌'} |`);
+    const ok = !r.note && r.diffPixels <= imageTolerance;
+    if (!ok) failed++;
+    imageRows.push(`| ${f} | ${r.note || `${r.diffPixels} px`} | ${ok ? '✅' : '❌'} |`);
   }
   for (const f of shotsB) { imageRows.push(`| ${f} | 基準側に画像がない | ❌ |`); failed++; }
-  lines.push('## 画像（差0ピクセルで合格）', '', '| 画像 | 差 | 判定 |', '| --- | ---: | :---: |', ...imageRows, '');
+  lines.push(`## 画像（差${imageTolerance}ピクセル${imageTolerance ? '以下' : ''}で合格）`, '', '| 画像 | 差 | 判定 |', '| --- | ---: | :---: |', ...imageRows, '');
 
   // シーンの状態
   lines.push('## シーンの状態（完全一致で合格）', '');
