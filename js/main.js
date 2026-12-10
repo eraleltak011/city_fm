@@ -11,7 +11,7 @@ import {
   scene,
   camera,
   chromaEffect,
-  renderFrame, updateRenderQuality, prepareGraphics,
+  renderFrame, updateRenderQuality, prepareGraphics, loadEnvironmentAssets,
   computeOptimalFov
 } from './graphics.js';
 import { advanceCourse, CruiseLoop } from './session.js';
@@ -38,6 +38,8 @@ import { setRadioMuffle, radioState } from './radio.js';
 import { updateTunnelFx, getTunnelProgress } from './tunnelFx.js';
 import { updateRoadGlow } from './roadGlow.js';
 import { updateFarTraffic } from './farTraffic.js';
+import { updateCarGlow } from './carGlow.js';
+import { trafficCars } from './vehicles.js';
 import { updateFarCity } from './farCity.js';
 import { updateRoadStuds } from './roadStuds.js';
 import {
@@ -191,6 +193,7 @@ function animate(dt, elapsed, now) {
 
   // 4. トラフィック車更新
   updateTraffic(dt, elapsed, speedMps, playerZ);
+  updateCarGlow(trafficCars);
 
   // 航空障害灯の同調フラッシュ（1.2秒周期：0.75秒点灯 / 0.45秒消灯残光・Zero-Allocation一括更新）
   const beaconCycle = elapsed % 1.2;
@@ -318,6 +321,8 @@ export function startRendering() {
 
 async function prepareRendering() {
   // 初回シェーダー生成と実際の描画が終わるまではロード画面で覆う。
+  // 夜景HDRI（環境マップ）を先に読む。読めなくても手描きの環境マップで続ける。
+  await loadEnvironmentAssets();
   if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
   else renderer.compile(scene, camera);
   await prepareGraphics();

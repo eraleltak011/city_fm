@@ -103,6 +103,8 @@ async function loadGraphics({ mobile = true, search = '', hdr = true, complete =
     cache.set(name, mod); return mod;
   }
   synthetic('three', three); synthetic('postprocessing', pp);
+  // 夜景HDRIはファイルを読まない（読めなかったときの経路＝手描きの環境マップで検証する）
+  synthetic('three/addons/loaders/RGBELoader.js', { RGBELoader: class { loadAsync() { return Promise.reject(new Error('no HDRI in unit test')); } } });
   function getModule(name) {
     if (cache.has(name)) return cache.get(name);
     const mod = new vm.SourceTextModule(fs.readFileSync(name, 'utf8'), { context, identifier: name });

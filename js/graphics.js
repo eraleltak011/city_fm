@@ -18,6 +18,8 @@ import { CONFIG, MOODS, isMobileDevice } from './config.js';
 import { mobileRendering, readQuality, saveQuality } from './rendering/profile.js';
 import { AdaptiveResolution, resolutionLimits, normalizeQuality } from './rendering/quality.js';
 import { createMobilePipeline } from './rendering/mobile.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { setCityReflections } from './reflections.js';
 
 export const canvas = document.getElementById('city-canvas');
 
@@ -237,34 +239,102 @@ function paintEnvironment(ctx, m, atamiSunset) {
   }
 }
 
-// プロシージャルPBR環境マップ生成（PMREM）
+// PBR環境マップ（PMREM）。シーン全体（scene.environment）は手描きの街（paintEnvironment）。
+// 夜はもう1枚、実写の夜景HDRI（Poly Haven「Shanghai Bund」CC0、assets/hdri/）をムードの色で染めて敷き、
+// 手描きの街を加算で重ねた環境マップを作り、車の塗装・ガラス・ビルの窓など光る材質だけに差す
+// （js/reflections.js）。HDRIは街灯・窓の光が本物のHDR（1を大きく超える）なので鋭い光の点が映る。
+// 路面・水面は手描きのままなので、ネオンの照りの色は変わらない。昼と読み込み失敗時は手描きだけ。
 export const pmrem = new THREE.PMREMGenerator(renderer);
 let envRT = null;
+let reflectRT = null;
+let nightHdri = null;
+let lastEnvArgs = null;
+const NIGHT_HDRI_URL = 'assets/hdri/shanghai_bund_1k.hdr';
+// 夜景HDRIの明るさ。実写は平均輝度が約0.5（街灯の芯は数千）で手描きの約10倍あるので大きく絞り、
+// 芯は HDRI_CAP で頭打ちにする（PMREM のぼかしで粗い面が白く飛ぶのを防ぐ）。ムードごとの倍率は MOOD_GAIN。
+const HDRI_GAIN = 0.16;
+const HDRI_CAP = 6.0;
+const MOOD_GAIN = { sunset: 0.75, rain: 1.15, snow: 0.9 };
+
+// 起動時に1回だけ読む（失敗しても手描きの環境マップのまま走れる）
+let hdriPromise = null;
+export function loadEnvironmentAssets() {
+  if (!hdriPromise) {
+    hdriPromise = new RGBELoader().loadAsync(NIGHT_HDRI_URL).then((tex) => {
+      // 球の UV へそのまま貼る（正距円筒の並びと同じ）
+      nightHdri = tex;
+      if (lastEnvArgs) rebuildEnvironment(...lastEnvArgs);
+    }).catch((error) => {
+      console.warn('Night HDRI unavailable, using painted environment:', error);
+    });
+  }
+  return hdriPromise;
+}
+
+function hdriDome(m, moodKey) {
+  // ムードの空の色（hemiSky）へ少し寄せて、街の配色から浮かないようにする
+  const tint = new THREE.Color(0xffffff).lerp(new THREE.Color(m.hemiSky), 0.35)
+    .multiplyScalar(HDRI_GAIN * (MOOD_GAIN[moodKey] ?? 1));
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(60, 32, 16),
+    new THREE.ShaderMaterial({
+      uniforms: { map: { value: nightHdri }, tint: { value: tint }, cap: { value: HDRI_CAP } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D map; uniform vec3 tint; uniform float cap; varying vec2 vUv;'
+        + 'void main() { gl_FragColor = vec4(min(texture2D(map, vUv).rgb * tint, vec3(cap)), 1.0); }',
+      side: THREE.BackSide,
+      depthWrite: false
+    })
+  );
+  // 明るい対岸のビル群が進行方向の左右に来るように回す
+  dome.rotation.y = Math.PI * 0.5;
+  return dome;
+}
+
 export function rebuildEnvironment(moodKey, location = '') {
+  lastEnvArgs = [moodKey, location];
   const atamiSunset = moodKey === 'sunset' && location === 'atami';
   const base = MOODS[moodKey];
   const m = atamiSunset ? { ...base, skyTop: '#31557d', skyMid: '#c88081', skyHorizon: '#ffd0a0', skyGround: '#dca995' } : base;
+  const useHdri = !!nightHdri && !m.daylight;
   const envScene = new THREE.Scene();
   const c = document.createElement('canvas');
   c.width = 512; c.height = 256;
   paintEnvironment(c.getContext('2d'), m, atamiSunset);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const dome = new THREE.Mesh(
+  const painted = new THREE.Mesh(
     new THREE.SphereGeometry(40, 20, 12),
     new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide })
   );
-  envScene.add(dome);
+  envScene.add(painted);
+  const disposables = [tex, painted.geometry, painted.material];
   try {
     const next = pmrem.fromScene(envScene, 0.04);
     const previous = envRT;
     envRT = next;
     scene.environment = next.texture;
     if (previous) previous.dispose();
+
+    let nextReflect = null;
+    if (useHdri) {
+      // 光る材質用：HDRIの上に手描きの街を加算で重ねる
+      const dome = hdriDome(m, moodKey);
+      disposables.push(dome.geometry, dome.material);
+      painted.material.transparent = true;
+      painted.material.blending = THREE.AdditiveBlending;
+      painted.material.depthWrite = false;
+      painted.material.needsUpdate = true;
+      envScene.add(dome);
+      dome.renderOrder = -1;
+      nextReflect = pmrem.fromScene(envScene, 0.04);
+    }
+    const previousReflect = reflectRT;
+    reflectRT = nextReflect;
+    setCityReflections(nextReflect ? nextReflect.texture : null);
+    if (previousReflect) previousReflect.dispose();
   } finally {
-    dome.geometry.dispose();
-    dome.material.dispose();
-    tex.dispose();
+    for (const d of disposables) d.dispose();
     envScene.clear();
   }
 }

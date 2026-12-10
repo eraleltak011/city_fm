@@ -11,6 +11,7 @@ import { sharedMat, makeHDRNeonMat, mergeGeos } from './materials.js';
 import { scene } from './graphics.js';
 import { addRoadLight } from './roadGlow.js';
 import { buildPassengerParts, rotatePartsHalfTurn, strutGeometry } from './vehicleParts.js';
+import { useCityReflections } from './reflections.js';
 import { roundedBox, modelMats, createVehiclePaint, addVehicleCoachwork, batchStaticModelParts } from './modelDetails.js';
 import { PLAYER_Z } from './driving.js';
 
@@ -180,7 +181,7 @@ const wheelTireMat = new THREE.MeshStandardMaterial({ color: 0x111317, roughness
 const wheelRimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.92 });
 const wheelDiscMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.35, metalness: 0.8 });
 const blackTrimMat = new THREE.MeshStandardMaterial({ color: 0x16181f, roughness: 0.68, metalness: 0.15 });
-const chromeTrimMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.12, metalness: 0.96 });
+const chromeTrimMat = useCityReflections(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.12, metalness: 0.96 }));
 const exhaustMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.22, metalness: 0.92 });
 const grilleMat = new THREE.MeshStandardMaterial({ map: createGrilleTexture(), roughness: 0.45, metalness: 0.5 });
 const numberPlateMat = new THREE.MeshBasicMaterial({ map: createNumberPlateTexture() });
@@ -193,8 +194,8 @@ const busLowerMat = new THREE.MeshStandardMaterial({ color: 0x164670, roughness:
 const taxiLanternMat = makeHDRNeonMat(0x01cdfe, 2.2); // 東京タクシーの青色行灯
 const taxiStripeMat = new THREE.MeshStandardMaterial({ color: 0xb3122b, roughness: 0.4, metalness: 0.3 }); // タクシーのドア帯
 // 乗用車の窓：薄いスモークで車内（シート・運転手）が透け、映り込みは残す
-const carGlassMat = new THREE.MeshPhysicalMaterial({ color: 0x1b3042, roughness: 0.06, metalness: 0.15,
-  clearcoat: 0.7, clearcoatRoughness: 0.1, envMapIntensity: 1.7, transparent: true, opacity: 0.52, depthWrite: false, side: THREE.DoubleSide }); // 両面：奥の窓越しにも色が乗る
+const carGlassMat = useCityReflections(new THREE.MeshPhysicalMaterial({ color: 0x1b3042, roughness: 0.06, metalness: 0.15,
+  clearcoat: 0.7, clearcoatRoughness: 0.1, envMapIntensity: 1.7, transparent: true, opacity: 0.52, depthWrite: false, side: THREE.DoubleSide })); // 両面：奥の窓越しにも色が乗る
 const cabinMat = new THREE.MeshStandardMaterial({ color: 0x5b4b57, roughness: 0.92, metalness: 0.02 }); // シートのモケット
 DETAIL_MATS.add(cabinMat); // 遠い車では車内を描かない
 const busDestMat = new THREE.MeshBasicMaterial({ map: createDestinationTexture(), toneMapped: false });
@@ -205,6 +206,21 @@ busDestMat.color.setScalar(1.6); // 方向幕（文字の発光）
 // テール（赤）と左右ウインカー（橙）。部位ごとの頂点範囲の色を、明るさが変わったときだけ書き換える。
 const TAIL_COLOR = new THREE.Color(0xff2244);
 const BLINK_COLOR = new THREE.Color(0xffa500);
+// 灯火のレンズ：横の細いリブ（明暗の縞）と、縁ほど少し暗いレンズの厚み。ベタ塗りの板に見えないようにする
+function addLensRibs(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = 'varying vec3 vLampPos;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vLampPos = position;');
+    shader.fragmentShader = 'varying vec3 vLampPos;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        float rib = abs(fract(vLampPos.y * 24.0) - 0.5) * 2.0;
+        float cell = abs(fract(vLampPos.x * 9.0) - 0.5) * 2.0;
+        diffuseColor.rgb *= (0.7 + 0.42 * smoothstep(0.15, 0.6, rib)) * (0.88 + 0.16 * smoothstep(0.85, 0.2, cell));
+      }`);
+  };
+  material.customProgramCacheKey = () => 'rear_lamp_lens_v1';
+  return material;
+}
+
 function buildRearLamps(tailGeos, blinkLGeos, blinkRGeos) {
   const parts = [...tailGeos.map(g => [g, 0]), ...blinkLGeos.map(g => [g, 1]), ...blinkRGeos.map(g => [g, 2])];
   const geos = [];
@@ -220,7 +236,7 @@ function buildRearLamps(tailGeos, blinkLGeos, blinkRGeos) {
   }
   const geometry = mergeGeos(geos);
   geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(offset * 3), 3));
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+  const mesh = new THREE.Mesh(geometry, addLensRibs(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
   mesh.userData.modelArticulated = true; // 色を書き換えるので車体とは結合しない
   const lamps = { mesh, ranges, levels: [-1, -1, -1] };
   setRearLamps(lamps, 1.85, 0.08, 0.08);
@@ -661,6 +677,19 @@ function createTrafficCar(index, opts = {}) {
 
   // テール・左右ウインカーは頂点カラーで光らせる1メッシュ（描画1回）にまとめる
   // （左右は車から見た向き。対向車は180°回しているので入れ替わる位置に来る）
+  // 灯火のにじみ（js/carGlow.js）の位置：ウインカーは形状の中心（結合する前に測る）
+  const lampCenter = (geos) => {
+    const box = new THREE.Box3();
+    for (const geo of geos) { geo.computeBoundingBox(); box.union(geo.boundingBox); }
+    return box.isEmpty() ? null : box.getCenter(new THREE.Vector3());
+  };
+  const glow = isPlayer ? null : {
+    rearZ, frontZ, rearDir: Math.sign(rearZ),
+    tailX: [-tailRoadX, tailRoadX], tailY,
+    headX: [-hlSpread, hlSpread], headY: hlY,
+    blinkL: lampCenter(blinkLGeos), blinkR: lampCenter(blinkRGeos)
+  };
+  if (glow && (!glow.blinkL || !glow.blinkR)) glow.blinkL = glow.blinkR = null;
   const lamps = buildRearLamps(tailGeos, blinkLGeos, blinkRGeos);
   g.add(tailGlow, lamps.mesh);
 
@@ -714,6 +743,7 @@ function createTrafficCar(index, opts = {}) {
     passTargetSpawnId: 0,
     passElapsed: 0,
     lamps,
+    glow,
     signalTimer: 0,
     signalDirection: 0,
     signalLead: 0,

@@ -1,5 +1,6 @@
 // 景観・人物・他車用。形状と材質は初期化時に生成し、走行中には生成しない。
 import * as THREE from 'three';
+import { useCityReflections } from './reflections.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createTreeCrownGeometry, createTreeTrunkGeometry } from './vegetationGeometry.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -61,6 +62,8 @@ export const modelMats = {
     emissive: 0x613a1b, emissiveIntensity: 0.45 }),
   displayLight: new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd39b).multiplyScalar(1.5), toneMapped: false })
 };
+useCityReflections(modelMats.glass);
+useCityReflections(modelMats.coachPaint);
 
 // 車の塗装：メタリックの「フロップ」（正面を向く面は明るく、斜めに逃げる面は暗く沈む）と、
 // 車体の下ほど暗くなる陰影で、単色の箱に見えないようにする（車体の座標の y を使う）。
@@ -84,8 +87,8 @@ function addPaintShading(material) {
 }
 
 export function createVehiclePaint(color) {
-  return addPaintShading(new THREE.MeshPhysicalMaterial({ color, roughness: 0.24, metalness: 0.6,
-    clearcoat: 0.85, clearcoatRoughness: 0.12, envMapIntensity: 1.6 }));
+  return useCityReflections(addPaintShading(new THREE.MeshPhysicalMaterial({ color, roughness: 0.24, metalness: 0.6,
+    clearcoat: 0.85, clearcoatRoughness: 0.12, envMapIntensity: 1.6 })));
 }
 
 // 太い幹から複数の葉塊へ分かれたシルエット。低分割の形状を共有する。
