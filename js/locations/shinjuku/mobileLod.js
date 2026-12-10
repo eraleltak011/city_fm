@@ -6,7 +6,7 @@
 import { isMobileDevice } from '../../config.js';
 
 export const MOBILE_LOD = isMobileDevice;
-export const MOBILE_DETAIL_DIST = 180;   // これより先は細部を省く（スマホの画面では看板が数ピクセルになる距離。霧の透過率 約0.73）
+const MOBILE_DETAIL_DIST = 180;   // これより先は細部を省く（スマホの画面では看板が数ピクセルになる距離。霧の透過率 約0.73）
 export const MOBILE_SIDE_STREET_DIST = 200; // 横道の谷間はこれより近いときだけ描く
 
 // 結合後の子メッシュのうち、coreMats に含まれない材質のもの（keep に挙げたものを除く）を「細部」として印を付ける

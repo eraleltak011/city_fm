@@ -148,7 +148,7 @@ async function fetchQuery(query) {
   return [];
 }
 
-export function fetchBandStations(bandKey) {
+function fetchBandStations(bandKey) {
   if (!BAND_CONFIG[bandKey]) return Promise.resolve([]);
   if (radioCache[bandKey] && radioCache[bandKey].length > 0) return Promise.resolve(radioCache[bandKey]);
   if (pendingFetch[bandKey]) return pendingFetch[bandKey];
@@ -198,7 +198,7 @@ function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
-export function renderStationList() {
+function renderStationList() {
   const containers = document.querySelectorAll('.station-list');
   if (!containers.length) return;
   const band = BAND_CONFIG[state.radioBand];
@@ -257,7 +257,7 @@ export function selectStationFromList(index) {
   }
 }
 
-export function teardownRadioAudio() {
+function teardownRadioAudio() {
   clearTimeout(radioState.seekTimer);
   if (radioState.audioEl) {
     try {

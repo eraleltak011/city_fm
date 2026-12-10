@@ -6,8 +6,8 @@ import { sharedMat } from './materials.js';
 import { scene } from './graphics.js';
 
 // 遠景の夜間航空機
-export const airplane = new THREE.Group();
-export let planeStrobe = null;
+const airplane = new THREE.Group();
+let planeStrobe = null;
 (() => {
   const fus = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 10, 8), sharedMat.silverMetal);
   fus.rotation.z = Math.PI / 2;
@@ -21,13 +21,13 @@ export let planeStrobe = null;
 })();
 
 // 雨パーティクル
-export const rainPositions = new Float32Array(CONFIG.RAIN_COUNT * 3);
+const rainPositions = new Float32Array(CONFIG.RAIN_COUNT * 3);
 for (let i = 0; i < CONFIG.RAIN_COUNT; i++) {
   rainPositions[i * 3] = (Math.random() - 0.5) * 90;
   rainPositions[i * 3 + 1] = Math.random() * 45;
   rainPositions[i * 3 + 2] = -Math.random() * 160 + 20;
 }
-export const rainGeo = new THREE.BufferGeometry();
+const rainGeo = new THREE.BufferGeometry();
 rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
 export const rainSystem = new THREE.Points(
   rainGeo,
@@ -51,7 +51,7 @@ const snowTex = (() => {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 })();
-export const snowPositions = new Float32Array(CONFIG.SNOW_COUNT * 3);
+const snowPositions = new Float32Array(CONFIG.SNOW_COUNT * 3);
 const snowPhase = new Float32Array(CONFIG.SNOW_COUNT);
 const snowFall = new Float32Array(CONFIG.SNOW_COUNT);
 for (let i = 0; i < CONFIG.SNOW_COUNT; i++) {
@@ -61,7 +61,7 @@ for (let i = 0; i < CONFIG.SNOW_COUNT; i++) {
   snowPhase[i] = Math.random() * Math.PI * 2;
   snowFall[i] = 3.2 + Math.random() * 3.6;
 }
-export const snowGeo = new THREE.BufferGeometry();
+const snowGeo = new THREE.BufferGeometry();
 snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
 export const snowSystem = new THREE.Points(
   snowGeo,

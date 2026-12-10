@@ -6,7 +6,7 @@ import { applyFacadeMapping } from '../facadeMapping.js';
 // 湾岸のホテル・マンション。1タイル = 8柱間（3.6m）× 12階（3.2m）を実寸で繰り返す。
 //   各階：掃き出し窓（カーテン・ブラインド）→ 手前にすりガラスの手すり → スラブの小口。
 //   2柱間ごとに戸境の壁。灯りは電球色が中心で、アクセント色はごくまれ。
-export const HOTEL_TILE = { tileW: 28.8, tileH: 38.4, bays: 8, floors: 12 };
+const HOTEL_TILE = { tileW: 28.8, tileH: 38.4, bays: 8, floors: 12 };
 
 // scale: 遠景（湾の向こうのスカイライン）は窓を大きめにして、点の砂粒に見えないようにする
 export function createBayshoreBuildingMaterial(accentHex, { scale = 1 } = {}) {

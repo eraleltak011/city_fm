@@ -42,7 +42,7 @@ function cylinderZ(list, r, depth, seg, x, y, z) {
 
 // 側面輪郭の押し出しボディ。下辺はタイヤの円に沿って切り欠く。
 //   upper: 前下端→後下端の順の [u, v]（u は前が正、v は地面からの高さ）
-export function profiledBody(width, length, upper, { bottom = 0.26, wheelU, archR = 0.43, wheelY = 0.34, bevel = 0.035 } = {}) {
+function profiledBody(width, length, upper, { bottom = 0.26, wheelU, archR = 0.43, wheelY = 0.34, bevel = 0.035 } = {}) {
   const half = length / 2;
   const dy = Math.max(-archR + 0.001, Math.min(archR - 0.001, bottom - wheelY));
   const dx = Math.sqrt(archR * archR - dy * dy);
@@ -90,7 +90,7 @@ function outwardTriangles(verts, quads) {
 }
 
 // 内側へ絞ったキャビン（ガラス）。底面は車体に埋まるので作らない。
-export function greenhouseGeometry({ wB, wT, vB, vT, uFB, uFT, uRT, uRB }) {
+function greenhouseGeometry({ wB, wT, vB, vT, uFB, uFT, uRT, uRB }) {
   const v = [
     [-wB / 2, vB, -uFB], [wB / 2, vB, -uFB], [-wB / 2, vB, -uRB], [wB / 2, vB, -uRB],
     [-wT / 2, vT, -uFT], [wT / 2, vT, -uFT], [-wT / 2, vT, -uRT], [wT / 2, vT, -uRT]
@@ -117,7 +117,7 @@ function sidePanel(list, gh, side, uB0, uB1, uT0, uT1, offset = 0.012, vB = gh.v
 }
 
 // 車種ごとの寸法。u は車体中心から前向き、v は地面からの高さ（m）。
-export const PASSENGER_SPECS = {
+const PASSENGER_SPECS = {
   // 0: 4ドアセダン（角張った80sの3ボックス）
   0: {
     width: 2.0, length: 4.75,

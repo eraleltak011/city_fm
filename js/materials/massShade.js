@@ -8,7 +8,7 @@
 // 生成は applyMassShade を呼んだときだけ（読み込み時には何も作らない）。
 import * as THREE from 'three';
 
-export const massShadeUniforms = {
+const massShadeUniforms = {
   uMassBounce: { value: new THREE.Color(0, 0, 0) },
   uMassSky: { value: 0 },
   uMassGrime: { value: 1 }
@@ -75,7 +75,7 @@ const FRAG_BOUNCE = `
 `;
 
 const patched = new WeakSet();
-export function applyMassShade(material) {
+function applyMassShade(material) {
   if (!material || patched.has(material) || material.userData.noMassShade) return;
   if (!material.isMeshStandardMaterial) return; // Physical も含む
   patched.add(material);

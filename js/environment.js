@@ -89,7 +89,7 @@ for (let i = 0; i < starCount; i++) {
   starPos[i * 3 + 1] = r * Math.cos(ph) + 20;
   starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
 }
-export const starGeo = new THREE.BufferGeometry();
+const starGeo = new THREE.BufferGeometry();
 starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
 export const starField = new THREE.Points(
   starGeo,
@@ -98,9 +98,9 @@ export const starField = new THREE.Points(
 scene.add(starField);
 
 // 天体（夕日のレトロサン / 深夜の黄色い月 / 雨天の霞む月）
-export const sunCanvas = document.createElement('canvas');
+const sunCanvas = document.createElement('canvas');
 sunCanvas.width = 512; sunCanvas.height = 512;
-export const sunTex = new THREE.CanvasTexture(sunCanvas);
+const sunTex = new THREE.CanvasTexture(sunCanvas);
 sunTex.colorSpace = THREE.SRGBColorSpace;
 
 export const retroSun = new THREE.Mesh(
@@ -319,7 +319,7 @@ export function updateWater(elapsed) {
 // 4車線アスファルト道路（Z方向96分割でカーブ追従）
 // カラー（骨材の粒・補修跡・タイヤ痕・かすれたペイント）と、
 // 同一レイアウトのラフネスマップ（ペイントとタイヤ痕は磨かれて濡れたように光る）を同時生成。
-export const roadTexCanvas = document.createElement('canvas');
+const roadTexCanvas = document.createElement('canvas');
 roadTexCanvas.width = 512; roadTexCanvas.height = 1024;
 const roadRoughCanvas = document.createElement('canvas');
 roadRoughCanvas.width = 512; roadRoughCanvas.height = 1024;
@@ -428,7 +428,7 @@ export const roadMat = new THREE.MeshStandardMaterial({
   metalness: 0.38,
   envMapIntensity: 1.5
 });
-export const roadMesh = new THREE.Mesh(new THREE.PlaneGeometry(19.6, 580, 1, 96), roadMat);
+const roadMesh = new THREE.Mesh(new THREE.PlaneGeometry(19.6, 580, 1, 96), roadMat);
 roadMesh.rotation.x = -Math.PI / 2;
 roadMesh.position.set(0, 0.01, -240);
 scene.add(roadMesh);

@@ -16,7 +16,7 @@ import { scene, camera, renderer, mobileRendererEnabled, getRenderQualityMode } 
 import { radioState } from './radio.js';
 
 const COCKPIT_LAYER = 1;
-export const COCKPIT_EYE = { offsetX: 0.42, height: 1.05 };
+const COCKPIT_EYE = { offsetX: 0.42, height: 1.05 };
 
 // 横長（PC）と縦長（スマホ）の視野角。縦長は上下にダッシュと窓を両立させるため広め
 function cockpitFov(aspect) {
@@ -201,7 +201,7 @@ function roundedPlate(w, h, r, material) {
 }
 
 // リグ構築
-export const cockpitRig = new THREE.Group();
+const cockpitRig = new THREE.Group();
 cockpitRig.name = 'cockpitRig';
 cockpitRig.visible = false;
 let wheelSpin = null; // ステアリング回転用グループ

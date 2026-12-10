@@ -130,7 +130,7 @@ export function computeBayshoreCurvature(lapDistance) {
 }
 
 // 周回距離上の固定位置にオブジェクトを置く
-export const COURSE_AHEAD = 720; // フォグで見えなくなる距離より奥から出現させる
+const COURSE_AHEAD = 720; // フォグで見えなくなる距離より奥から出現させる
 
 // coursePos(周回距離) にあるオブジェクトを、現在の lapD に対する前方距離へ配置
 export function placeOnCourse(obj, coursePos, lapD, behind) {

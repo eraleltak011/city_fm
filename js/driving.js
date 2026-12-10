@@ -1,14 +1,14 @@
 // 描画に依存しない追従・車線変更判断。速度はワールド座標のm/s。
 import { CONFIG } from './config.js';
 
-export const LANE_CHANGE_LOOKAHEAD = 3;
+const LANE_CHANGE_LOOKAHEAD = 3;
 export const PLAYER_Z = 5.2;
 
-export function physicallyOccupiesLane(car, lane) {
+function physicallyOccupiesLane(car, lane) {
   return Math.abs(car.position.x - CONFIG.LANE_X[lane]) < (car.userData.width || 2) / 2 + 1;
 }
 
-export function occupiesLane(car, lane) {
+function occupiesLane(car, lane) {
   const data = car.userData;
   return data.laneIdx === lane || data.targetLaneIdx === lane
     || physicallyOccupiesLane(car, lane);
@@ -59,7 +59,7 @@ export function leaderInLane(subject, lane, cars, player = null) {
   return nearest;
 }
 
-export function bumperGap(subject, leader) {
+function bumperGap(subject, leader) {
   return (leader.position.z - subject.position.z) * (subject.userData.isOncoming ? 1 : -1)
     - halfLengths(subject, leader);
 }

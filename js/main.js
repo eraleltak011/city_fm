@@ -51,7 +51,7 @@ import {
   leaveCockpit
 } from './cockpit.js';
 import { initControls } from './controls.js';
-import { initPerfMeter, tickPerfMeter, resetPerfMeter } from './perfMeter.js';
+import { tickPerfMeter, resetPerfMeter } from './perfMeter.js';
 import { applyMood, applyLocation } from './sceneSettings.js';
 import { applyMassShadeTo } from './materials/massShade.js';
 

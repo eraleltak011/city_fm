@@ -17,7 +17,7 @@ const MIME = {
 export function serveDir(root) {
   const server = http.createServer((req, res) => {
     const urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    let file = path.join(root, urlPath === '/' ? 'index.html' : urlPath);
+    const file = path.join(root, urlPath === '/' ? 'index.html' : urlPath);
     if (!file.startsWith(root)) { res.writeHead(403); res.end(); return; }
     fs.readFile(file, (err, data) => {
       if (err) { res.writeHead(404); res.end('not found'); return; }

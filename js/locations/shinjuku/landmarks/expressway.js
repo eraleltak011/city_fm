@@ -7,7 +7,7 @@ import { sharedMat, addBoxToGeoList, makeHDRNeonMat } from '../../../materials.j
 import { merged, sign, fixture } from './helpers.js';
 import { SHINJUKU_EXPRESSWAY_DIP } from '../../../shinjukuSections.js';
 
-export const EXPRESSWAY_POSITION = SHINJUKU_EXPRESSWAY_DIP;
+const EXPRESSWAY_POSITION = SHINJUKU_EXPRESSWAY_DIP;
 const HALF = 170;        // 桁の半長（x）
 const DECK_Y = 14;       // 桁下の高さ
 const WIDTH = 19;        // 桁の幅（z）

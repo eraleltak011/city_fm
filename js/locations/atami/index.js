@@ -60,7 +60,7 @@ function buildAtami() {
   const { castleHill, ropewayGondola, ropewayStart, ropewayEnd } = buildCastle(ctx);
   const { breakwater } = buildBreakwater(ctx);
   const { atamiYachts } = buildYachts(ctx);
-  const { hatsushima, hatsushimaBeacon } = buildHatsushima(ctx);
+  const { hatsushimaBeacon } = buildHatsushima(ctx);
   const { atamiIsaribi } = buildIsaribi(ctx);
   const { atamiMoonRoad, moonRoadTex, MOON_ROAD_LEN } = buildMoonRoad(ctx);
   const { fishingHuts, bathhouse } = buildShoreLife(ctx);

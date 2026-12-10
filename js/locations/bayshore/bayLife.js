@@ -13,7 +13,7 @@ import { state } from '../../state.js';
 import { applyFogScale } from '../../materials/fogScale.js';
 import { hash01 } from '../variety.js';
 
-export const GATE_BRIDGE_POS = 4120;
+const GATE_BRIDGE_POS = 4120;
 
 // 1. 旅客機
 const PLANE_COUNT = 3;

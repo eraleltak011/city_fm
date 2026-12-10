@@ -252,7 +252,7 @@ export function mergeStaticGroup(group, keepSets = []) {
         continue;
       }
       local.multiplyMatrices(inverse, child.matrixWorld);
-      let geometry = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
+      const geometry = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
       geometry.applyMatrix4(local);
       if (local.determinant() < 0) flipWinding(geometry);
       if (isKept) { keepGeos[keepIndex.get(child)].push(geometry); continue; }

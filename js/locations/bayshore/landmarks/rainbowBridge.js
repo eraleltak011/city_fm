@@ -20,7 +20,7 @@ export function buildRainbowBridge({ group }) {
     const lampPositions = [];
     const bg = new THREE.Group();
     // 主塔の部材（白い鋼製）を材質ごとに集めて最後に結合する
-    const towerGeos = [], concreteGeos = [], ledGeos = [], stripGeos = [];
+    const towerGeos = [], concreteGeos = [], ledGeos = [];
     // 上へ細くなる角柱（箱の上面の頂点だけ幅・奥行きを詰める）
     const taperedColumn = (list, wb, db, wt, dt, h, x, y, z) => {
       const geo = new THREE.BoxGeometry(wb, h, db);

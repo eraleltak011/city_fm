@@ -35,7 +35,6 @@ export function buildGantries({ group }) {
         : createSignTexture(t, '#07482b', '#ffffff', '#ffffff', false)
     )
   );
-  const gantrySigns = [];
   for (let i = 0; i < CONFIG.ARCH_COUNT; i++) {
     const g = new THREE.Group();
     const postGeo = new THREE.BoxGeometry(0.45, 9.2, 0.45);

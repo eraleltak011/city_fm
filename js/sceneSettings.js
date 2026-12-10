@@ -118,7 +118,7 @@ export function applyMood(moodKey) {
   rimLight.intensity = m.rimIntensity;
   roadMat.roughness = m.roadRoughness;
   roadMat.metalness = m.roadMetalness;
-  // 街ごとの材質（新宿の歩道・熱海のプロムナードの濡れ具合）。表示中でない街も合わせておく
+  // 街ごとの材質（新宿の歩道・熱海のプロムナードの濡れ具合）
   for (const key in cities) cities[key].applyMood?.(m);
   applyLocationAtmosphere();
   rainSystem.visible = m.showRain;

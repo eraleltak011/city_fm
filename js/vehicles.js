@@ -333,7 +333,7 @@ function createTrafficCar(index, opts = {}) {
   const isPlayer = !!opts.isPlayer;
   const type = opts.type ?? index % 6;
   let laneIdx = isPlayer ? 0 : (index % 4 >= 2 ? 3 : 0);
-  let isOncoming = laneIdx >= 2;
+  const isOncoming = laneIdx >= 2;
 
   // 日本仕様（左側通行）：
   // レーン0: -6.9 (左側走行車線), レーン1: -2.3 (追越ファストレーン)
@@ -348,19 +348,18 @@ function createTrafficCar(index, opts = {}) {
 
   // 車体基本寸法
   let bW = 2.0;
-  let bH = 1.1;
   let bL = 4.75;
 
   if (type === 1) { // クーペ
-    bW = 1.96; bH = 0.92; bL = 4.58;
+    bW = 1.96; bL = 4.58;
   } else if (type === 2) { // タクシー
-    bW = 2.0; bH = 1.1; bL = 4.8;
+    bW = 2.0; bL = 4.8;
   } else if (type === 3) { // 1BOXバン
-    bW = 2.04; bH = 1.78; bL = 4.88;
+    bW = 2.04; bL = 4.88;
   } else if (type === 4) { // バス
-    bW = 2.45; bH = 3.25; bL = 10.4;
+    bW = 2.45; bL = 10.4;
   } else if (type === 5) { // トラック
-    bW = 2.38; bH = 3.2; bL = 8.5;
+    bW = 2.38; bL = 8.5;
   }
 
   const frontZ = isOncoming ? bL / 2 + 0.03 : -bL / 2 - 0.03;
