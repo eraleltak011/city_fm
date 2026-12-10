@@ -92,7 +92,7 @@ export function buildNewAkao(ctx) {
 
     const roofY = -3.2 + 16 + 17;
     // 屋上の大看板（道路側・海側の両面）
-    const signTex = createSignTexture('HOTEL NEW AKAO', '#eee4d2', '#812e30', '#bba78d', false);
+    const signTex = createSignTexture('HOTEL NEW SAZANAMI', '#eee4d2', '#812e30', '#bba78d', false);
     const frameGeos = [];
     addBoxToGeoList(frameGeos, 0.5, 7.6, 0.5, -26, roofY + 4, -16);
     addBoxToGeoList(frameGeos, 0.5, 7.6, 0.5, -26, roofY + 4, 16);
@@ -107,7 +107,7 @@ export function buildNewAkao(ctx) {
     g.add(signRoad, signSea);
 
     // 道路側の縦看板「ニューアカオ」
-    const vSign = signPlane(createSignTexture('ニューアカオ', '#eee4d2', '#812e30', '#bba78d', true, { subText: 'HOTEL' }), 3.2, 12.5);
+    const vSign = signPlane(createSignTexture('ニューさざなみ', '#eee4d2', '#812e30', '#bba78d', true, { subText: 'HOTEL' }), 3.2, 12.5);
     vSign.rotation.y = Math.PI / 2;
     vSign.position.set(-24.4, 7.5, 34);
     g.add(vSign);

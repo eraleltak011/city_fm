@@ -9,8 +9,8 @@ export function buildSouthShops(ctx) {
   const glass = new THREE.MeshStandardMaterial({ color: 0x435260, metalness: 0.35, roughness: 0.35, emissive: 0x56483c, emissiveIntensity: 0.35 });
   const warm = new THREE.MeshStandardMaterial({ color: 0xc8ad88, emissive: 0xa27349, emissiveIntensity: 0.6 });
   return [
-    { key: 'lumine', name: 'LUMINE', height: 25, width: 48, wall: 0xc5bdb0, bg: '#eee8dc', ink: '#282527' },
-    { key: 'newoman', name: 'NEWoMan', height: 32, width: 50, wall: 0xaaa8a2, bg: '#22252a', ink: '#f7f4ed' }
+    { key: 'lumine', name: 'LUCENT', height: 25, width: 48, wall: 0xc5bdb0, bg: '#eee8dc', ink: '#282527' },
+    { key: 'newoman', name: 'NEO MODE', height: 32, width: 50, wall: 0xaaa8a2, bg: '#22252a', ink: '#f7f4ed' }
   ].map(spec => {
     const g = new THREE.Group();
     g.name = `south-shop-${spec.key}`;

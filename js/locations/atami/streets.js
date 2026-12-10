@@ -16,7 +16,7 @@ export function buildStreets(ctx) {
     port: ['熱海港  親水公園 ←', '初島航路 ← 熱海港'],
     beach: ['熱海サンビーチ ←', 'ATAMI ONSEN ♨ 1989'],
     nishikigaura: ['錦ヶ浦  伊東 ↑', '錦ヶ浦トンネル'],
-    akao: ['ニューアカオ ←', '伊東 ↑  網代 ↑'],
+    akao: ['ニューさざなみ ←', '伊東 ↑  網代 ↑'],
     coast: ['国道135号  熱海 ↑', '湯河原 ←  熱海駅 ↑']
   };
   const atamiSectionSignTexs = ATAMI_SECTIONS.map(sec =>

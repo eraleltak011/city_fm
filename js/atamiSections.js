@@ -40,7 +40,7 @@ export const ATAMI_SECTIONS = [
     slope: () => 0.00008
   },
   {
-    key: 'akao', label: 'NEW AKAO', name: 'ニューアカオ',
+    key: 'akao', label: 'NEW SAZANAMI', name: 'ニューさざなみ',
     start: 1950, end: 2450, shore: 'cliff', town: false, hillside: false, steam: false, palms: false, rockWall: true,
     curve: () => 0.00030,
     slope: () => 0.00002
