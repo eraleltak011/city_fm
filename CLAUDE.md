@@ -15,7 +15,7 @@
 
 ### 2.1 アプリ全体
 - `index.html`: タイトル（スタート）画面。中身は `js/title/`（`main.js`・`scene.js`・`areas.js`・`audio.js`）と `css/title.css`。エリアを選ぶと `cruise.html?area=<街>` へ移る。
-- `cruise.html`: 走行画面。Tailwind CSS、Three.js ESM（importmap で esm.sh の three@0.170.0）、pmndrs/postprocessing、HTML UI（Safe-Area対応）。`js/bootstrap.js` の `boot()` から起動する。HUD は `css/hud.css`：上に現在地と曲・実速・HUDを隠すボタン、下にドック（エリア切替・カーステレオ・設定ボタン）、ドックから開く設定シート（ドライブ／景色／ラジオのタブ。スマホは下から、幅900px以上は右側）。
+- `cruise.html`: 走行画面。Three.js ESM（importmap で `vendor/` の three@0.170.0）、pmndrs/postprocessing、Tailwind の書き出し（`css/tailwind.css`。CDN は使わない）、HTML UI（Safe-Area対応）。`js/bootstrap.js` の `boot()` から起動する。HUD は `css/hud.css`：上に現在地と曲・実速・HUDを隠すボタン、下にドック（エリア切替・カーステレオ・設定ボタン）、ドックから開く設定シート（ドライブ／景色／ラジオのタブ。スマホは下から、幅900px以上は右側）。
 - `js/bootstrap.js`: Three.js と街の生成を始める前に、独立した初回ロード画面を一度描画する。
 - `js/main.js`: エントリーポイント（`cruise.html` から `bootstrap.js` 経由で読み込む）、メインアニメーションループ、日本規格左車線巡航＆約2秒かけて緩やかにファストレーンへ車線変更・追越するインテリジェント制御（俯瞰モードでは車線変更によるカメラ揺れを排除）。
 - `js/cities.js`: 4つの街（お台場・新宿・熱海・札幌）。持つのは表示中の街だけ。表示するときに `ensureCity` で組み立て、エリアを切り替えると前の街は `disposeCity` で捨てる（次に来たら作り直す）。捨てるのは、その街を作る間に作られた形状・材質・テクスチャ（three.js の `id` の範囲で見分ける）と、走行中に付け替える `warmMaterials`・`warmTextures`。共有の材質（`pools.js` など）と、three.js が最初の Sprite で作る全 Sprite 共通の形状は残す。各登録（路面の光・映り込み・窓の明かり・トンネル・曲率の除外 `setCityTeardown`）からも外す。作った直後に `main.js` が `setCitySetup` で登録した処理（建物の量感・曲率シェーダー・曲げない物の除外）を掛け、`sceneSettings.js` が今のムードを合わせ、エリア切替のロード画面の間にシェーダーの用意と下描き（`prewarmObjects`）を済ませる。`cities` には今ある街だけが入るので、ほかの街を直接 `cities.atami` のように参照しない。どの街も `group`・`update(dt, elapsed, dz, beatEnergy, now)` を持つ共通の形で返し、`main.js`・`sceneSettings.js` は `cities[state.location]` を通して扱う（街ごとの if 分岐を書かない）。
@@ -87,8 +87,13 @@
 - 使うのは CC0 のものだけ（クレジット表記は不要だが、出典は `assets/CREDITS.md` に書く）。
 - 読み込みは起動時に1回だけ（`main.js` の `prepareRendering` で待つ）。読めなくても手続き生成のままで動くようにする。
 
-### 2.5 開発ツール
-- `tools/verify/`: 挙動不変チェック（検証ハーネス）。基準コミットと作業ツリーを同じ乱数・時刻・操作列で動かし、画像とシーンの状態（生成順の `id` を含む）を比べる。`npm run verify -- --base <基準>`（基準コミットからは index.html・cruise.html・js・css・assets を取り出す）。使い方は `tools/verify/README.md`。
+### 2.5 同梱ライブラリ（`vendor/`）
+- three.js・postprocessing は CDN を使わず `vendor/` から読む（importmap）。中身は `node_modules` から `npm run vendor`（`tools/vendor/run.mjs`）で写したもので、手で書き換えない。版は `package.json` の devDependencies で固定し、`vendor/VERSIONS.json` に写した版が残る。
+- three の addons を新しく使うときは `tools/vendor/run.mjs` の一覧に足して `npm run vendor`。
+- Tailwind は CDN をやめ、使っているクラスの CSS を `css/tailwind.css` に書き出して固定している（`hud.css` の後に読む）。新しいクラスは `hud.css` に普通の CSS で書く。
+
+### 2.6 開発ツール
+- `tools/verify/`: 挙動不変チェック（検証ハーネス）。基準コミットと作業ツリーを同じ乱数・時刻・操作列で動かし、画像とシーンの状態（生成順の `id` を含む）を比べる。`npm run verify -- --base <基準>`（基準コミットからは index.html・cruise.html・js・css・assets・vendor を取り出す）。使い方は `tools/verify/README.md`。
 - 検証ハーネスは生成順（`id`）まで比べる。構成を変えて生成順だけがずれた場合は、レポートの「生成順のずれ」と画像の差が0であることを確かめる。
 - `npm run verify:mobile`（スマホ描画経路）・`npm run verify:session`（長時間走行）: 代替レンダラーで動く単体の検証。
 - `npm run perf`（`tools/perf/`）: 実機の GPU（Google Chrome を画面ありで起動）で走行画面を動かし、街ごとのフレームレート（平均・p99・最悪・引っかかり）、エリア切替の時間、切替を繰り返したときのメモリ（JS・GPU の形状とテクスチャ・シェーダー数）、ロード画面が閉じた後に作られたシェーダーの数を測る。2周目以降に同じ街へ戻って GPU の形状・テクスチャが増えていたら漏れとして終了コード 1（街を足したら回す）。時刻・乱数は固定しない。使い方は `tools/perf/README.md`。

@@ -34,7 +34,10 @@ function resolveDep(spec) {
   }
 }
 
-// CDN（esm.sh / Tailwind / Google Fonts）をローカルの固定版に差し替える
+// three.js・postprocessing をローカルの固定版（node_modules）に差し替える。
+//   今のコードは vendor/ から、vendor 化する前の基準コミットは esm.sh から読むので、どちらも同じ中身にそろえる。
+//   three は非 min 版を配り、UUID の乱数を景観とは別の乱数列にする（下の rewrite）。
+// Tailwind・Google Fonts も固定する。
 // deterministic: false（性能計測用）は three.js だけ差し替える（UUID の乱数・Tailwind・Webフォントはそのまま）
 export async function installRoutes(page, { deterministic = true } = {}) {
   const threeDir = resolveDep('three');
@@ -47,6 +50,14 @@ export async function installRoutes(page, { deterministic = true } = {}) {
     // オブジェクトの数が変わる変更（結合・インスタンス化）でも、後続の景観の乱数（窓の点灯など）がずれないようにする。
     .replace(/(const d[0-3] = )Math\.random\(\)/g, deterministic ? '$1__uuidRandom()' : '$&');
 
+  const serveJs = (route, file) => route.fulfill({
+    body: rewrite(fs.readFileSync(file, 'utf8')),
+    contentType: 'text/javascript; charset=utf-8',
+    headers: { 'access-control-allow-origin': '*' }
+  });
+  if (deterministic) {
+    await page.route('**/vendor/three/three.module.min.js', route => serveJs(route, path.join(threeDir, 'build/three.module.js')));
+  }
   await page.route('https://esm.sh/**', route => {
     const u = new URL(route.request().url());
     let file = null;
@@ -58,17 +69,15 @@ export async function installRoutes(page, { deterministic = true } = {}) {
       console.error(`[verify] CDN の差し替え先がありません: ${u.href}`);
       return route.abort();
     }
-    return route.fulfill({
-      body: rewrite(fs.readFileSync(file, 'utf8')),
-      contentType: 'text/javascript; charset=utf-8',
-      headers: { 'access-control-allow-origin': '*' }
-    });
+    return serveJs(route, file);
   });
   if (!deterministic) return; // 性能計測は Tailwind・Webフォントも本物を読む
-  // Tailwind（Play CDN）は DOM の見た目だけなので空の実装にする。比較はキャンバスの画素だけ。
+  // Tailwind は DOM の見た目だけなので外す（比較はキャンバスの画素だけ）。
+  // 基準コミットは Play CDN、今のコードは書き出した css/tailwind.css。どちらも空にしてそろえる。
   await page.route('https://cdn.tailwindcss.com/**', route => route.fulfill({
     body: 'window.tailwind = { config: {} };', contentType: 'text/javascript'
   }));
+  await page.route('**/css/tailwind.css', route => route.fulfill({ body: '', contentType: 'text/css' }));
   // Webフォントは読み込みタイミングでキャンバス文字が揺れるので、常にフォールバックに固定する
   await page.route(/https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/, route => route.fulfill({ body: '', contentType: 'text/css' }));
 }

@@ -16,13 +16,12 @@
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
 
-  <link rel="preconnect" href="https://esm.sh" crossorigin />
-  <!-- スタート画面。本編は cruise.html で読み込む。 -->
+  <!-- スタート画面。本編は cruise.html で読み込む。three.js・postprocessing は vendor/ から -->
   <script type="importmap">
     {
       "imports": {
-        "three": "https://esm.sh/three@0.170.0",
-        "postprocessing": "https://esm.sh/postprocessing@6.36.4?external=three"
+        "three": "./vendor/three/three.module.min.js",
+        "postprocessing": "./vendor/postprocessing/postprocessing.js"
       }
     }
   </script>

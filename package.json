@@ -8,7 +8,8 @@
     "verify:run": "node tools/verify/run.mjs --run-only",
     "verify:mobile": "node --experimental-vm-modules tools/verify/mobile-rendering.mjs",
     "verify:session": "node --experimental-vm-modules tools/verify/long-session.mjs",
-    "perf": "node tools/perf/run.mjs"
+    "perf": "node tools/perf/run.mjs",
+    "vendor": "node tools/vendor/run.mjs"
   },
   "devDependencies": {
     "pixelmatch": "^5.3.0",

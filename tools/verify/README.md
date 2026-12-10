@@ -37,7 +37,7 @@ npm run verify:run                      # 作業ツリーを動かして保存�
 | フレーム | `requestAnimationFrame` をキューに積み、16ms ずつ手動で進める。起動中は時刻を止めたまま1回ずつ回す |
 | 画面 | 960×540、DPR 1、タイムゾーン Asia/Tokyo、Chromium + SwiftShader（ソフトウェア描画） |
 | フォント | Google Fonts は常に読み込まない（読み込みの完了タイミングでキャンバスの文字が変わるのを防ぐ）。基準・比較とも同じフォールバックフォントで描かれる |
-| 外部 | esm.sh → `node_modules` の three@0.170.0 / postprocessing@6.36.4。Tailwind は空の実装 |
+| 外部 | three.js・postprocessing は `node_modules` の three@0.170.0 / postprocessing@6.36.4（今のコードの `vendor/` も、vendor 化する前の基準コミットの esm.sh も同じ中身にそろえる。three は非 min 版）。Tailwind（`css/tailwind.css`・旧 Play CDN）は空にする |
 
 比べるのはキャンバスの画素だけなので、DOM（HUD・タイトル画面）の見た目はこのツールの対象外。
 

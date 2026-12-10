@@ -21,18 +21,13 @@
 
   <link rel="stylesheet" href="css/boot.css" />
 
-  <link rel="preconnect" href="https://esm.sh" crossorigin />
-  <link rel="preconnect" href="https://cdn.tailwindcss.com" />
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Three.js r170 ESM + pmndrs/postprocessing -->
+  <!-- three.js r170・pmndrs/postprocessing は vendor/ から（npm run vendor で写す） -->
   <script type="importmap">
     {
       "imports": {
-        "three": "https://esm.sh/three@0.170.0",
-        "three/addons/": "https://esm.sh/three@0.170.0/examples/jsm/",
-        "postprocessing": "https://esm.sh/postprocessing@6.36.4?external=three"
+        "three": "./vendor/three/three.module.min.js",
+        "three/addons/": "./vendor/three/addons/",
+        "postprocessing": "./vendor/postprocessing/postprocessing.js"
       }
     }
   </script>
@@ -42,21 +37,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet" />
 
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
-            display: ['Orbitron', 'Inter', 'sans-serif'],
-          }
-        }
-      }
-    };
-  </script>
-
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/hud.css" />
+  <link rel="stylesheet" href="css/tailwind.css" />
 </head>
 <body class="font-sans antialiased" aria-busy="true">
   <div id="boot-screen" role="status" aria-live="polite">

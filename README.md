@@ -30,7 +30,7 @@ npm start          # http://localhost:8080/
 - `index.html`: タイトル画面（エリアを選んで出発）
 - `cruise.html`: 走行画面（`?area=bayshore|shinjuku|atami|sapporo`）
 
-Three.js と postprocessing は importmap で esm.sh から読み込むので、ブラウザで開くだけなら `npm install` は不要です。ポートは `PORT` 環境変数で変えられます。
+Three.js と postprocessing は `vendor/` に同梱しているので、ブラウザで開くだけなら `npm install` は不要です（版を上げるときは `package.json` の版を変えて `npm install` → `npm run vendor`）。外から読むのは Google Fonts とラジオの配信だけで、どちらも読めなくても動きます。ポートは `PORT` 環境変数で変えられます。
 
 ## 開発
 
