@@ -60,7 +60,7 @@
 
 ## スマホ最適化
 
-`feat/odaiba-landmarks` と同じく、スマホでは見えにくい距離の描画を減らす（モバイル判定は `config.js` の `isMobileDevice`）。
+スマホでは見えにくい距離の描画を減らす（モバイル判定は `config.js` の `isMobileDevice`）。
 
 - 描画コールの大半は沿道ビル1棟ごとの看板・屋上設備・手すり（材質が棟ごとに違い、結合しきれない）。
 - `markDetail(group, 本体の材質, 残すメッシュ)` で結合後の子メッシュに「細部」の印を付け、`updateDetail(group, 前方距離)` が
@@ -81,6 +81,6 @@
 ## 検証
 
 ```sh
-npm run verify -- --base origin/refactor/integration --locations shinjuku   # 速い確認（約3分）
-npm run verify -- --base origin/refactor/integration                        # マージ前の確認（約12分）
+npm run verify -- --base main --locations shinjuku   # 速い確認（約3分）
+npm run verify -- --base main                        # マージ前の確認（約12分）
 ```

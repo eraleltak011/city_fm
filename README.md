@@ -21,17 +21,21 @@ npm run verify              # 挙動不変チェック：HEAD と作業ツリー
 npm run verify -- --base main
 npm run verify:mobile       # スマホ描画経路の検証
 npm run verify:session      # 長時間走行の検証
+npm run perf                # 実機の GPU で FPS・切替時間・メモリの漏れを測る（Chrome が画面ありで開く）
 ```
 
-`npm run verify` には Playwright（Chromium）が要ります。詳しくは [`tools/verify/README.md`](tools/verify/README.md)。
+`npm run verify`・`npm run perf` には Playwright が要ります。詳しくは [`tools/verify/README.md`](tools/verify/README.md)・[`tools/perf/README.md`](tools/perf/README.md)。走行画面の P キー（または URL の `?fps`）で FPS などを画面に出せます。
 
 ## ドキュメント
 
 | ファイル | 中身 |
 | --- | --- |
 | [`CLAUDE.md`](CLAUDE.md) | 設計方針（ループ内の割り当て禁止・ジオメトリ結合など）とモジュール構成。AIエージェント向けの規約もここ |
-| [`docs/changelog.md`](docs/changelog.md) | これまでの作業ログ |
-| [`docs/improvement-roadmap.md`](docs/improvement-roadmap.md) | 性能の実測と今後の改善 |
+| [`docs/changelog.md`](docs/changelog.md) | 決めたこと・やめたことと、その理由（要点のみ） |
 | `js/locations/<街>/README.md` | 各街の構成と、建物・ランドマークの足し方 |
 | [`js/materials/README.md`](js/materials/README.md) | 共有の材質・テクスチャ |
 | [`js/rendering/README.md`](js/rendering/README.md) | スマホ用の描画経路 |
+
+## 今後のアイデア
+
+設定の保存、URL での状態共有、フォトモード、時間の経過、新しい街、ルームミラーで細かい部品を描かない。

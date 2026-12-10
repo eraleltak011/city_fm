@@ -20,11 +20,11 @@
 
 - `pools.js` 以外は、読み込み時に何も生成しない（`new THREE.…`・`Math.random()` は関数の中だけ）。
 - 共有インスタンスは `js/materials.js` の読み込み時に1回だけ作る。部品側で作り直さない。
-- 窓材質の生成関数は `Math.random()` を消費する。`pools.js` の並びを入れ替えると、それ以降の窓の点灯パターンと生成順（id）が全部ずれる。新しい共有材質は `createMaterialPools()` の**最後**に足す。
+- 窓材質のテクスチャは材質ごとの固定シード（`seededRandom`）で描き、`Math.random()` は使わない。ただし `pools.js` の並びを入れ替えると生成順（id）がずれるので、新しい共有材質は `createMaterialPools()` の**最後**に足す。
 - `buildRooftopBillboard(width, height, adIndex, facingAngle)` は `js/materials.js` が共有材質を渡して呼ぶ。新しい広告は `rooftopAdPresets` の最後に足す（見た目が変わる変更は、挙動不変の検証とは別のコミットにする）。
 
 ## 検証
 
 ```sh
-npm run verify -- --base origin/refactor/integration   # 全街（共有ファイルなので必ず全街で確認）
+npm run verify -- --base main   # 全街（共有ファイルなので必ず全街で確認）
 ```

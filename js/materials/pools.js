@@ -44,7 +44,7 @@ export function createMaterialPools() {
   // 航空障害灯用共有HDRネオンマテリアル（全塔一括で同調明滅制御）
   const aviationBeaconMat = makeHDRNeonMat(0xff1828, 3.2);
 
-  // 3. 沿道ビルの窓材質（Math.random を消費する）・信号
+  // 3. 沿道ビルの窓材質（材質ごとの固定シードで描く。Math.random は使わない）・信号
   const bayshoreBuildMats = [
     createBayshoreBuildingMaterial('#ff71ce'),
     createBayshoreBuildingMaterial('#01cdfe'),
