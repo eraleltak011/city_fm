@@ -1,9 +1,7 @@
-// =========================================================================
 // お台場のペデストリアンデッキ（新宿の歩道橋を参考に、臨海副都心らしい幅広の白いデッキ）
 //   運転席からは、遠くから青い行き先看板が近づき、ガラスの手すりと桁下の照明の下をくぐる。
 //   右は歩道へ降りる階段、左は護岸プロムナードの展望テラスへつながる。
 //   1基ぶんのジオメトリを作って全デッキで共有し、看板だけを個別に持つ。
-// =========================================================================
 import * as THREE from 'three';
 import { sharedMat, createSignTexture, makeHDRNeonMat, mergeGeos, addBoxToGeoList, addCylinderToGeoList } from '../../../materials.js';
 import { placeOnCourse } from '../../../bayshoreSections.js';

@@ -38,9 +38,7 @@ export function buildLandmarkContext(ctx) {
     return tex;
   }
 
-  // -------------------------------------------------------------------------
   // 共有マテリアル
-  // -------------------------------------------------------------------------
   const snowMat = new THREE.MeshStandardMaterial({ color: 0xe6eef8, roughness: 0.85, metalness: 0.0, emissive: 0x3a4a66, emissiveIntensity: 0.6 });
   // 雪像のプロジェクション照明（毎フレーム色相を変える）
   const sculptMat = new THREE.MeshStandardMaterial({ color: 0xf2f6ff, roughness: 0.8, metalness: 0.0, emissive: 0x6a7cff, emissiveIntensity: 0.6 });

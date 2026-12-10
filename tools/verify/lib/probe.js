@@ -1,8 +1,6 @@
-// =========================================================================
 // ページ内で使う計測・操作関数（addInitScript で注入し、window.__probe から呼ぶ）
 //   アプリのモジュールは動的 import で取得する（同じURLなのでアプリと同一インスタンス）。
 //   リファクタでファイルの場所が変わったら、run.mjs の APP_MODULES だけを直す。
-// =========================================================================
 (({ modules }) => {
   const mod = {};
   async function load() {
@@ -14,9 +12,7 @@
     return mod;
   }
 
-  // ---------------------------------------------------------------------
   // ハッシュ（FNV-1a 32bit を2本走らせて 64bit 相当にする）
-  // ---------------------------------------------------------------------
   function hashBytes(bytes) {
     let h1 = 0x811c9dc5, h2 = 0x01000193 ^ bytes.length;
     for (let i = 0; i < bytes.length; i++) {
@@ -56,9 +52,7 @@
     return `img:${w}x${h}:${hashArray(ctx.getImageData(0, 0, w, h).data)}`;
   }
 
-  // ---------------------------------------------------------------------
   // 値の直列化（数値はそのまま＝完全一致で比較する）
-  // ---------------------------------------------------------------------
   function plain(v, refs) {
     if (v === null || v === undefined) return v ?? null;
     const t = typeof v;
@@ -81,9 +75,7 @@
   const TEXTURE_KEYS = ['wrapS', 'wrapT', 'magFilter', 'minFilter', 'anisotropy', 'format', 'type', 'colorSpace',
     'generateMipmaps', 'flipY', 'premultiplyAlpha', 'offset', 'repeat', 'center', 'rotation', 'channel'];
 
-  // ---------------------------------------------------------------------
   // シーンの状態スナップショット
-  // ---------------------------------------------------------------------
   async function snapshot({ lite = false } = {}) {
     const { graphics, state } = await load();
     const { scene, camera } = graphics;
@@ -197,10 +189,8 @@
     };
   }
 
-  // ---------------------------------------------------------------------
   // フレームを進めて、最後のフレームの直後にキャンバスを PNG で取得する
   //   preserveDrawingBuffer なしでも、描画と同じタスク内なら読み出せる。
-  // ---------------------------------------------------------------------
   async function stepAndCapture(frames, dtMs, capture) {
     const { graphics } = await load();
     if (frames > 1) window.__verify.step(frames - 1, dtMs);
@@ -225,9 +215,7 @@
     return { metrics, png };
   }
 
-  // ---------------------------------------------------------------------
   // 操作（UIと同じ状態変化を直接起こす）
-  // ---------------------------------------------------------------------
   async function act(action) {
     const { state, controls } = await load();
     switch (action.type) {

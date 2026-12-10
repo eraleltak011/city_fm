@@ -1,9 +1,7 @@
-// =========================================================================
 // 車のモデル（他車6車種＋バス・トラック、自車のパールホワイトのクーペ）
 //   路面のライトプール・灯火・ホイールなどの共有材質と、createTrafficCar()。
 //   読み込み時に他車 CONFIG.TRAFFIC_COUNT 台と自車を1回だけ作る（走行中は作らない）。
 //   動かすのは js/traffic.js（車線変更・追越のAI、自車のサスペンション）。
-// =========================================================================
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
@@ -16,10 +14,8 @@ import { roundedBox, modelMats, createVehiclePaint, addVehicleCoachwork, batchSt
 import { PLAYER_Z } from './driving.js';
 
 
-// -------------------------------------------------------------
 // 路面ライトプール（全車共有テクスチャ＆マテリアル）
 // 均一な半透明の板ではなく、ライトから遠ざかるほど減衰する柔らかい光だまりにする。
-// -------------------------------------------------------------
 function createLightPoolTexture(kind) {
   const c = document.createElement('canvas');
   c.width = 128; c.height = 256;
@@ -337,7 +333,7 @@ function createTrafficCar(index, opts = {}) {
   const isPlayer = !!opts.isPlayer;
   const type = opts.type ?? index % 6;
   let laneIdx = isPlayer ? 0 : (index % 4 >= 2 ? 3 : 0);
-  let isOncoming = laneIdx >= 2;
+  const isOncoming = laneIdx >= 2;
 
   // 日本仕様（左側通行）：
   // レーン0: -6.9 (左側走行車線), レーン1: -2.3 (追越ファストレーン)
@@ -352,19 +348,18 @@ function createTrafficCar(index, opts = {}) {
 
   // 車体基本寸法
   let bW = 2.0;
-  let bH = 1.1;
   let bL = 4.75;
 
   if (type === 1) { // クーペ
-    bW = 1.96; bH = 0.92; bL = 4.58;
+    bW = 1.96; bL = 4.58;
   } else if (type === 2) { // タクシー
-    bW = 2.0; bH = 1.1; bL = 4.8;
+    bW = 2.0; bL = 4.8;
   } else if (type === 3) { // 1BOXバン
-    bW = 2.04; bH = 1.78; bL = 4.88;
+    bW = 2.04; bL = 4.88;
   } else if (type === 4) { // バス
-    bW = 2.45; bH = 3.25; bL = 10.4;
+    bW = 2.45; bL = 10.4;
   } else if (type === 5) { // トラック
-    bW = 2.38; bH = 3.2; bL = 8.5;
+    bW = 2.38; bL = 8.5;
   }
 
   const frontZ = isOncoming ? bL / 2 + 0.03 : -bL / 2 - 0.03;
@@ -376,14 +371,12 @@ function createTrafficCar(index, opts = {}) {
   let passengerLamps = null; // 乗用車はボディと一緒に灯火の形状も作る
   let passengerInfo = null;
 
-  // -------------------------------------------------------------
   // 車種別モデリング
-  // -------------------------------------------------------------
   // 前端から後ろへ d の位置（前向きは dirSign）。車の左側は x の符号が dirSign と同じ。
   const atZ = d => frontZ - dirSign * d;
   const leftSign = dirSign;
   if (type === 4) {
-    // ==================== 4. 80s 高速・観光バス ====================
+    // 4. 80s 高速・観光バス
     // 下部スカート（濃色ツートン）
     const lowerSkirt = new THREE.Mesh(roundedBox(bW, 0.72, bL, 0.12), busLowerMat);
     lowerSkirt.position.y = 0.58;
@@ -481,7 +474,7 @@ function createTrafficCar(index, opts = {}) {
     addWheel(g, bW / 2 - 0.05, wR, rearZ + dirSign * 2.8, wR, wW);
 
   } else if (type === 5) {
-    // ==================== 5. 80s デコ・大型カーゴトラック ====================
+    // 5. 80s デコ・大型カーゴトラック
     // シャシーフレーム
     const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.36, 8.2), sharedMat.steel);
     chassis.position.y = 0.46;
@@ -577,7 +570,7 @@ function createTrafficCar(index, opts = {}) {
     addWheel(g, bW / 2 - 0.05, wR, rearZ + dirSign * 2.65, wR, wW);
 
   } else {
-    // ==================== 0: セダン / 1: クーペ / 2: タクシー / 3: 1BOX ====================
+    // 0: セダン / 1: クーペ / 2: タクシー / 3: 1BOX
     // 側面輪郭の押し出しボディ＋絞り込んだキャビン（vehicleParts.js）。部位ごとに材質を当てる。
     const floorPan = new THREE.Mesh(new THREE.BoxGeometry(bW * 0.92, 0.12, bL * 0.9), blackTrimMat);
     floorPan.position.y = 0.27;
@@ -613,9 +606,7 @@ function createTrafficCar(index, opts = {}) {
     addWheel(g, bW / 2 - 0.06, wR, rearZ + dirSign * 1.1, wR, wW);
   }
 
-  // -------------------------------------------------------------
   // ヘッドライト＆対向路面光束（乗用車のライト本体は車体と一緒に作成済み）
-  // -------------------------------------------------------------
   const isHeavy = type === 4 || type === 5;
   const hlY = passengerInfo ? passengerInfo.hlY : (type === 5 ? 0.72 : 0.58);
   const hlSpread = passengerInfo ? passengerInfo.hlX : (bW / 2 - 0.35);
@@ -654,9 +645,7 @@ function createTrafficCar(index, opts = {}) {
     g.add(beam);
   }
 
-  // -------------------------------------------------------------
   // テールライト＆ウインカー＆路面グロー
-  // -------------------------------------------------------------
   let tailGeos, blinkLGeos, blinkRGeos, tailY, tailRoadX;
   if (passengerLamps) {
     tailGeos = passengerLamps.tail;

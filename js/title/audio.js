@@ -275,7 +275,7 @@ export class TitleAudio {
 
   hat(t, vol) { this.noiseHit(t, 'highpass', 8000, 0.7, vol, 0.05); }
 
-  // ---- 効果音 ----
+  // 効果音
   blip(freqs, type = 'square', gap = 0.045, vol = 0.12, len = 0.09) {
     if (!this.enabled || !this.ensure()) return;
     const ctx = this.ctx;

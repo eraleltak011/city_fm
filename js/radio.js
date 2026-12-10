@@ -1,6 +1,4 @@
-// =========================================================================
 // 80s 車載デジタルFMチューナー（Radio Browser API + 安全フォールバック）
-// =========================================================================
 
 import { BAND_CONFIG, RADIO_MIRRORS } from './config.js';
 import { state, showToast } from './state.js';
@@ -150,7 +148,7 @@ async function fetchQuery(query) {
   return [];
 }
 
-export function fetchBandStations(bandKey) {
+function fetchBandStations(bandKey) {
   if (!BAND_CONFIG[bandKey]) return Promise.resolve([]);
   if (radioCache[bandKey] && radioCache[bandKey].length > 0) return Promise.resolve(radioCache[bandKey]);
   if (pendingFetch[bandKey]) return pendingFetch[bandKey];
@@ -191,7 +189,7 @@ export function fetchBandStations(bandKey) {
   return pendingFetch[bandKey];
 }
 
-// ===== 局リスト（一覧から選局） =====
+// 局リスト（一覧から選局）
 // 表示中のリストのバンド（電源OFF時はプレビュー用に取得したもの）
 let listBand = null;
 let listStations = [];
@@ -200,7 +198,7 @@ function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
-export function renderStationList() {
+function renderStationList() {
   const containers = document.querySelectorAll('.station-list');
   if (!containers.length) return;
   const band = BAND_CONFIG[state.radioBand];
@@ -259,7 +257,7 @@ export function selectStationFromList(index) {
   }
 }
 
-export function teardownRadioAudio() {
+function teardownRadioAudio() {
   clearTimeout(radioState.seekTimer);
   if (radioState.audioEl) {
     try {

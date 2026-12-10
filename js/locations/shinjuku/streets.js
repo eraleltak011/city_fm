@@ -1,7 +1,5 @@
-// =========================================================================
 // 新宿の街路：歩道テクスチャ・地盤・街区歩道・交差点（交差道路・横断歩道・
 // 信号機・郵便ポスト・電話ボックス・青看板）
-// =========================================================================
 import * as THREE from 'three';
 import { CONFIG } from '../../config.js';
 import { roundedBox, modelMats, treeCrownGeometry, mergeStaticGroup } from '../../modelDetails.js';
@@ -53,7 +51,7 @@ export function buildSidewalks(ctx) {
   ground.position.set(0, -0.15, -240);
   ctx.group.add(ground);
 
-  // 新宿・街区歩道＆縁石＆ガードレール（交差点4箇所 z=-30, -150, -270, -390 に完全に合わせた4街区独立グループ、Z16分割でカーブ完全追従）
+  // 歩道・縁石・ガードレール（交差点 z=-30, -150, -270, -390 で区切った4街区。カーブに沿うよう Z を16分割）
   const blocks = [];
   const blockCenters = [-90, -210, -330, -450];
   const blockLen = 96.0;
@@ -104,7 +102,7 @@ export function buildSidewalks(ctx) {
   return { sidewalkTex, sidewalkMat, ground, blocks };
 }
 
-// ---- 街路設備（郵便ポスト・電話ボックス・歩行者信号） ----
+// 街路設備（郵便ポスト・電話ボックス・歩行者信号）
 function createMailbox(mats) {
   const mg = new THREE.Group();
   const box = new THREE.Mesh(roundedBox(0.55, 0.95, 0.45, 0.035), mats.mailboxMat);
@@ -313,7 +311,7 @@ export function buildIntersections(ctx, sidewalkMat) {
   return { intersections, districtSignMats };
 }
 
-// ---- 毎フレーム ----
+// 毎フレーム
 export function updateSidewalks(blocks, dz, wrapLimit) {
   for (let i = 0; i < blocks.length; i++) wrapStreetZ(blocks[i], dz, CONFIG.LOOP_DEPTH, wrapLimit);
 }

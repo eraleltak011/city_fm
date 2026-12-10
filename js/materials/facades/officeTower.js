@@ -7,7 +7,7 @@ import { applyFacadeMapping } from '../facadeMapping.js';
 //   窓は「腰壁（スパンドレル）の帯 + 方立で区切ったガラス」。点灯は部屋ごとのまとまり（2〜5柱間）で、
 //   残業フロア・消灯フロア・半分だけ点いたフロアを混ぜる。色は蛍光灯の白と電球色が中心で、
 //   塔の色（tint）はごくまれ。ガラスの上端と左に窪みの影、下端に水切りの光を描いて奥行きを出す。
-export const OFFICE_TILE = { tileW: 24, tileH: 45.6, bays: 8, floors: 12 };
+const OFFICE_TILE = { tileW: 24, tileH: 45.6, bays: 8, floors: 12 };
 
 // scale: 遠景（湾の向こうのスカイライン）は窓を大きめにして、点の砂粒に見えないようにする
 export function createOfficeTowerMaterial(tintHex, { scale = 1 } = {}) {

@@ -1,8 +1,6 @@
-// =========================================================================
 // 周回コース汎用ヘルパー（セクション制コースの共通処理）
 //   makeCourse(sections, lap) で、周回距離の正規化・現在区間の判定・
 //   区間テーブル駆動の曲率・周回位置固定配置をまとめて提供する。
-// =========================================================================
 
 export function makeCourse(sections, lap, { blend = 90, minSlope = -0.000035, ahead = 720 } = {}) {
   const curve = { curveX: 0, slopeY: 0 };
@@ -25,7 +23,7 @@ export function makeCourse(sections, lap, { blend = 90, minSlope = -0.000035, ah
     return t * t * (3 - 2 * t);
   }
 
-  // Zero-Allocation：同一オブジェクトを再利用して返す
+  // 毎回同じオブジェクトを書き換えて返す
   function computeCurvature(lapDistance) {
     const d = wrap(lapDistance);
     const idx = sectionIndexAt(d);

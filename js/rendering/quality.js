@@ -1,5 +1,5 @@
 // スマホの描画倍率。解像度の設定と負荷の判定はGPUに依存しない。
-export const QUALITY_MODES = ['auto', 'high', 'light'];
+const QUALITY_MODES = ['auto', 'high', 'light'];
 const SETTINGS = {
   auto: { maxDpr: 2.5, pixels: 2400000, initial: 2, min: 1.5 },
   high: { maxDpr: 3, pixels: 4000000, initial: 3, min: 3 },

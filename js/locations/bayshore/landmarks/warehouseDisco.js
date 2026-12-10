@@ -3,9 +3,7 @@ import * as THREE from 'three';
 import { sharedMat, createSignTexture, makeHDRNeonMat, addBoxToGeoList } from '../../../materials.js';
 import { addMerged, signPlane } from './common.js';
 
-// -------------------------------------------------------------------------
 // S1 芝浦：倉庫ディスコ「WAREHOUSE 89」
-// -------------------------------------------------------------------------
 export function buildWarehouseDisco({ group }) {
   const warehouseLasers = [];
   const warehouseDisco = new THREE.Group();

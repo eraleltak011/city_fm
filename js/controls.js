@@ -1,7 +1,5 @@
-// =========================================================================
 // UIのイベント登録（ボタン・スライダー・ラジオ・キーボード・視点ドラッグ）
 //   ムード・フィルター・エリアの切替そのものは js/sceneSettings.js。
-// =========================================================================
 
 import { FILTER_CONFIG, FILTER_ORDER } from './filters.js';
 import { MOODS, BAND_CONFIG } from './config.js';
@@ -270,7 +268,7 @@ export function initControls() {
     if (!state.isReady || state.isStarted) return;
     state.isStarted = true;
 
-    // 2. デフォルトの運転席視点でクルーズを開始
+    // デフォルトの運転席視点でクルーズを開始
     state.cameraMode = 'cockpit';
     state.orbitYaw = 0;
     state.orbitPitch = -0.06;
@@ -279,7 +277,7 @@ export function initControls() {
       b.classList.toggle('pill-active', b.dataset.cam === 'cockpit');
     });
 
-    // 3. メインHUDを表示＆アクティブ化
+    // メインHUDを表示＆アクティブ化
     if (hudLayer) {
       hudLayer.classList.remove('opacity-0', 'pointer-events-none');
       hudLayer.querySelectorAll('button, input').forEach(el => {
@@ -288,7 +286,6 @@ export function initControls() {
       });
     }
 
-    // 4. トースト通知
     showToast('🌃 TOKYO 1989 // MIDNIGHT CRUISE');
   }
 

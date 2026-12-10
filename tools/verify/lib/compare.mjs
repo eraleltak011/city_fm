@@ -1,6 +1,4 @@
-// =========================================================================
 // 2回分の実行結果を比較し、レポート（Markdown＋差分画像）を作る
-// =========================================================================
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -15,9 +13,7 @@ function listFiles(dir, ext) {
   return fs.readdirSync(dir).filter(f => f.endsWith(ext)).sort();
 }
 
-// ---------------------------------------------------------------------
 // 画像：1画素でも違えば不一致
-// ---------------------------------------------------------------------
 function compareImage(aFile, bFile, diffFile) {
   const { PNG } = require('pngjs');
   const pixelmatch = require('pixelmatch');
@@ -39,9 +35,7 @@ function compareImage(aFile, bFile, diffFile) {
   return { diffPixels: Math.max(n, raw) };
 }
 
-// ---------------------------------------------------------------------
 // シーンの状態：完全一致（差分は最初の数十件を場所つきで出す）
-// ---------------------------------------------------------------------
 function describeObject(o) {
   return o ? `${o.type}#${o.id}${o.name ? `"${o.name}"` : ''}` : '(なし)';
 }

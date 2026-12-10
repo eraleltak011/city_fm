@@ -43,15 +43,13 @@ html, body {
   transition: width 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* =========================================================================
-   レトロ・シティポップ画面フィルター（Tokyo Static + 8プリセット + OFF）
-   ========================================================================= */
+/* 画面フィルター（Tokyo Static・8つのプリセット・OFF） */
 #screen-filter-layer {
   position: fixed; inset: 0; z-index: 2; pointer-events: none;
   transition: opacity 0.3s ease;
 }
 
-/* デフォルトのTokyo Staticは従来の色・ノイズ・走査線を維持。 */
+/* 既定の Tokyo Static：色かぶり・ノイズ・走査線 */
 .filter-tokyo-static {
   background:
     radial-gradient(circle at center, rgba(255, 215, 120, 0.12) 0%, rgba(10, 0, 20, 0.65) 100%),

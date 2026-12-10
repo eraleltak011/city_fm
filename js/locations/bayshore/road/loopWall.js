@@ -7,9 +7,7 @@ import { SEG_PER_M } from './common.js';
 const loopSec = BAYSHORE_SECTIONS.find(s => s.key === 'loop');
 export const LOOP_LEN = loopSec.end - LANDMARK_COURSE_POS.loopWall;
 
-// -------------------------------------------------------------------------
 // 芝浦ループ：外周（右側）の高い遮音壁＋矢羽根標識
-// -------------------------------------------------------------------------
 export function buildLoopWall({ group }) {
   const loopWall = new THREE.Group();
   const g = loopWall;

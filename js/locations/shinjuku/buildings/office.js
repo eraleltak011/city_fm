@@ -77,7 +77,7 @@ export function buildOfficeBuilding(ctx, { i, side, z }) {
   const phW = bTopW * 0.42, phD = bTopD * 0.42, phH = 2.8;
   addBoxToGeoList(officeConcGeos, phW, phH, phD, bTopW * 0.12, bRoofY + phH / 2, 0);
 
-  // マージしてコンクリートメッシュ追加！
+  // コンクリートの部品を結合して追加
   const mergedOfficeConc = mergeGeos(officeConcGeos);
   if (mergedOfficeConc) bg.add(new THREE.Mesh(mergedOfficeConc, sharedMat.concrete));
   const mergedOfficeFrame = mergeGeos(officeFrameGeos);

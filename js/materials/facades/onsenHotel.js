@@ -6,7 +6,7 @@ import { applyFacadeMapping } from '../facadeMapping.js';
 // 熱海：昭和の温泉ホテル。1タイル = 8客室（4.0m）× 12階（3.2m）を実寸で繰り返す。
 //   磁器タイルの外壁、客室ごとの引き違い窓（障子越しの暖かい灯り・カーテン・TVの青い光）、
 //   各階の手すり帯（上端が灯りを受けて明るい）。
-export const ONSEN_TILE = { tileW: 32, tileH: 38.4, bays: 8, floors: 12 };
+const ONSEN_TILE = { tileW: 32, tileH: 38.4, bays: 8, floors: 12 };
 
 export function createOnsenHotelMaterial(accentHex) {
   const W = 512, H = 768, BAY = W / ONSEN_TILE.bays, FL = H / ONSEN_TILE.floors;

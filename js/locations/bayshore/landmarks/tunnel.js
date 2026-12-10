@@ -8,13 +8,11 @@ import {
   addBoxToGeoList,
   addCylinderToGeoList
 } from '../../../materials.js';
-import { BAYSHORE_SECTIONS, wrapLap } from '../../../bayshoreSections.js';
+import { BAYSHORE_SECTIONS } from '../../../bayshoreSections.js';
 import { registerTunnel } from '../../../tunnelFx.js';
 import { addMerged, signPlane } from './common.js';
 
-// -------------------------------------------------------------------------
 // 東京港トンネル
-// -------------------------------------------------------------------------
 const tunnelSec = BAYSHORE_SECTIONS.find(s => s.key === 'tunnel');
 export const TUNNEL_START = tunnelSec.start + 10; // 区間に入ってすぐ坑口（V字勾配の開始と揃える）
 export const TUNNEL_END = tunnelSec.end - 30;
@@ -22,7 +20,7 @@ export const TUNNEL_LEN = TUNNEL_END - TUNNEL_START;
 const T_HALF_W = 10.9;
 const T_H = 6.8;
 const Z_SEG = Math.ceil(TUNNEL_LEN / 8); // 曲率シェーダーに追従させる分割
-export const TUNNEL_LAMP_SPACING = 5;
+const TUNNEL_LAMP_SPACING = 5;
 const PACER_SPACING = 4;
 
 function createTileTexture() {
@@ -245,13 +243,6 @@ export function buildTunnel({ group }) {
   group.add(g);
 
   return { tunnelGroup, pacerLights, _pacerColor, sodiumMat };
-}
-
-// 現在 lapD がトンネル内か。inner には 0〜1 の内部進行度を入れる
-export function tunnelProgress(lapD) {
-  const d = wrapLap(lapD);
-  if (d < TUNNEL_START || d > TUNNEL_END) return -1;
-  return (d - TUNNEL_START) / TUNNEL_LEN;
 }
 
 // ペースメーカーライトの流れ

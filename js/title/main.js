@@ -23,7 +23,7 @@ let cardIndex = areaIndex;
 let state = 'boot';
 let scene = null;
 
-// ---- 表示まわり ----------------------------------------------------------
+// 表示まわり
 const menuItems = [...document.querySelectorAll('#ts-menu-list li')];
 const cardsEl = $('ts-area-cards');
 
@@ -106,7 +106,7 @@ function setState(next) {
   if (next === 'attract') $('ts-press').focus({ preventScroll: true });
 }
 
-// ---- 操作 ----------------------------------------------------------------
+// 操作
 function pressStart() {
   if (state !== 'attract') return;
   audio.ensure();
@@ -224,7 +224,7 @@ window.addEventListener('pointermove', (e) => {
   scene.setPointer((e.clientX / window.innerWidth) * 2 - 1, -((e.clientY / window.innerHeight) * 2 - 1));
 });
 
-// ---- 時計・ティッカー・メーター --------------------------------------------
+// 時計・ティッカー・メーター
 const clockEl = $('ts-clock');
 function tickClock() {
   const now = new Date();
@@ -257,7 +257,7 @@ function updateHud(t) {
   $('ts-stereo').classList.toggle('is-on', audio.musicOn && audio.enabled);
 }
 
-// ---- 起動 ----------------------------------------------------------------
+// 起動
 buildCards();
 renderCards(false);
 renderHints();

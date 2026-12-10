@@ -21,7 +21,7 @@ import { STREET_HOTEL_CLEARANCE } from '../streets/layout.js';
 
 const baySignTexts = ['お台場', '東京湾', 'FM89.4', 'BAYSIDE', '夢幻都市'];
 
-// お台場・右側湾岸ホテル群（物理バルコニースラブ凹凸化・セットバック・マージ最適化）
+// お台場・右側の湾岸ホテル群（バルコニーの凹凸・セットバック。部品は材質ごとに結合）
 // i = 形の番号（幅・奥行き・高さ・材質・看板が決まる）。x, z は置く位置。
 function buildHotel(group, i, x, z) {
   {
@@ -110,7 +110,7 @@ function buildHotel(group, i, x, z) {
     const roofY = podH - 2 + midH + topH;
     buildBayshoreRooftop(g, topW, topD, roofY, concGeos, steelGeos, { hasWaterTower: i % 2 === 0, hvacCount: 2 + (i % 2) });
 
-    // 5. コンクリート構造体＆スチールパーツを一括マージ結合！
+    // 5. コンクリートとスチールの部品を材質ごとに結合
     const mergedConc = mergeGeos(concGeos);
     if (mergedConc) g.add(new THREE.Mesh(mergedConc, sharedMat.concrete));
     const mergedSteel = mergeGeos(steelGeos);
@@ -125,7 +125,7 @@ function buildHotel(group, i, x, z) {
       g.add(sign);
     }
 
-    // 7. 80s巨大ルーフトップ広告看板（マージ最適化済み）
+    // 屋上の大型広告看板
     if (i === 1 || i === 5 || i === 11) {
       const adIdx = i === 1 ? 0 : (i === 5 ? 1 : 2);
       const billboard = buildRooftopBillboard(Math.min(topW * 0.85, 11), 5.2, adIdx, -Math.PI / 2 + 0.16);
@@ -241,7 +241,7 @@ function buildLowRise(group, k, x, z) {
 
 // お台場・右側の沿道ビル群：480m の輪の各区画（30m 間隔）に外観違いを4通り作り、
 // 回り込むたびに区間の性格（台場＝ホテル、青海＝ガラスの塔、有明＝低層の倉庫街）で選ぶ。
-//   look 0: 従来のホテル（ところどころ空き地）、look 1: 形違いのホテル、look 2: ガラスの塔、look 3: 低層
+//   look 0: ホテル（ところどころ空き地）、look 1: 形違いのホテル、look 2: ガラスの塔、look 3: 低層
 const HOTEL_GAPS = new Set([2, 3, 7, 8, 9]);
 export function buildHotels({ group }) {
   const bayshoreBuildings = [];

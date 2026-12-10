@@ -1,15 +1,13 @@
-// =========================================================================
 // 頭上を斜めに横切る都市高速（首都高の新宿線をモチーフ）
 //   高さ14mの箱桁・T字の橋脚・防音壁と道路灯・桁の緑の路線看板・桁下の灯り。
 //   桁の上を、ヘッドライト（白）とテールランプ（赤）の車の列が左右へ流れる（InstancedMesh 3つ）。
 //   本線はこの手前で少し下ってから上る（shinjukuSections.js の曲率に「くぐる」勾配を足す）。
-// =========================================================================
 import * as THREE from 'three';
 import { sharedMat, addBoxToGeoList, makeHDRNeonMat } from '../../../materials.js';
 import { merged, sign, fixture } from './helpers.js';
 import { SHINJUKU_EXPRESSWAY_DIP } from '../../../shinjukuSections.js';
 
-export const EXPRESSWAY_POSITION = SHINJUKU_EXPRESSWAY_DIP;
+const EXPRESSWAY_POSITION = SHINJUKU_EXPRESSWAY_DIP;
 const HALF = 170;        // 桁の半長（x）
 const DECK_Y = 14;       // 桁下の高さ
 const WIDTH = 19;        // 桁の幅（z）

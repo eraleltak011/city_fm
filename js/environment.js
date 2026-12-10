@@ -1,13 +1,11 @@
-// =========================================================================
 // 空ドーム・星空・レトロサン・東京湾水面・道路（Z高分割で滑らかカーブ）
-// =========================================================================
 
 import * as THREE from 'three';
 import { MOODS } from './config.js';
 import { state } from './state.js';
 import { scene } from './graphics.js';
 
-// 空：グラデーション（従来の色の位置）＋地平線の街明かり＋下から照らされた夜の雲。
+// 空：グラデーション＋地平線の街明かり＋下から照らされた夜の雲。
 // 1枚のシェーダーで描き、ディザで8bitの段差（同心円の縞）を消す。
 // 色と強さはムードの sky*・skyGlow・clouds（config.js）、街ごとの街明かりの倍率は city.skyGlow。
 const skyUniforms = {
@@ -34,7 +32,7 @@ const skyMaterial = new THREE.ShaderMaterial({
     float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 17.1; a *= 0.5; } return v; }
     void main() {
       vec3 dir = normalize(vDir);
-      // 従来のキャンバスの色位置（上端0・空中0.45・地平0.62・地面0.75）
+      // 色の段の位置（上端0・空中0.45・地平0.62・地面0.75）
       float t = acos(clamp(dir.y, -1.0, 1.0)) / 3.14159265;
       vec3 col = t < 0.45 ? mix(uTop, uMid, t / 0.45)
         : t < 0.62 ? mix(uMid, uHorizon, (t - 0.45) / 0.17)
@@ -91,7 +89,7 @@ for (let i = 0; i < starCount; i++) {
   starPos[i * 3 + 1] = r * Math.cos(ph) + 20;
   starPos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
 }
-export const starGeo = new THREE.BufferGeometry();
+const starGeo = new THREE.BufferGeometry();
 starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
 export const starField = new THREE.Points(
   starGeo,
@@ -100,9 +98,9 @@ export const starField = new THREE.Points(
 scene.add(starField);
 
 // 天体（夕日のレトロサン / 深夜の黄色い月 / 雨天の霞む月）
-export const sunCanvas = document.createElement('canvas');
+const sunCanvas = document.createElement('canvas');
 sunCanvas.width = 512; sunCanvas.height = 512;
-export const sunTex = new THREE.CanvasTexture(sunCanvas);
+const sunTex = new THREE.CanvasTexture(sunCanvas);
 sunTex.colorSpace = THREE.SRGBColorSpace;
 
 export const retroSun = new THREE.Mesh(
@@ -167,7 +165,7 @@ export function updateCelestial(moodKey) {
     }
     ctx.globalCompositeOperation = 'source-over';
   } else if (moodKey === 'midnight') {
-    // 澄み切ったミッドナイトの夜空高く右上に浮かぶ、上品で小さな黄金の月（以前の半分のサイズ）
+    // 澄み切ったミッドナイトの夜空高く右上に浮かぶ、上品で小さな黄金の月
     state.celestialBaseX = 85;
     state.celestialBaseY = 120;
     retroSun.scale.set(0.18, 0.18, 0.18);
@@ -313,7 +311,7 @@ waterPlane.rotation.x = -Math.PI / 2;
 waterPlane.position.set(0, -3.4, -220);
 scene.add(waterPlane);
 
-// 毎フレームの波紋スクロール（Zero-Allocation：既存Vector2をインプレース更新）
+// 毎フレームの波紋スクロール（既存の Vector2 を書き換える）
 export function updateWater(elapsed) {
   waterNormalMap.offset.set((elapsed * 0.004) % 1, (elapsed * 0.0025) % 1);
 }
@@ -321,7 +319,7 @@ export function updateWater(elapsed) {
 // 4車線アスファルト道路（Z方向96分割でカーブ追従）
 // カラー（骨材の粒・補修跡・タイヤ痕・かすれたペイント）と、
 // 同一レイアウトのラフネスマップ（ペイントとタイヤ痕は磨かれて濡れたように光る）を同時生成。
-export const roadTexCanvas = document.createElement('canvas');
+const roadTexCanvas = document.createElement('canvas');
 roadTexCanvas.width = 512; roadTexCanvas.height = 1024;
 const roadRoughCanvas = document.createElement('canvas');
 roadRoughCanvas.width = 512; roadRoughCanvas.height = 1024;
@@ -404,7 +402,7 @@ roadRoughCanvas.width = 512; roadRoughCanvas.height = 1024;
   // 中央オレンジダブルライン
   paint(249, 0, 5, H, '#ff9c38');
   paint(258, 0, 5, H, '#ff9c38');
-  // 車線破線（以前と同じ 1タイル内8本 = 64px周期 を維持）
+  // 車線の破線（1タイルに8本 = 64px 周期）
   for (let y = 0; y < H; y += 128) {
     paint(132, y, 6, 60, '#c8f0ff');
     paint(374, y, 6, 60, '#c8f0ff');
@@ -430,7 +428,7 @@ export const roadMat = new THREE.MeshStandardMaterial({
   metalness: 0.38,
   envMapIntensity: 1.5
 });
-export const roadMesh = new THREE.Mesh(new THREE.PlaneGeometry(19.6, 580, 1, 96), roadMat);
+const roadMesh = new THREE.Mesh(new THREE.PlaneGeometry(19.6, 580, 1, 96), roadMat);
 roadMesh.rotation.x = -Math.PI / 2;
 roadMesh.position.set(0, 0.01, -240);
 scene.add(roadMesh);

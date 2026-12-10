@@ -1,4 +1,3 @@
-// =========================================================================
 // お台場：湾の上で動くもの・遠くに見えるもの
 //   1. 羽田へ降りていく旅客機（着陸灯の白い光・赤緑の航行灯・白いストロボ）が、間を空けて空を横切る
 //   2. 台場〜青海の夜は、ときどき湾の上に花火が上がる（3発ぶんを使い回す。乱数なし）
@@ -6,7 +5,6 @@
 //      ライトアップした吊り橋（主塔・ケーブルの灯りの列・桁の灯り）が見える
 //   4. 湾岸線の空白区間：恐竜の形のトラス橋と、その下をゆっくり進むコンテナ船
 //   空と遠景（1〜3）は曲率シェーダーの対象外（遠景スカイラインと同じ扱い）。毎フレームの生成はない。
-// =========================================================================
 import * as THREE from 'three';
 import { sharedMat, makeHDRNeonMat, addBoxToGeoList, mergeGeos, aviationBeaconMat } from '../../materials.js';
 import { BAYSHORE_SECTIONS, sectionIndexAt, placeOnCourse } from '../../bayshoreSections.js';
@@ -15,9 +13,9 @@ import { state } from '../../state.js';
 import { applyFogScale } from '../../materials/fogScale.js';
 import { hash01 } from '../variety.js';
 
-export const GATE_BRIDGE_POS = 4120;
+const GATE_BRIDGE_POS = 4120;
 
-// ---------- 1. 旅客機 ----------
+// 1. 旅客機
 const PLANE_COUNT = 3;
 const PLANE_PERIOD = 42;     // 1機が空を横切る秒数（＋間隔）
 function buildPlanes(group, noCurve) {
@@ -71,7 +69,7 @@ function updatePlanes(planes, elapsed) {
   }
 }
 
-// ---------- 2. 花火 ----------
+// 2. 花火
 const BURSTS = 3, PARTICLES = 150, BURST_LIFE = 2.8, BURST_EVERY = 3.2;
 const FIREWORK_COLORS = [0xff4fc6, 0x7ad8ff, 0xffd060, 0xb0ff80, 0xff7040, 0xffffff];
 function buildFireworks(group, noCurve) {
@@ -149,7 +147,7 @@ function updateFireworks(bursts, elapsed, key) {
   }
 }
 
-// ---------- 3. 吊り橋の遠景 ----------
+// 3. 吊り橋の遠景
 // 橋の実物（周回 1,180m）が見えない区間で、左手の海の向こうに出す
 function bridgeBackdropVisible(lapD) {
   return (lapD > 1560 && lapD < 3080) || lapD > 3640 || lapD < 420;
@@ -194,7 +192,7 @@ function buildBridgeBackdrop(group, noCurve) {
   return { group: g, beacon };
 }
 
-// ---------- 4. 湾岸線のトラス橋とコンテナ船 ----------
+// 4. 湾岸線のトラス橋とコンテナ船
 function buildGateBridge(group) {
   const g = new THREE.Group();
   g.name = 'odaiba-gate-bridge';

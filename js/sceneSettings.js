@@ -1,8 +1,6 @@
-// =========================================================================
 // ムード・画面フィルター・エリアの切替（ボタン・ショートカット・起動時で共通）
 //   ムードは空・霧・ライト・路面の材質を、エリアは表示する街と空気感を切り替える。
 //   DOMイベントの登録は js/controls.js。
-// =========================================================================
 
 import * as THREE from 'three';
 import { FILTER_CONFIG } from './filters.js';
@@ -120,7 +118,7 @@ export function applyMood(moodKey) {
   rimLight.intensity = m.rimIntensity;
   roadMat.roughness = m.roadRoughness;
   roadMat.metalness = m.roadMetalness;
-  // 街ごとの材質（新宿の歩道・熱海のプロムナードの濡れ具合）。表示中でない街も合わせておく
+  // 街ごとの材質（新宿の歩道・熱海のプロムナードの濡れ具合）
   for (const key in cities) cities[key].applyMood?.(m);
   applyLocationAtmosphere();
   rainSystem.visible = m.showRain;

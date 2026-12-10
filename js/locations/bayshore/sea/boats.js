@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { sharedMat, mergeGeos, addBoxToGeoList, addCylinderToGeoList } from '../../../materials.js';
 
-// 東京湾の屋形船・クルーズ船（専用材質・引き波テクスチャも、元の順でここで作る）
+// 東京湾の屋形船・クルーズ船（専用材質・引き波テクスチャもここで作る）
 export function buildBoats({ group }) {
   // 船専用マテリアルプール＆プロシージャル引き波テクスチャ
   const yakatabuneWoodMat = new THREE.MeshStandardMaterial({
@@ -56,9 +56,7 @@ export function buildBoats({ group }) {
     const boat = new THREE.Group();
 
     if (isYakatabune) {
-      // -----------------------------------------------------------------
       // 江戸前伝統の屋形船（反り上がった舳先＋瓦屋根＋障子窓＋両舷赤提灯列！）
-      // -----------------------------------------------------------------
       const hullGeos = [];
       const roofGeos = [];
       const lightGeos = [];
@@ -119,9 +117,7 @@ export function buildBoats({ group }) {
       boat.userData.wake = wake;
 
     } else {
-      // -----------------------------------------------------------------
       // モダンナイトクルーズ客船（クリッパーバウ＋多層デッキ＋客室パノラマ窓＋煙突＋航海灯）
-      // -----------------------------------------------------------------
       const hullGeos = [];
       const deckGeos = [];
       const winGeos = [];

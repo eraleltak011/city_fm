@@ -1,9 +1,7 @@
-// =========================================================================
 // 生成順を無視した比較（npm run verify で「生成順のずれ」だけが出たときの確認用）
 //   id・走査順を除き、オブジェクトを「親の連鎖＋設定値＋ジオメトリ・材質・テクスチャの中身」で数え合わせる。
 //   使い方: node tools/verify/equivalent.mjs [基準の snapshots] [比較の snapshots]
 //   省略時は tools/verify/out/runs の基準（working 以外で最新）と working を比べる。
-// =========================================================================
 import fs from 'fs';
 import zlib from 'zlib';
 import path from 'path';

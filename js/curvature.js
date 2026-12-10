@@ -1,6 +1,4 @@
-// =========================================================================
 // 周回サーキット空間曲率エンジン（お台場・新宿・熱海・札幌のS字カーブ＆起伏）
-// =========================================================================
 
 import { computeBayshoreCurvature, BAYSHORE_LAP } from './bayshoreSections.js';
 import { computeAtamiCurvature, ATAMI_LAP } from './atamiSections.js';

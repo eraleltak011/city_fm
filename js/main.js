@@ -1,6 +1,4 @@
-// =========================================================================
 // アプリケーションエントリーポイント & メインアニメーションループ
-// =========================================================================
 
 import * as THREE from 'three';
 import { CONFIG, MOODS, getLapDistance, isMobileDevice } from './config.js';
@@ -53,7 +51,7 @@ import {
   leaveCockpit
 } from './cockpit.js';
 import { initControls } from './controls.js';
-import { initPerfMeter, tickPerfMeter, resetPerfMeter } from './perfMeter.js';
+import { tickPerfMeter, resetPerfMeter } from './perfMeter.js';
 import { applyMood, applyLocation } from './sceneSettings.js';
 import { applyMassShadeTo } from './materials/massShade.js';
 
@@ -92,9 +90,7 @@ export const startCruise = initControls();
 applyMood('midnight');
 applyLocation(initialLocation, false);
 
-// =========================================================================
-// メインアニメーションループ（Zero-Allocation最適化）
-// =========================================================================
+// メインループ（毎フレーム new しない）
 const _camTargetPos = new THREE.Vector3();
 const _camLookAt = new THREE.Vector3();
 const eqBars = document.querySelectorAll('.eq-bar');
@@ -125,7 +121,7 @@ function animate(dt, elapsed, now) {
     lastSpeedTime = now;
   }
 
-  // 1. 周回サーキット進行＆空間曲率（カーブ＆起伏）更新
+  // 周回サーキット進行＆空間曲率（カーブ＆起伏）更新
   const lapLength = getLapDistance(state.location);
   advanceCourse(state, dz, lapLength);
   const lapProgress = state.lapDistance / lapLength;
@@ -143,7 +139,7 @@ function animate(dt, elapsed, now) {
   retroSun.position.x = (state.celestialBaseX || 0) + state.courseCurveX * 42000;
   retroSun.position.y = (state.celestialBaseY || 120) + state.courseSlopeY * 22000;
 
-  // 2. リアルFMラジオ音声解析＆EQ＆ブルーム連動
+  // ラジオの音からビートを取り、EQ バーを動かす
   let beat = 0;
   if (state.isRadioPlaying && radioState.corsConnected && radioState.analyser && radioState.freqData) {
     radioState.analyser.getByteFrequencyData(radioState.freqData);
@@ -167,7 +163,6 @@ function animate(dt, elapsed, now) {
 
   if (chromaEffect) {
     if (state.screenFilter === 'tokyo_static') {
-      // デフォルトの見た目は従来のビート連動量を維持。
       const cOff = 0.00045 + state.beatEnergy * 0.00055;
       chromaEffect.offset.set(cOff, cOff * 0.5);
     } else {
@@ -177,7 +172,7 @@ function animate(dt, elapsed, now) {
     }
   }
 
-  // 3. 自車の横移動（判断・追従速度はフレーム冒頭で更新）
+  // 自車の横移動（判断・追従速度はフレーム冒頭で更新）
   const playerZ = 5.2;
 
   // 道路テクスチャ1タイル = 580m / repeat12 ≈ 48.3m
@@ -197,16 +192,16 @@ function animate(dt, elapsed, now) {
   const curveBankRoll = -state.courseCurveX * 95;
   state.carRoll += (-state.carVX * 0.02 + curveBankRoll - state.carRoll) * Math.min(1, dt * 4.5);
 
-  // 4. トラフィック車更新
+  // トラフィック車更新
   updateTraffic(dt, elapsed, speedMps, playerZ);
   updateCarGlow(trafficCars);
 
-  // 航空障害灯の同調フラッシュ（1.2秒周期：0.75秒点灯 / 0.45秒消灯残光・Zero-Allocation一括更新）
+  // 航空障害灯の点滅（1.2秒周期：0.75秒点灯・0.45秒は残光）
   const beaconCycle = elapsed % 1.2;
   const beaconIntensity = beaconCycle < 0.75 ? 3.4 : 0.18;
   aviationBeaconMat.color.setRGB(1.0 * beaconIntensity, 0.08 * beaconIntensity, 0.12 * beaconIntensity);
 
-  // 看板外枠チェイスネオンのZero-Allocation巡回更新（約0.14秒ごとに1ステップシフト）
+  // 看板の外枠のチェイスネオン（約0.14秒ごとに1つずつ送る）
   const chaseStep = Math.floor(elapsed * 7.2) % 4;
   for (let c = 0; c < 4; c++) {
     const activeIdx = (c + chaseStep) % 4;
@@ -221,14 +216,14 @@ function animate(dt, elapsed, now) {
   // 窓の明かりがときどき点いたり消えたりする（テクスチャ更新はモバイルでは控えめに）
   if (!MOODS[state.mood].daylight) updateWindowLife(elapsed, isMobileDevice ? 1.2 : 0.4);
 
-  // 5. ロケーション別オブジェクト更新
+  // ロケーション別オブジェクト更新
   city.update(dt, elapsed, dz, state.beatEnergy, now);
   // 夜景の共通部品（遠くの車の光・遠景のビル群・道路の反射物）。街ごとの設定は city の farTraffic など
   updateFarTraffic(dt, dz, city);
   updateFarCity(dt, elapsed, dz, city);
   updateRoadStuds(dz, city);
 
-  // 6. 航空機・雨・雪
+  // 航空機・雨・雪
   const tunnelP = getTunnelProgress();
   const inTunnel = tunnelP >= 0;
   rainSystem.visible = MOODS[state.mood].showRain && !inTunnel;
@@ -237,7 +232,7 @@ function animate(dt, elapsed, now) {
   updateEvents(dt, elapsed, dz);
   updateSky(dt);
 
-  // 7. カメラ追従（カーブ先読み＆バンク角連動＆スマホ画角最適化）
+  // カメラ追従（カーブの先読み・車の傾き・スマホの引き）
   // 前フレームのトンネル振動を戻してから追従計算
   camera.position.y -= lastTunnelShake;
   if (!state.isStarted && !state.isDragging) {
@@ -247,7 +242,7 @@ function animate(dt, elapsed, now) {
   const aheadCurveShift = state.courseCurveX * 2200;
   const aheadSlopeShift = state.courseSlopeY * 1400;
   const aspect = window.innerWidth / window.innerHeight;
-  // PC横画面（aspect >= 1.0）では従来の完全等倍（1.0）、スマホ縦画面のみ適正スケール（最大1.18倍）
+  // 縦長の画面だけカメラを引く（最大1.18倍）
   const distScale = aspect < 1.0 ? 1.0 + (1.0 - aspect) * 0.32 : 1.0;
 
   if (isCockpit()) {
@@ -300,7 +295,7 @@ function animate(dt, elapsed, now) {
   updateSceneMatrices(); // 描画（ルームミラー・本描画）の前に1回だけ
   renderCockpitMirror(playerZ);
 
-  // 8. 描画
+  // 描画
   renderFrame(dt, state.screenFilter, !!MOODS[state.mood].daylight);
   tickPerfMeter(now); // 性能表示（表示中だけ。周回数・周回履歴は記録しない）
 }

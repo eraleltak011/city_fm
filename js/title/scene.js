@@ -7,7 +7,7 @@ import {
   ChromaticAberrationEffect, BlendFunction, SMAAEffect,
 } from 'postprocessing';
 
-// ---- 共通 -------------------------------------------------------------
+// 共通
 const ROAD_HALF = 12.5;
 const LAMP_SPACING = 36;
 const LOOP_NEAR = 40;
@@ -62,7 +62,7 @@ function mergeSimple(geoms) {
   return out;
 }
 
-// ---- シーン本体 ---------------------------------------------------------
+// シーン本体
 export class TitleScene {
   constructor(canvas, initialArea) {
     this.canvas = canvas;
@@ -175,7 +175,7 @@ export class TitleScene {
     };
   }
 
-  // ---- 空 ----
+  // 空
   buildSky() {
     const u = this.uniforms;
     const mat = new THREE.ShaderMaterial({
@@ -366,7 +366,7 @@ export class TitleScene {
     this.scene.add(m);
   }
 
-  // ---- 海 ----
+  // 海
   buildWater() {
     const u = this.uniforms;
     const mat = new THREE.ShaderMaterial({
@@ -427,7 +427,7 @@ export class TitleScene {
     this.scene.add(water);
   }
 
-  // ---- 対岸の街 ----
+  // 対岸の街
   buildCity() {
     const u = this.uniforms;
     const boxes = [];
@@ -562,7 +562,7 @@ export class TitleScene {
     this.scene.add(blink);
   }
 
-  // ---- 電波塔（オリジナルの格子タワー） ----
+  // 電波塔（オリジナルの格子タワー）
   buildTower() {
     const verts = [];
     const H = 250;
@@ -611,7 +611,7 @@ export class TitleScene {
     this.scene.add(tip);
   }
 
-  // ---- 観覧車 ----
+  // 観覧車
   buildWheel() {
     const R = 52;
     const N = 120;
@@ -691,7 +691,7 @@ export class TitleScene {
     this.scene.add(wheel);
   }
 
-  // ---- 吊り橋（右手の湾をまたぐ） ----
+  // 吊り橋（右手の湾をまたぐ）
   buildBridge() {
     const z = -760;
     const deckY = 32;
@@ -760,7 +760,7 @@ export class TitleScene {
     this.scene.add(lights);
   }
 
-  // ---- 道路（高架の湾岸線） ----
+  // 道路（高架の湾岸線）
   buildRoad() {
     const u = this.uniforms;
     const mat = new THREE.ShaderMaterial({
@@ -826,7 +826,7 @@ export class TitleScene {
     this.scene.add(girder);
   }
 
-  // ---- 街灯（流れる） ----
+  // 街灯（流れる）
   buildLamps() {
     const n = Math.ceil(LOOP_LEN / LAMP_SPACING);
     this.lampCount = n;
@@ -848,7 +848,7 @@ export class TitleScene {
     }
   }
 
-  // ---- 車（同方向は尾灯、対向はヘッドライト） ----
+  // 車（同方向は尾灯、対向はヘッドライト）
   buildTraffic() {
     const R = this.rand;
     this.cars = [];
@@ -884,7 +884,7 @@ export class TitleScene {
     }
   }
 
-  // ---- 左岸のヤシ並木（流れる） ----
+  // 左岸のヤシ並木（流れる）
   buildPalms() {
     const parts = [];
     // 少し反った幹
@@ -928,7 +928,7 @@ export class TitleScene {
     this.scene.add(glowLine);
   }
 
-  // ---- 雪（札幌） ----
+  // 雪（札幌）
   buildSnow() {
     const N = 2200;
     const pos = new Float32Array(N * 3);
@@ -1002,7 +1002,7 @@ export class TitleScene {
     this.speedTarget = 150;
   }
 
-  // ---- 配色の補間 ----
+  // 配色の補間
   applyPalette(k) {
     const p = this.pal;
     const t = this.palTarget;

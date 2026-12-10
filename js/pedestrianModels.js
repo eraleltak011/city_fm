@@ -261,7 +261,7 @@ export function animatePedestrian(person, elapsed) {
 
 // 歩行者全員を1つの SkinnedMesh（描画1回）にまとめる。
 // 各部品の頂点を、動かす関節（Group）のローカル座標のまま1本の骨に重み1で割り当て、
-// 関節の Group をそのまま骨として使う。アニメーション（animatePedestrian）は従来どおり Group を回すだけ。
+// 関節の Group をそのまま骨として使う。アニメーション（animatePedestrian）は Group を回すだけ。
 // 色は材質の色を頂点カラーに移す。非表示（person.visible / umbrella.visible）は描画では効かないので、
 // syncPedestrianVisibility で関節のスケールを 0 にして隠す。
 export function batchPedestrians(people, parent) {

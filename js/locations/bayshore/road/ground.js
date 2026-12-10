@@ -8,9 +8,7 @@ import { nearBayshoreStreet } from '../streets/layout.js';
 
 const RAMP_LEN = 46;
 
-// -------------------------------------------------------------------------
 // 地上区間（埋立地）
-// -------------------------------------------------------------------------
 export function buildGroundRuns({ group }) {
   const landMat = new THREE.MeshStandardMaterial({ color: 0x1a1c25, roughness: 0.92, metalness: 0.05 });
   const walkMat = new THREE.MeshStandardMaterial({ color: 0x3b3e4c, roughness: 0.7, metalness: 0.1 });

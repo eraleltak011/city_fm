@@ -1,6 +1,4 @@
-// =========================================================================
 // 検証用ブラウザでアプリを1回動かし、画像・シーンの状態・性能指標を保存する
-// =========================================================================
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -102,7 +100,7 @@ export async function runApp({ root, outDir, steps, log = console.log }) {
     fs.mkdirSync(path.join(outDir, 'shots'), { recursive: true });
     fs.mkdirSync(path.join(outDir, 'snapshots'), { recursive: true });
 
-    // ---- 起動：時刻を止めたまま rAF を1回ずつ回し、スタートボタンが押せるまで待つ ----
+    // 起動：時刻を止めたまま rAF を1回ずつ回し、スタートボタンが押せるまで待つ
     const bootStart = Date.now();
     // 走行画面は cruise.html（index.html はタイトル画面）。無い古いコミットは index.html の旧スタート画面
     const cruise = fs.existsSync(path.join(root, 'cruise.html'));
@@ -128,7 +126,7 @@ export async function runApp({ root, outDir, steps, log = console.log }) {
     const bootMs = Date.now() - bootStart;
     log(`[verify] 起動完了 ${(bootMs / 1000).toFixed(1)}s（rAF ${pumps}回）`);
 
-    // ---- シナリオ ----
+    // シナリオ
     const metrics = {};
     let frameCount = 0;
     const runStart = Date.now();

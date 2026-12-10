@@ -1,8 +1,6 @@
-// =========================================================================
 // 湾岸お台場コース・セクション定義（1周 4,200m）
 // 芝浦 → 芝浦ループ → レインボーブリッジ → 台場 → 青海 → 有明 → 東京港トンネル → 湾岸線
 // 景観ランドマークは周回距離上の固定位置に置かれ、1周で1回だけ登場する。
-// =========================================================================
 
 import { CONFIG } from './config.js';
 
@@ -110,7 +108,7 @@ function smoothstep(x) {
   return t * t * (3 - 2 * t);
 }
 
-// lapDistance(m) から湾岸の曲率を返す（Zero-Allocation：同一オブジェクトを再利用）
+// lapDistance(m) から湾岸の曲率を返す（毎回同じオブジェクトを書き換えて返す）
 export function computeBayshoreCurvature(lapDistance) {
   const d = wrapLap(lapDistance);
   const idx = sectionIndexAt(d);
@@ -126,15 +124,13 @@ export function computeBayshoreCurvature(lapDistance) {
     sy = prev.slope(1) + (sy - prev.slope(1)) * k;
   }
   _curve.curveX = cx;
-  // 水面下に沈まない下限（従来と同じ）。トンネル区間のみ解除
+  // 水面下に沈まない下限。トンネル区間のみ解除
   _curve.slopeY = sec.dip ? sy : Math.max(-0.000035, sy);
   return _curve;
 }
 
-// -------------------------------------------------------------------------
 // 周回距離上の固定位置にオブジェクトを置く
-// -------------------------------------------------------------------------
-export const COURSE_AHEAD = 720; // フォグで見えなくなる距離より奥から出現させる
+const COURSE_AHEAD = 720; // フォグで見えなくなる距離より奥から出現させる
 
 // coursePos(周回距離) にあるオブジェクトを、現在の lapD に対する前方距離へ配置
 export function placeOnCourse(obj, coursePos, lapD, behind) {

@@ -1,10 +1,9 @@
 // 新宿駅西口をモチーフにした駅舎とバスターミナル。
 import * as THREE from 'three';
-import { sharedMat, officeTowerMats, addBoxToGeoList } from '../../../materials.js';
+import { sharedMat, officeTowerMats, addBoxToGeoList, makeHDRNeonMat } from '../../../materials.js';
 import { SHINJUKU_STREET_LANDMARKS as SITES } from '../../../shinjukuSections.js';
 import { fixture, merged, sign, streetSign } from './helpers.js';
 import { addParkedCar } from '../../../vehicleParts.js';
-import { makeHDRNeonMat } from '../../../materials.js';
 
 export function buildWestStation(ctx) {
   const g = new THREE.Group();

@@ -1,11 +1,9 @@
-// =========================================================================
 // 乗用車（セダン・クーペ・タクシー・1BOX）の車体形状
 //   側面の輪郭（ノーズ→ボンネット→ベルトライン→トランク）を押し出したボディに、
 //   内側へ絞ったキャビン（ガラス）・ピラー・ルーフ・灯火類を載せる。
 //   すべて「前 = -z」の向きで作り、対向車は呼び出し側で180°回す。
 //   材質は持たず、部位ごとのジオメトリ配列を返す（他車・駐車車両で共用）。
 //   形状は呼び出し時だけ生成する（読み込み時・走行中には作らない）。
-// =========================================================================
 import * as THREE from 'three';
 
 const _up = new THREE.Vector3(0, 1, 0);
@@ -44,7 +42,7 @@ function cylinderZ(list, r, depth, seg, x, y, z) {
 
 // 側面輪郭の押し出しボディ。下辺はタイヤの円に沿って切り欠く。
 //   upper: 前下端→後下端の順の [u, v]（u は前が正、v は地面からの高さ）
-export function profiledBody(width, length, upper, { bottom = 0.26, wheelU, archR = 0.43, wheelY = 0.34, bevel = 0.035 } = {}) {
+function profiledBody(width, length, upper, { bottom = 0.26, wheelU, archR = 0.43, wheelY = 0.34, bevel = 0.035 } = {}) {
   const half = length / 2;
   const dy = Math.max(-archR + 0.001, Math.min(archR - 0.001, bottom - wheelY));
   const dx = Math.sqrt(archR * archR - dy * dy);
@@ -92,7 +90,7 @@ function outwardTriangles(verts, quads) {
 }
 
 // 内側へ絞ったキャビン（ガラス）。底面は車体に埋まるので作らない。
-export function greenhouseGeometry({ wB, wT, vB, vT, uFB, uFT, uRT, uRB }) {
+function greenhouseGeometry({ wB, wT, vB, vT, uFB, uFT, uRT, uRB }) {
   const v = [
     [-wB / 2, vB, -uFB], [wB / 2, vB, -uFB], [-wB / 2, vB, -uRB], [wB / 2, vB, -uRB],
     [-wT / 2, vT, -uFT], [wT / 2, vT, -uFT], [-wT / 2, vT, -uRT], [wT / 2, vT, -uRT]
@@ -119,7 +117,7 @@ function sidePanel(list, gh, side, uB0, uB1, uT0, uT1, offset = 0.012, vB = gh.v
 }
 
 // 車種ごとの寸法。u は車体中心から前向き、v は地面からの高さ（m）。
-export const PASSENGER_SPECS = {
+const PASSENGER_SPECS = {
   // 0: 4ドアセダン（角張った80sの3ボックス）
   0: {
     width: 2.0, length: 4.75,
@@ -170,7 +168,7 @@ export function buildPassengerParts(type, { parked = false } = {}) {
   const rear = half + 0.035;
   const vRoofFront = gh.vT;
 
-  // ---- 1. ボディとキャビン ----
+  // 1. ボディとキャビン
   P.paint.push(profiledBody(W, L, S.upper, { wheelU }));
   P.glass.push(greenhouseGeometry(gh));
   // ルーフ（ガラスより一回り大きい薄板）と雨どい
@@ -196,7 +194,7 @@ export function buildPassengerParts(type, { parked = false } = {}) {
     P.dark.push(strutGeometry(s * (gh.wT / 2 + 0.018), gh.vT - 0.01, -gh.uFT - 0.02, s * (gh.wT / 2 + 0.018), gh.vT - 0.01, -gh.uRT + 0.02, 0.03, 0.03));
   }
 
-  // ---- 2. 側面：ドアの継ぎ目・ハンドル・プロテクトモール・サイドマーカー ----
+  // 2. 側面：ドアの継ぎ目・ハンドル・プロテクトモール・サイドマーカー
   const sideX = W / 2 + 0.004;
   const seamTop = gh.vB - 0.03;
   for (const s of [-1, 1]) {
@@ -224,7 +222,7 @@ export function buildPassengerParts(type, { parked = false } = {}) {
     }
   }
 
-  // ---- 3. ミラー・ワイパー ----
+  // 3. ミラー・ワイパー
   for (const s of [-1, 1]) {
     if (type === 2) {
       // フェンダーミラー（ボンネット前寄りに細い支柱）
@@ -242,7 +240,7 @@ export function buildPassengerParts(type, { parked = false } = {}) {
   const wiperZ = -gh.uFB + 0.06;
   for (const x of [-W * 0.2, W * 0.16]) box(P.dark, W * 0.36, 0.02, 0.025, x, wiperY, wiperZ, 0, 0, 0.1);
 
-  // ---- 4. フロント（ライト・グリル・バンパー・ナンバー） ----
+  // 4. フロント（ライト・グリル・バンパー・ナンバー）
   const bumperMat = S.chromeBumper ? P.chrome : P.dark;
   const frontFaceZ = front;
   let hlY = 0.57, hlX = 0.62;
@@ -292,7 +290,7 @@ export function buildPassengerParts(type, { parked = false } = {}) {
   box(P.dark, W * 0.9, 0.06, 0.18, 0, 0.27, frontFaceZ - 0.02);
   box(P.plate, 0.44, 0.2, 0.03, 0, 0.36, frontFaceZ - 0.175);
 
-  // ---- 5. リア（ガーニッシュ・テールクラスタ・ナンバー・バンパー） ----
+  // 5. リア（ガーニッシュ・テールクラスタ・ナンバー・バンパー）
   const rearFaceZ = rear;
   let tailY = 0.66, tailX = 0.6;
   if (S.lamps === 'van') {
@@ -330,7 +328,7 @@ export function buildPassengerParts(type, { parked = false } = {}) {
   for (const s of [-1, 1]) box(bumperMat, 0.06, 0.16, 0.4, s * (W / 2 + 0.01), 0.37, rearFaceZ - 0.13);
   box(P.plate, 0.46, 0.2, 0.03, 0, 0.5, rearFaceZ + 0.03);
 
-  // ---- 6. 車種別 ----
+  // 6. 車種別
   if (type === 1) {
     // リアスポイラー（2本のステー）
     box(P.paint, W * 0.86, 0.04, 0.26, 0, 0.94, rear - 0.2, -0.06, 0, 0);
@@ -339,7 +337,7 @@ export function buildPassengerParts(type, { parked = false } = {}) {
     box(P.lantern, 0.55, 0.2, 0.3, 0, gh.vT + 0.13, -(gh.uFT + gh.uRT) / 2 - 0.05);
   }
 
-  // ---- 7. 車内（透けるガラス越しに見える分だけ）----
+  // 7. 車内（透けるガラス越しに見える分だけ）
   if (!parked) addInterior(P, type, S, gh);
 
   return { parts: P, info: { hlY, hlX, tailY, tailX, wheelU, roofY: gh.vT } };
