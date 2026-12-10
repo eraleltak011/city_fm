@@ -9,7 +9,7 @@ import {
   scene,
   camera,
   chromaEffect,
-  renderFrame, updateRenderQuality, prepareGraphics, loadEnvironmentAssets, updateSceneMatrices, prewarmObjects,
+  renderFrame, updateRenderQuality, prepareGraphics, loadEnvironmentAssets, applyEnvironmentAssets, updateSceneMatrices, prewarmObjects,
   computeOptimalFov
 } from './graphics.js';
 import { advanceCourse, CruiseLoop } from './session.js';
@@ -325,6 +325,7 @@ async function prepareRendering() {
   // 初回シェーダー生成と実際の描画が終わるまではロード画面で覆う。
   // 夜景HDRI（環境マップ）と路面・壁の実写テクスチャを先に読む。読めなくても手描きのまま続ける。
   await Promise.all([loadEnvironmentAssets(), loadSurfaceTextures()]);
+  applyEnvironmentAssets();
   scene.updateMatrixWorld(true);
   if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
   else renderer.compile(scene, camera);

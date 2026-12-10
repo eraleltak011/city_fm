@@ -432,18 +432,10 @@ function clockText(blink) {
   return `${hh}${blink && clockDate.getSeconds() % 2 === 0 ? ' ' : ':'}${mm}`;
 }
 
-// 動かない部分（パネル・目盛りの数字・ゴースト表示・ラベル・燃料計）は別のキャンバスに1回だけ描き、
-// 描き直しのたびに貼るだけにする。フォントが読み込まれたら描き直す
-let clusterStatic = null;
-if (document.fonts) document.fonts.addEventListener('loadingdone', () => { clusterStatic = null; });
-function clusterStaticLayer() {
-  if (clusterStatic) return clusterStatic;
-  const { w, h } = cluster;
-  clusterStatic = document.createElement('canvas');
-  clusterStatic.width = cluster.ctx.canvas.width;
-  clusterStatic.height = cluster.ctx.canvas.height;
-  const ctx = clusterStatic.getContext('2d');
-  ctx.scale(TEX_SCALE, TEX_SCALE);
+// 動かない部分（パネル・目盛りの数字・ゴースト表示・ラベル・燃料計）
+// 別のキャンバスに1回だけ描いて貼る形は、Chrome のキャンバスの描画方式の切り替わりで画素が揺れ、
+// 検証ハーネスの比較が安定しなかったのでやめた（毎回ここで直接描く）
+function drawClusterFrame(ctx, w, h) {
   // 黒いスモークのパネル＋細い縁の光
   const bg = ctx.createLinearGradient(0, 0, 0, h);
   bg.addColorStop(0, '#0a0916');
@@ -505,7 +497,6 @@ function clusterStaticLayer() {
   ctx.fillStyle = '#39f5a8';
   ctx.font = '800 22px "Orbitron", sans-serif';
   ctx.fillText('◐ LIGHT', 70, 372);
-  return clusterStatic;
 }
 
 const CLUSTER_SPEED_X = cluster.w / 2 + 40, CLUSTER_SPEED_Y = 330;
@@ -513,7 +504,7 @@ let odometer = 18942.0;
 function drawCluster(kmh, rpm, gear) {
   const { ctx, w, h } = cluster;
   ctx.clearRect(0, 0, w, h);
-  ctx.drawImage(clusterStaticLayer(), 0, 0, w, h);
+  drawClusterFrame(ctx, w, h);
 
   // タコ（左→右に背が伸びる棒）
   const segW = (TACH_X1 - TACH_X0) / TACH_SEGS;
