@@ -97,7 +97,6 @@ const state = namespace('js/state.js').state;
 const controls = namespace('js/controls.js');
 const config = namespace('js/config.js');
 const environment = namespace('js/environment.js');
-const shinjuku = namespace('js/cities.js').cities.shinjuku.vision;
 
 const boot = main.namespace.startRendering();
 let booted = false;
@@ -122,7 +121,8 @@ assert.equal(callbacks.size, 1);
 pump(); assert.equal(state.lapDistance, distance);
 
 // 非表示の大型看板は描き直さず、近づいたらすぐ再開する。
-controls.commitLocation('shinjuku');
+controls.commitLocation('shinjuku'); // 街は初めて行くときに作られる
+const shinjuku = namespace('js/cities.js').cities.shinjuku.vision;
 state.lapDistance = 0; pump();
 assert.equal(shinjuku.visionBuilding.visible, false);
 const version = shinjuku.visionTex.version;

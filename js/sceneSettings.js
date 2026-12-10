@@ -9,9 +9,9 @@ import { FILTER_CONFIG } from './filters.js';
 import { MOODS } from './config.js';
 import { state, showToast } from './state.js';
 import { setMassShadeMood } from './materials/massShade.js';
-import { scene, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect } from './graphics.js';
+import { scene, renderer, camera, hemiLight, keyLight, rimLight, rebuildEnvironment, chromaEffect } from './graphics.js';
 import { updateSkyTexture, updateCelestial, waterPlane, roadMat, retroSun } from './environment.js';
-import { cities } from './cities.js';
+import { cities, ensureCity } from './cities.js';
 import { captureGradeBase } from './districtGrade.js';
 import { radioState, updateRadioHUD } from './radio.js';
 import { rainSystem, snowSystem } from './events.js';
@@ -67,25 +67,47 @@ function applyLocationAtmosphere() {
   // 月・太陽の位置（熱海は左手の海の上に大きく浮かべる）
   updateCelestial(state.mood);
   const atami = state.location === 'atami';
-  const atamiMoonRoad = cities.atami.moonRoad;
-  if (atami) {
+  const atamiCity = cities.atami; // 熱海はまだ作っていないこともある
+  const atamiMoonRoad = atamiCity?.moonRoad;
+  if (atami && atamiMoonRoad) {
     state.celestialBaseX = state.mood === 'sunset' ? -105 : -118;
     state.celestialBaseY = m.daylight ? 185 : (state.mood === 'sunset' ? 36 : 66);
     retroSun.scale.multiplyScalar(m.daylight || state.mood === 'sunset' ? 1 : 1.7);
     atamiMoonRoad.material.color.setHex(m.daylight ? 0xe6fff5 :
       (state.mood === 'sunset' ? 0xffc18e : (state.mood === 'snow' ? 0xcfe2ff : 0xffd98a))).multiplyScalar(m.daylight || atamiSunset ? 1 : 1.5);
   }
-  cities.atami.setDaylight(!!m.daylight);
-  atamiMoonRoad.visible = atami;
+  if (atamiCity) {
+    atamiCity.setDaylight(!!m.daylight);
+    atamiMoonRoad.visible = atami;
+  }
   // 区間ごとの空気の色は、ここで決まった色を基準に重ねる
   captureGradeBase(!!m.daylight);
+}
+
+function setUmbrellas(city, m) {
+  const people = city.pedestrians;
+  if (!people) return;
+  const umbrella = m.showRain || !!m.showSnow;
+  for (let i = 0; i < people.length; i++) people[i].userData.umbrella.visible = umbrella;
+}
+
+// 街を（まだなら）作り、今のムードに合わせる。作った直後はシェーダーの準備が要る（prepareCity）
+function enterCity(locKey) {
+  const fresh = !cities[locKey];
+  const city = ensureCity(locKey);
+  if (fresh) {
+    const m = MOODS[state.mood];
+    city.applyMood?.(m);
+    setUmbrellas(city, m);
+  }
+  return fresh;
 }
 
 export function applyMood(moodKey) {
   if (!MOODS[moodKey]) return;
   state.mood = moodKey;
   const m = MOODS[moodKey];
-  updateSkyTexture(moodKey, cities[state.location].skyGlow ?? 1);
+  updateSkyTexture(moodKey, cities[state.location]?.skyGlow ?? 1);
   rebuildEnvironment(moodKey, state.location);
   setMassShadeMood(moodKey);
   hemiLight.color.setHex(m.hemiSky);
@@ -106,12 +128,7 @@ export function applyMood(moodKey) {
   document.body.classList.toggle('daylight', !!m.daylight);
 
   // 歩行者（新宿・お台場の地上区間）は雨・雪で傘を開く
-  const umbrella = m.showRain || !!m.showSnow;
-  for (const key in cities) {
-    const people = cities[key].pedestrians;
-    if (!people) continue;
-    for (let i = 0; i < people.length; i++) people[i].userData.umbrella.visible = umbrella;
-  }
+  for (const key in cities) setUmbrellas(cities[key], m);
 
   document.querySelectorAll('.mood-btn').forEach(btn => {
     btn.classList.toggle('pill-active', btn.dataset.mood === moodKey);
@@ -176,6 +193,7 @@ export function commitLocation(locKey) {
   const enteringSapporo = locKey === 'sapporo' && oldLocation !== 'sapporo';
   const enteringAtami = locKey === 'atami' && oldLocation !== 'atami';
   if (oldLocation !== locKey) cities[oldLocation]?.leave?.();
+  const fresh = enterCity(locKey);
   state.location = locKey;
   for (const key in cities) cities[key].group.visible = key === locKey;
   waterPlane.visible = locKey === 'bayshore' || locKey === 'atami';
@@ -202,6 +220,15 @@ export function commitLocation(locKey) {
   });
   updateRadioHUD(radioState.stations[radioState.index], state.isRadioPlaying ? 'ON AIR' : 'STANDBY');
   if (locKey === 'shinjuku') cities.shinjuku.redrawVision();
+  return fresh;
+}
+
+// 作ったばかりの街のシェーダーを、ロード画面の間に用意する（表示した最初のフレームで固まらないように）
+function prepareCity() {
+  scene.updateMatrixWorld(true);
+  if (renderer.compileAsync) return renderer.compileAsync(scene, camera).catch(() => {});
+  renderer.compile(scene, camera);
+  return Promise.resolve();
 }
 
 export function applyLocation(locKey, withTransition = false) {
@@ -224,20 +251,18 @@ export function applyLocation(locKey, withTransition = false) {
   if (bar) bar.style.width = '18%';
   if (loader) { loader.classList.remove('opacity-0', 'pointer-events-none'); loader.classList.add('opacity-100'); }
 
-  setTimeout(() => {
+  const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+  setTimeout(async () => {
     if (bar) bar.style.width = '68%';
-    commitLocation(locKey);
-  }, 220);
-
-  setTimeout(() => {
+    // 初めて行く街はここで作り、シェーダーの用意が済むまでロード画面を出しておく
+    const fresh = commitLocation(locKey);
+    await Promise.all([fresh ? prepareCity() : null, wait(200)]);
     if (bar) bar.style.width = '100%';
-  }, 420);
-
-  setTimeout(() => {
+    await wait(230);
     if (loader) { loader.classList.remove('opacity-100'); loader.classList.add('opacity-0', 'pointer-events-none'); }
     if (bar) bar.style.width = '0%';
     state.isSwitchingLocation = false;
     showToast(meta.toast);
-  }, 650);
+  }, 220);
 }
 

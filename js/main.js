@@ -31,7 +31,7 @@ import {
   roadTexture,
   updateWater
 } from './environment.js';
-import { cities } from './cities.js';
+import { cities, ensureCity, isCityKey, setCitySetup } from './cities.js';
 import { updateDistrictGrade } from './districtGrade.js';
 import { updateTraffic, updatePlayerDriving } from './traffic.js';
 import { rainSystem, snowSystem, updateEvents } from './events.js';
@@ -56,15 +56,24 @@ import { initControls } from './controls.js';
 import { applyMood, applyLocation } from './sceneSettings.js';
 import { applyMassShadeTo } from './materials/massShade.js';
 
-// 建物の量感（接地の暗がり・高さのグラデーション・夜の照り返し・汚れ筋）。曲率より先に差し込む
-for (const key in cities) applyMassShadeTo(cities[key].group);
+// 空間曲率シェーダーの注入（街を作るたびに、増えた材質へ掛ける。済んだ材質は飛ばされる）
+const curveExcludes = [skyDome, starField, retroSun, waterPlane, rainSystem, snowSystem];
+function curveScene() {
+  applyWorldCurvature(scene, curveExcludes, Object.values(signalMats));
+}
 
-// 空間曲率シェーダーの注入
-applyWorldCurvature(
-  scene,
-  [skyDome, starField, retroSun, waterPlane, rainSystem, snowSystem, cities.atami.moonRoad, ...cities.bayshore.noCurveMeshes],
-  Object.values(signalMats)
-);
+// 街は選んだものだけ作る（js/cities.js）。作った街には、建物の量感（接地の暗がり・高さの
+// グラデーション・夜の照り返し・汚れ筋）を曲率より先に差し込み、曲げない物を除外リストへ足す
+setCitySetup((city) => {
+  applyMassShadeTo(city.group);
+  if (city.moonRoad) curveExcludes.push(city.moonRoad);
+  if (city.noCurveMeshes) curveExcludes.push(...city.noCurveMeshes);
+  curveScene();
+});
+const launchArea = new URLSearchParams(window.location.search).get('area');
+const initialLocation = isCityKey(launchArea) ? launchArea : 'bayshore';
+ensureCity(initialLocation); // state.location は applyLocation で切り替える（札幌・熱海の入場時のムードのため）
+curveScene();
 
 // 運転席リグ（曲率シェーダー注入の後にカメラごとシーンへ追加し、車内パーツは曲げない）
 initCockpit();
@@ -74,10 +83,7 @@ export const startCruise = initControls();
 
 // 初期状態適用
 applyMood('midnight');
-const launchArea = new URLSearchParams(window.location.search).get('area');
-const initialLocation = Object.hasOwn(cities, launchArea ?? '') ? launchArea : 'bayshore';
 applyLocation(initialLocation, false);
-cities.shinjuku.redrawVision();
 
 // =========================================================================
 // メインアニメーションループ（Zero-Allocation最適化）

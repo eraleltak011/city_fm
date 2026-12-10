@@ -1,7 +1,9 @@
 // =========================================================================
-// 4つの街（起動時に1回だけ組み立てる）
-//   並び順がそのまま生成順（Object3D・材質・テクスチャの id 順、乱数の消費順）。
-//   お台場 → 新宿 → 熱海 → 札幌。新しい街は最後に足す。
+// 4つの街（選んだ街だけ、初めて表示するときに1回だけ組み立てる）
+//   起動時は最初の街だけ作り、ほかの街はエリアを切り替えたときに ensureCity で作る
+//   （起動時間・メモリの節約。作った街は捨てずに持ち続ける）。
+//   作った直後に main.js が登録した setCitySetup の処理（建物の量感・曲率シェーダー）を掛ける。
+//   cities には作った街だけが入る（for…in で回すと作った街だけ）。
 //
 //   どの街も同じ形で返す:
 //     group                 街のルート（表示中の街だけ visible）
@@ -23,9 +25,25 @@ import { createShinjuku } from './locations/shinjuku/index.js';
 import { createAtami } from './locations/atami/index.js';
 import { createSapporo } from './locations/sapporo/index.js';
 
-export const cities = {
-  bayshore: createBayshore(),
-  shinjuku: createShinjuku(),
-  atami: createAtami(),
-  sapporo: createSapporo()
+const CREATORS = {
+  bayshore: createBayshore,
+  shinjuku: createShinjuku,
+  atami: createAtami,
+  sapporo: createSapporo
 };
+export const CITY_KEYS = Object.keys(CREATORS);
+export const isCityKey = (key) => Object.hasOwn(CREATORS, key ?? '');
+
+export const cities = {};
+let setup = null;
+export function setCitySetup(fn) { setup = fn; }
+
+// 街を（まだなら）作って返す。作った街は非表示で始まる（表示は sceneSettings.commitLocation）
+export function ensureCity(key) {
+  if (cities[key]) return cities[key];
+  const city = CREATORS[key]();
+  city.group.visible = false;
+  cities[key] = city;
+  if (setup) setup(city, key);
+  return city;
+}

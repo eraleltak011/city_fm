@@ -48,7 +48,7 @@ function harnessHash(locations) {
   return h.digest('hex').slice(0, 10);
 }
 
-// 基準コミットのアプリ部分（index.html / js / css）だけを取り出す
+// 基準コミットのアプリ部分（index.html / cruise.html / js / css / assets）だけを取り出す
 function extractCommit(sha) {
   const dir = path.join(OUT, 'src', sha);
   if (fs.existsSync(path.join(dir, 'index.html'))) return dir;
@@ -56,6 +56,8 @@ function extractCommit(sha) {
   // 走行画面は cruise.html（index.html はタイトル画面）。古いコミットには無いので、あるときだけ含める
   const files = ['index.html', 'js', 'css'];
   try { execFileSync('git', ['cat-file', '-e', `${sha}:cruise.html`], { cwd: REPO, stdio: 'ignore' }); files.push('cruise.html'); } catch { /* 古いコミット */ }
+  // 実写テクスチャ・夜景HDRI（assets/）も含める。無いと基準側だけ手描きのままになり、全場面が不一致になる
+  try { execFileSync('git', ['cat-file', '-e', `${sha}:assets`], { cwd: REPO, stdio: 'ignore' }); files.push('assets'); } catch { /* 古いコミット */ }
   // 出力が大きいので直接 tar にパイプする（execFileSync の既定バッファ 1MB を超える）
   const tarPath = path.join(OUT, 'src', `${sha}.tar`);
   execFileSync('git', ['archive', '-o', tarPath, sha, ...files], { cwd: REPO });
@@ -84,7 +86,7 @@ async function main() {
   const steps = buildScenario({ locations: opts.locations });
   const hh = harnessHash(opts.locations);
   const currentDir = path.join(OUT, 'runs', 'working');
-  const dirty = git('status', '--porcelain', '--', 'index.html', 'cruise.html', 'js', 'css') !== '';
+  const dirty = git('status', '--porcelain', '--', 'index.html', 'cruise.html', 'js', 'css', 'assets') !== '';
   const headSha = git('rev-parse', '--short=12', 'HEAD');
   const currentLabel = `作業ツリー（HEAD ${headSha}${dirty ? ' ＋未コミットの変更' : ''}）`;
 

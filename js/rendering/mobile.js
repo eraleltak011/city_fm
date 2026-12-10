@@ -1,6 +1,7 @@
 // スマホ専用: HDRシーン1回＋画面全体の処理1回。
-// 輪郭補正・ACES・色収差・周辺減光を1つのシェーダーへまとめる。
+// 輪郭補正・ACES・色収差・周辺減光・フィルムの粒子を1つのシェーダーへまとめる。
 import * as THREE from 'three';
+import { FILM_GRAIN_GLSL, filmStrength, nextFilmSeed } from '../filmGrain.js';
 
 export function createMobilePipeline(renderer, scene, camera) {
   if (!renderer.extensions.has('EXT_color_buffer_float')) return null;
@@ -24,10 +25,12 @@ export function createMobilePipeline(renderer, scene, camera) {
   } finally { renderer.setRenderTarget(previous); }
 
   const offset = new THREE.Vector2();
+  const film = { grain: 0, scan: 0 };
   const uniforms = {
     tScene: { value: target.texture }, uTexel: { value: new THREE.Vector2(1, 1) },
     uChroma: { value: offset }, toneMappingExposure: { value: 1.05 },
-    uFilm: { value: 0 }, uDaylight: { value: 0 }
+    uFilm: { value: 0 }, uDaylight: { value: 0 },
+    uGrain: { value: 0 }, uScan: { value: 0 }, uSeed: { value: 0 }
   };
   const material = new THREE.ShaderMaterial({
     name: 'MobileClearOutput', uniforms, depthTest: false, depthWrite: false, toneMapped: false,
@@ -36,8 +39,9 @@ export function createMobilePipeline(renderer, scene, camera) {
     fragmentShader: `
       uniform sampler2D tScene;
       uniform vec2 uTexel, uChroma;
-      uniform float uFilm, uDaylight;
+      uniform float uFilm, uDaylight, uGrain, uScan, uSeed;
       varying vec2 vUv;
+      ${FILM_GRAIN_GLSL}
       #include <tonemapping_pars_fragment>
       vec3 readScene(vec2 uv) { return texture2D(tScene, uv).rgb; }
       float luma(vec3 c) { float l = dot(c, vec3(0.299, 0.587, 0.114)); return l / (1.0 + l); }
@@ -77,6 +81,7 @@ export function createMobilePipeline(renderer, scene, camera) {
           color *= mix(vec3(1.025, 1.0, 0.985), vec3(1.0), uDaylight);
         }
         color *= 1.0 - smoothstep(0.2, 0.72, length(centered)) * 0.22;
+        color = applyFilm(color, gl_FragCoord.xy, uGrain, uScan, uSeed);
         gl_FragColor = vec4(max(color, vec3(0.0)), 1.0);
         #include <colorspace_fragment>
       }`
@@ -101,6 +106,11 @@ export function createMobilePipeline(renderer, scene, camera) {
       const previousInfoReset = renderer.info.autoReset;
       uniforms.uFilm.value = filter === 'tokyo_static' ? 1 : 0;
       uniforms.uDaylight.value = daylight ? 1 : 0;
+      filmStrength(filter, daylight, film);
+      // スマホは描画倍率が低く1画素が大きいので、粒子は控えめ・走査線は出さない
+      uniforms.uGrain.value = film.grain * 0.7;
+      uniforms.uScan.value = 0;
+      uniforms.uSeed.value = nextFilmSeed(uniforms.uSeed.value);
       uniforms.toneMappingExposure.value = renderer.toneMappingExposure;
       try {
         renderer.autoClear = true;

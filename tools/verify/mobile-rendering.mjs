@@ -78,7 +78,12 @@ async function loadGraphics({ mobile = true, search = '', hdr = true, complete =
     render(dt) { calls.push({ composer: dt }); }
     setSize() {}
   }
-  class Effect { constructor(options) { Object.assign(this, options); } }
+  class Effect {
+    constructor(options, fragment, settings) {
+      if (typeof options === 'object') Object.assign(this, options);
+      if (settings && settings.uniforms) this.uniforms = settings.uniforms;
+    }
+  }
   class PMREM {
     fromScene(scene) {
       const dome = scene.children[0], target = new THREE.WebGLRenderTarget(16, 16);
@@ -94,7 +99,8 @@ async function loadGraphics({ mobile = true, search = '', hdr = true, complete =
   }
   const three = { ...THREE, WebGLRenderer: Renderer, PMREMGenerator: PMREM };
   const pp = { EffectComposer: Composer, RenderPass: Effect, EffectPass: Effect, ChromaticAberrationEffect: Effect,
-    VignetteEffect: Effect, ToneMappingEffect: Effect, ToneMappingMode: { ACES_FILMIC: 1 }, SMAAEffect: Effect, SMAAPreset: { HIGH: 1 } };
+    VignetteEffect: Effect, ToneMappingEffect: Effect, ToneMappingMode: { ACES_FILMIC: 1 }, SMAAEffect: Effect, SMAAPreset: { HIGH: 1 },
+    Effect, BlendFunction: { NORMAL: 1 } };
   const cache = new Map();
   function synthetic(name, exports) {
     const mod = new vm.SyntheticModule(Object.keys(exports), function () {

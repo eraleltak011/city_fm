@@ -372,6 +372,7 @@ function createTrafficCar(index, opts = {}) {
 
   const bodyColor = opts.bodyColor ?? (type === 2 ? 0xf5c828 : carBodyColors[index % carBodyColors.length]);
   const paintMat = createVehiclePaint(bodyColor);
+  paintMat.userData.vehiclePaint = true; // 他車は1つの塗装材質＋台ごとの色へまとめる（batchTrafficCars）
   let passengerLamps = null; // 乗用車はボディと一緒に灯火の形状も作る
   let passengerInfo = null;
 
@@ -776,6 +777,59 @@ for (const [r, wheels] of spokeWheels) {
 }
 const _spokeMatrix = new THREE.Matrix4();
 
+// 他車の動かない部品を材質ごとに BatchedMesh 1つへまとめる（18台×約14コール → 材質の数だけ）。
+// 台ごとの位置は行列、塗装の色はインスタンスの色で持つ。灯火（色を書き換える）は車に残す。
+// 画面外の判定は台ごと（perObjectFrustumCulled）で、別々のメッシュだったときと同じ。
+const trafficPaint = createVehiclePaint(0xffffff);
+const trafficBatches = []; // { mesh, entries: [{ car, id, detail }] }
+function batchTrafficCars(cars) {
+  const buckets = new Map();
+  for (const car of cars) {
+    const detail = new Set(car.userData.detailMeshes);
+    for (const child of [...car.children]) {
+      if (!child.isMesh || child.userData.modelArticulated) continue;
+      const paint = child.material.userData.vehiclePaint === true;
+      const material = paint ? trafficPaint : child.material;
+      const geometry = child.geometry;
+      const key = material.uuid + '|' + Object.keys(geometry.attributes).sort().join(',') + (geometry.index ? '|i' : '');
+      if (!buckets.has(key)) buckets.set(key, { material, items: [] });
+      buckets.get(key).items.push({ car, geometry, color: paint ? child.material.color : null, detail: detail.has(child) });
+      car.remove(child);
+    }
+    car.userData.detailMeshes = []; // 遠い車の細部は detailVisible を見て updateSpokes が隠す
+  }
+  for (const { material, items } of buckets.values()) {
+    let vertices = 0, indices = 0;
+    for (const item of items) {
+      vertices += item.geometry.attributes.position.count;
+      if (item.geometry.index) indices += item.geometry.index.count;
+    }
+    const mesh = new THREE.BatchedMesh(items.length, vertices, indices, material);
+    mesh.frustumCulled = false; // 全体の境界球ではなく、台ごとに判定する
+    const entries = [];
+    for (const item of items) {
+      const id = mesh.addInstance(mesh.addGeometry(item.geometry));
+      if (item.color) mesh.setColorAt(id, item.color);
+      entries.push({ car: item.car, id, detail: item.detail });
+      item.geometry.dispose();
+    }
+    scene.add(mesh);
+    trafficBatches.push({ mesh, entries });
+  }
+}
+batchTrafficCars(trafficCars);
+function updateTrafficBatches() {
+  for (let b = 0; b < trafficBatches.length; b++) {
+    const { mesh, entries } = trafficBatches[b];
+    for (let i = 0; i < entries.length; i++) {
+      const { car, id, detail } = entries[i];
+      const shown = car.visible && !(detail && car.userData.detailVisible === false);
+      mesh.setVisibleAt(id, shown);
+      if (shown) mesh.setMatrixAt(id, car.matrix);
+    }
+  }
+}
+
 // 接地の影：車の下の柔らかい暗がり（全車で InstancedMesh 1つ、描画1回）。浮いて見えないようにする
 const shadowCars = [...trafficCars, playerCar];
 const contactShadow = (() => {
@@ -819,6 +873,7 @@ function updateContactShadows() {
 
 export function updateSpokes() {
   updateContactShadows();
+  updateTrafficBatches();
   for (let b = 0; b < spokeBatches.length; b++) {
     const { mesh, wheels } = spokeBatches[b];
     for (let i = 0; i < wheels.length; i++) {
