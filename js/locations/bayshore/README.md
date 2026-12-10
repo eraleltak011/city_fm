@@ -38,7 +38,7 @@
 | `streets/pedestrians.js` | 右歩道と左プロムナードの歩行者（地上区間だけ表示。傘は `sceneSettings.js` の `applyMood` が開閉） |
 | `skylineBatches.js` | 対岸ビル群を2区画・材質単位に結合し、GPUオフセットと動的な描画範囲を更新 |
 
-`js/cities.js` が起動時に `createBayshore()` を1回だけ呼ぶ。`main.js`・`sceneSettings.js` は `cities.bayshore` の共通の窓口（`group`・`update`・`noCurveMeshes` など）だけを使う。
+`js/cities.js` がその街を初めて表示するときに `createBayshore()` を1回だけ呼ぶ（起動時は最初の街だけ作る）。`main.js`・`sceneSettings.js` は `cities.bayshore` の共通の窓口（`group`・`update`・`noCurveMeshes` など）だけを使う。
 
 ### 組み立ての順
 

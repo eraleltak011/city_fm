@@ -18,7 +18,7 @@
 - `cruise.html`: 走行画面。Tailwind CSS、Three.js ESM（importmap で esm.sh の three@0.170.0）、pmndrs/postprocessing、HTML UI（Safe-Area対応）。`js/bootstrap.js` の `boot()` から起動する。HUD は `css/hud.css`：上に現在地と曲・実速・HUDを隠すボタン、下にドック（エリア切替・カーステレオ・設定ボタン）、ドックから開く設定シート（ドライブ／景色／ラジオのタブ。スマホは下から、幅900px以上は右側）。
 - `js/bootstrap.js`: Three.js と街の生成を始める前に、独立した初回ロード画面を一度描画する。
 - `js/main.js`: エントリーポイント（`cruise.html` から `bootstrap.js` 経由で読み込む）、メインアニメーションループ、日本規格左車線巡航＆約2秒かけて緩やかにファストレーンへ車線変更・追越するインテリジェント制御（俯瞰モードでは車線変更によるカメラ揺れを排除）。
-- `js/cities.js`: 4つの街を起動時に1回だけ組み立てる（お台場 → 新宿 → 熱海 → 札幌の順＝生成順）。どの街も `group`・`update(dt, elapsed, dz, beatEnergy, now)` を持つ共通の形で返し、`main.js`・`sceneSettings.js` は `cities[state.location]` を通して扱う（街ごとの if 分岐を書かない）。
+- `js/cities.js`: 4つの街（お台場・新宿・熱海・札幌）。選んだ街だけ、初めて表示するときに `ensureCity` で1回だけ組み立てる（起動時は最初の街だけ。作った街は持ち続ける）。作った直後に `main.js` が `setCitySetup` で登録した処理（建物の量感・曲率シェーダー・曲げない物の除外）を掛け、`sceneSettings.js` が今のムードを合わせ、エリア切替のロード画面の間にシェーダーを用意する。`cities` には作った街だけが入るので、ほかの街を直接 `cities.atami` のように参照するときは未作成を考える。どの街も `group`・`update(dt, elapsed, dz, beatEnergy, now)` を持つ共通の形で返し、`main.js`・`sceneSettings.js` は `cities[state.location]` を通して扱う（街ごとの if 分岐を書かない）。
 - `js/config.js`: コース定数（コース長、日本規格レーン座標：0:走行車線, 1:ファストレーン, 2:対向追越, 3:対向走行、モバイル判定 `isMobileDevice`、MAX_DPR・雨パーティクル最適化）。
 - `js/state.js`: アプリケーション状態（巡航速度の初期値60km/h（速度スライダーで30〜240km/h）、初期俯瞰カメラ `aerial`、走行位置、天候、ビートエネルギー等、自車初期レーン0）。
 - `js/graphics.js`: Three.js レンダラー、カメラ（PC基準画角56°厳格維持＆スマホ適正広角化）、シーン、PostProcessing 初期化。PCの EffectComposer とスマホ用描画経路（`js/rendering/`）を選ぶ窓口で、サイズ変更・画質変更・毎フレーム描画もここを通す。シーンの行列は自動更新を切り、`updateSceneMatrices` で1フレーム1回・非表示の一番上の物（他の街）を飛ばして更新する（`main.js` が描画の直前に呼ぶ）。環境マップ（`rebuildEnvironment`）：シーン全体は手描きの街。夜はもう1枚、実写の夜景HDRI（`assets/hdri/`、起動時に `loadEnvironmentAssets` で1回だけ読む）をムードの色で染めて手描きの街を加算で重ねた PMREM を作り、`js/reflections.js` に登録した光る材質だけに差す。昼と読み込み失敗時は手描きだけ。
@@ -36,13 +36,14 @@
 - `js/course.js`: セクション制コースの汎用ヘルパー（`makeCourse`：周回距離の正規化・区間判定・区間テーブル駆動の曲率・周回位置固定配置・同種区間の連結）。熱海・札幌が使う。
 - `js/tunnelBuilder.js`: 汎用トンネル生成（`createTunnel`：タイル／吹付けコンクリート、坑口、照明、ペースメーカーライト、岩山の坑門）。
 - `js/tunnelFx.js`: トンネル走行演出（画面オーバーレイ、ライティング、反響音、振動）。街側が `registerTunnel` で区間を登録する。
-- `js/vehicles.js`: 車のモデル（車の下の接地の影は InstancedMesh 1つで `updateSpokes` が毎フレーム更新。他車6車種：セダン、クーペ、タクシー、1BOX、80s高速バス、80s大型トラック。自車 `playerCar` はパールホワイトの80sクーペ）と、灯火・路面ライトプール・ホイールの共有材質。テール・ウインカーのレンズはシェーダーで横リブを付ける（`addLensRibs`）。読み込み時に他車と自車を1回だけ作る。
+- `js/vehicles.js`: 車のモデル（車の下の接地の影は InstancedMesh 1つで `updateSpokes` が毎フレーム更新。他車6車種：セダン、クーペ、タクシー、1BOX、80s高速バス、80s大型トラック。自車 `playerCar` はパールホワイトの80sクーペ）と、灯火・路面ライトプール・ホイールの共有材質。テール・ウインカーのレンズはシェーダーで横リブを付ける（`addLensRibs`）。読み込み時に他車と自車を1回だけ作る。他車の動かない部品は全台まとめて材質ごとに `BatchedMesh` 1つ（`batchTrafficCars`。塗装は白の共有材質＋台ごとのインスタンス色、位置は `updateSpokes` が毎フレーム書く、遠い車の細部は台ごとに隠す）。色を書き換える灯火だけ車ごとのメッシュに残す。
 - `js/traffic.js`: 他車と自車の走り。日本規格左側通行、ウインカー合図＋自然な巡航＆自律追越AI。自車はロービーム、ブレーキ灯・ウインカー、加減速のピッチと横加速度のロールをサスペンションのばねで表現（運転席視点では非表示）。車線変更は自車・他車とも「ウインカー先行→平滑化したハンドル目標に臨界減衰ばねで追従」のS字（約2秒）。
 - `js/driving.js`: 描画に依存しない追従・車線変更判断（速度はワールド座標のm/s）。
 - `js/roadGlow.js`: 路面の光。街灯の光だまりと、濡れた路面に縦へ伸びる映り込み（街灯・信号・新宿の袖看板・他車のテール／ヘッドライト）。部品側が `addRoadLight(obj, x, y, z, color, opts)` で登録し、全光源を InstancedMesh 2つ（描画コール2回）にまとめる。強さ・長さはムードの `roadGlow`（`config.js`）。
 - `js/events.js`: ランダムパトロールヘリ（サーチライト）、上空旅客機（点滅灯）、雨・雪パーティクル（花火システムは廃止）。
 - `js/radio.js`: リアルFMラジオストリーミング受信、Web Audio API Analyser 連動、イコライザー同期。
-- `js/filters.js`: 画面フィルターのプリセット一覧（ボタン・ショートカット・描画で共通。`swatch` は設定シートの色見本）。
+- `js/filters.js`: 画面フィルターのプリセット一覧（ボタン・ショートカット・描画で共通。`swatch` は設定シートの色見本、`film` はフィルム感の強さ）。
+- `js/filmGrain.js`: 80年代のフィルム感（粒子のノイズ・ごく弱い走査線）。PCは後処理の EffectPass のトーンマップの後に `FilmGrainEffect`、スマホは出力シェーダーに同じ GLSL（スマホは粒子のみ）。CSS で走査線を描くフィルター（Tokyo '89・VHS・CRT）は走査線0、OFFは両方0。動きを減らす設定では粒子を止める。
 - `js/cockpit.js`: 運転席視点（右ハンドル車内リグ、角丸ハウジングのルームミラー（後方レンダーターゲット）、80sデジタルメーター（棒グラフのタコ・大きな速度・ギア・時計・ODO）、ダッシュのアンビエントライン、ステアリング、カーオーディオVFD、フロントガラスのシェードバンド＆雨粒）。カメラの子としてNDCレイアウトし、PC横長・スマホ縦長の両方に対応（縦長は画面下を HUD のドックが覆うので車内オーディオを置かない）。視野角 `cockpitFov` は景色の見え方を決めるので変えない。
 - `js/districtGrade.js`: 区間の演出。区間に入ったときの大きなタイトル（英字の区間名＋日本語名）と、区間ごとの空気の色（霧・キーライトへ少しだけ混ぜる。基準は `applyLocationAtmosphere` の最後に `captureGradeBase` で記録）。
 - `js/locations/variety.js`: 沿道の「繰り返し崩し」の共通処理（輪の何回目か `passIndex`、乱数なしの `hash01`）。
@@ -67,7 +68,7 @@
 ### 2.3 街（`js/locations/<街>/`）
 街ごとの景観は `js/locations/<街>/` にまとめ、各フォルダの `README.md` に構成と、建物・ランドマークの足し方を書いている。
 
-- **街の入口（`index.js`）**: `create<街>()` を export し、`js/cities.js` が1回だけ呼ぶ。中の `build<街>()` の呼び出し列がそのまま生成順（Object3D・材質・テクスチャの `id` 順、乱数の消費順）。区間ランドマーク・地形など街本体より先に作る部品も、ここで先に組み立てる。毎フレーム更新も、決まった順に部品の `update…` を呼ぶ。
+- **街の入口（`index.js`）**: `create<街>()` を export し、`js/cities.js` がその街を初めて表示するときに1回だけ呼ぶ。中の `build<街>()` の呼び出し列がそのまま生成順（Object3D・材質・テクスチャの `id` 順、乱数の消費順）。区間ランドマーク・地形など街本体より先に作る部品も、ここで先に組み立てる。毎フレーム更新も、決まった順に部品の `update…` を呼ぶ。
 - **街の窓口の形**: `group`・`update(...)` は必須。必要な街だけ `sectionKey(lapD)`（区間ごとの空気の色）・夜景の設定 `skyGlow`・`farSkyline`・`farTraffic`・`roadReflectors`・`pedestrians`（雨で傘を開く）・`applyMood(mood)`（濡れた路面など）・`leave()`（ほかの街へ切替）・`noCurveMeshes`（曲率の対象外）を持つ。一覧は `js/cities.js` の先頭。
 - **部品ファイル**: 読み込み時には何も生成しない（`new THREE.…`・`Math.random()` は関数の中だけ）。`build…(ctx)` で作って戻り値で返し、`update…(parts, …)` で動かす。親 Group は `ctx.group` で受け取る。共有の材質・関数（`js/materials.js` など）は ctx 経由でなく直接 import する。
 - **区間定義（`js/<街>Sections.js`）**: コース区間・曲率・ランドマークの周回位置。`curvature.js` も参照するため、ここから街の生成処理を import しない。
@@ -86,7 +87,7 @@
 - 読み込みは起動時に1回だけ（`main.js` の `prepareRendering` で待つ）。読めなくても手続き生成のままで動くようにする。
 
 ### 2.5 開発ツール
-- `tools/verify/`: 挙動不変チェック（検証ハーネス）。基準コミットと作業ツリーを同じ乱数・時刻・操作列で動かし、画像とシーンの状態（生成順の `id` を含む）を比べる。`npm run verify -- --base <基準>`。使い方は `tools/verify/README.md`。
+- `tools/verify/`: 挙動不変チェック（検証ハーネス）。基準コミットと作業ツリーを同じ乱数・時刻・操作列で動かし、画像とシーンの状態（生成順の `id` を含む）を比べる。`npm run verify -- --base <基準>`（基準コミットからは index.html・cruise.html・js・css・assets を取り出す）。使い方は `tools/verify/README.md`。
 - 検証ハーネスは生成順（`id`）まで比べる。構成を変えて生成順だけがずれた場合は、レポートの「生成順のずれ」と画像の差が0であることを確かめる。
 - `npm run verify:mobile`（スマホ描画経路）・`npm run verify:session`（長時間走行）: 代替レンダラーで動く単体の検証。
 - 変更の経緯・過去の作業ログは `docs/changelog.md`、改善計画は `docs/improvement-roadmap.md`。

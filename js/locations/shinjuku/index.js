@@ -2,7 +2,7 @@
 // 新宿（Shinjuku）の組み立てと毎フレーム更新
 //   buildShinjuku() の呼び出し列が、そのまま生成順（Object3D / 材質 / テクスチャの id 順）。
 //   新しい部品は既存の呼び出しの「後ろ」に足すこと（README.md 参照）。
-//   js/cities.js が起動時に createShinjuku() を1回だけ呼ぶ。
+//   js/cities.js がこの街を初めて表示するときに createShinjuku() を1回だけ呼ぶ。
 // =========================================================================
 import * as THREE from 'three';
 import { state } from '../../state.js';

@@ -32,7 +32,7 @@
 | `terrain/surfaces.js` | 砂浜と法枠のTexture/材質 |
 | `terrain/promenade.js`, `beach.js`, `cliff.js`, `coast.js` | 護岸、砂浜、断崖、消波ブロックのrun生成 |
 
-`js/cities.js` が起動時に `createAtami()` を1回だけ呼ぶ。`index.js` の `buildAtami()` は 海側の地形（`terrain/`）→ 区間ランドマーク（`landmarks/`）→ 街本体 の順に組み立てる（地形・区間ランドマークは街本体のGroupより先に生成する）。
+`js/cities.js` がその街を初めて表示するときに `createAtami()` を1回だけ呼ぶ（起動時は最初の街だけ作る）。`index.js` の `buildAtami()` は 海側の地形（`terrain/`）→ 区間ランドマーク（`landmarks/`）→ 街本体 の順に組み立てる（地形・区間ランドマークは街本体のGroupより先に生成する）。
 
 コース区間と周回位置は引き続き `js/atamiSections.js` に置く。`curvature.js` からも参照されるため、区間定義から街の生成処理をimportしない。
 

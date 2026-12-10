@@ -20,6 +20,7 @@ import { AdaptiveResolution, resolutionLimits, normalizeQuality } from './render
 import { createMobilePipeline } from './rendering/mobile.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { setCityReflections } from './reflections.js';
+import { FilmGrainEffect, filmStrength } from './filmGrain.js';
 
 export const canvas = document.getElementById('city-canvas');
 
@@ -68,10 +69,12 @@ const initAspect = window.innerWidth / window.innerHeight;
 export const camera = new THREE.PerspectiveCamera(computeOptimalFov(initAspect), initAspect, 0.2, 900);
 camera.position.set(-6.9, 2.4, 11.2);
 
-// ポストプロセス（SMAA + Chromatic Aberration + Vignette + ACES）
+// ポストプロセス（SMAA + Chromatic Aberration + Vignette + ACES + フィルム感）
 export let composer = null;
 export let chromaEffect = null;
 export let usePostProcessing = false;
+let filmEffect = null;
+const filmLevel = { grain: 0, scan: 0 };
 
 let mobilePipeline = null;
 if (mobileRendering) {
@@ -100,7 +103,9 @@ if (mobileRendering) {
   // ChromaticAberration と SMAA はどちらも畳み込み系エフェクトで同一 EffectPass に結合できない
   // （結合すると例外で全ポストプロセスがフォールバックしていた）。トーンマップ後のLDR画像に
   // 対して SMAA を別パスで掛けることで、エッジ検出も安定する。
-  composer.addPass(new EffectPass(camera, chromaEffect, vignetteEffect, toneMappingEffect));
+  // フィルム感（粒子・走査線）はトーンマップ後の色に掛ける。畳み込みではないので同じパスに入る。
+  filmEffect = new FilmGrainEffect();
+  composer.addPass(new EffectPass(camera, chromaEffect, vignetteEffect, toneMappingEffect, filmEffect));
   // モバイル・Androidでは重いSMAAエッジ検出パスをスキップして60FPSを維持
   if (!isMobileDevice) {
     composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.HIGH })));
@@ -112,6 +117,7 @@ if (mobileRendering) {
   if (composer) composer.dispose();
   composer = null;
   chromaEffect = null;
+  filmEffect = null;
   usePostProcessing = false;
   renderer.autoClear = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -147,7 +153,14 @@ export function updateRenderQuality(now, active) {
 }
 export function renderFrame(dt, filter, daylight) {
   if (mobilePipeline) mobilePipeline.render(filter, daylight);
-  else if (usePostProcessing && composer) composer.render(dt);
+  else if (usePostProcessing && composer) {
+    if (filmEffect) {
+      filmStrength(filter, daylight, filmLevel);
+      filmEffect.uniforms.get('grain').value = filmLevel.grain;
+      filmEffect.uniforms.get('scan').value = filmLevel.scan;
+    }
+    composer.render(dt);
+  }
   else renderer.render(scene, camera);
 }
 export async function prepareGraphics() {

@@ -26,7 +26,7 @@
 | `landmarks/signAtlas.js` | 看板の文字アトラス（横丁・横道で共有する仕組み。材質1つで何十枚も描く） |
 | `landmarks/kabukicho.js` `godzilla.js` `vision.js` `towers.js` | 歌舞伎町アーチ（電球チェイス）・映画館とゴジラ（運転席へ斜めに振り向く向き、10秒周期で顎を開いて熱線、リムライト付きの肌）・角を回り込む3D猫ビジョン（描画も）・都庁・白い斜め格子のコクーン・時計と尖塔を持つドコモタワー |
 
-`js/cities.js` が起動時に `createShinjuku()` を1回だけ呼ぶ。`main.js`・`sceneSettings.js` は `cities.shinjuku` の共通の窓口（`group`・`update`・`applyMood` など）だけを使う。
+`js/cities.js` がその街を初めて表示するときに `createShinjuku()` を1回だけ呼ぶ（起動時は最初の街だけ作る）。`main.js`・`sceneSettings.js` は `cities.shinjuku` の共通の窓口（`group`・`update`・`applyMood` など）だけを使う。
 
 中央公園は新宿駅西口の駅舎とバス乗り場（1480m・左）に置き換えた。
 駅東口（2460m・右）、西口地下入口（2310m・左）、東口地下入口（2350m・右）、

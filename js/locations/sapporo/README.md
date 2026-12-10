@@ -18,7 +18,7 @@
 | `landmarks/common.js` | ランドマークGroup・専用材質・梁やアップライトの生成補助 |
 | `landmarks/*.js` | テレビ塔・時計台・雪像・すすきの角・豊平川・藻岩山・庁舎・煙突 |
 
-`js/cities.js` が起動時に `createSapporo()` を1回だけ呼ぶ。`index.js` の `buildSapporo()` は 区間ランドマーク（`landmarks/`。雪の材質 `snowMat` もここで作る）→ 札幌本体 の順に組み立てる。
+`js/cities.js` がその街を初めて表示するときに `createSapporo()` を1回だけ呼ぶ（起動時は最初の街だけ作る）。`index.js` の `buildSapporo()` は 区間ランドマーク（`landmarks/`。雪の材質 `snowMat` もここで作る）→ 札幌本体 の順に組み立てる。
 
 コース区間と周回位置は引き続き `js/sapporoSections.js` に置く。`curvature.js` が参照するため、このデータ定義から街の生成処理をimportしない。
 

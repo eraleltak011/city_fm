@@ -8,7 +8,7 @@ import { MOODS, BAND_CONFIG } from './config.js';
 import { state, showToast } from './state.js';
 import { mobileRendererEnabled, getRenderQualityMode, setRenderQuality } from './graphics.js';
 import { radioState, turnRadioOn, turnRadioOff, tuneStation, playStaticNoise, loadStationList, selectStationFromList } from './radio.js';
-import { applyMood, applyFilter, applyLocation, commitLocation, nextLocation } from './sceneSettings.js';
+import { applyMood, applyFilter, applyLocation, nextLocation } from './sceneSettings.js';
 
 // 検証ハーネス（tools/verify）は controls.js からこれらを呼ぶ
 export { applyMood, applyFilter, applyLocation, commitLocation } from './sceneSettings.js';
@@ -398,7 +398,7 @@ export function initControls() {
   window.addEventListener('pointercancel', () => onUp());
 
   applyFilter(state.screenFilter || 'tokyo_static');
-  commitLocation(state.location);
+  // エリアの表示は main.js の applyLocation（起動時の街）で合わせる。ここで呼ぶと選んでいない街まで作ってしまう
   setCruiseSpeed(state.speedKmh);
   return startCruise;
 }
