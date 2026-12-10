@@ -1,10 +1,12 @@
 // =========================================================================
 // 性能計測：実機の GPU で走行画面を動かし、街ごとのフレームレートと、エリア切替でのメモリの増え方を測る
-//   npm run perf                       # 4つの街を2周（各街 8 秒）、視点は後ろから
+//   npm run perf                       # 4つの街を3周（各街 8 秒）、視点は後ろから
 //   npm run perf -- --cycles 3 --seconds 12 --view cockpit
 //   npm run perf -- --headless         # GPU なし（SwiftShader）。数字は遅く出るので比べるだけに使う
 //   npm run perf -- --root <dir>       # 別のチェックアウト（git worktree など）を測って比べる
 // 結果: tools/perf/out/<日時>.json と、画面の表
+// 漏れのチェック: 2周目以降で同じ街に戻ったとき、GPU の形状・テクスチャの数が増えていたら終了コード 1。
+//   （1周目→2周目は共有の部品を初めて使ったときに作る分があるので比べない。3周以上で働く）
 // 検証ハーネス（tools/verify）と違って時刻・乱数は固定しない（実時間で測る）。
 // =========================================================================
 import fs from 'node:fs';
@@ -18,7 +20,7 @@ const REPO = path.resolve(HERE, '../..');
 const AREAS = ['bayshore', 'shinjuku', 'atami', 'sapporo'];
 
 function parseArgs(argv) {
-  const opt = { cycles: 2, seconds: 8, settle: 3, view: 'highway', headless: false, width: 1280, height: 720, dpr: 2, start: 'bayshore' };
+  const opt = { cycles: 3, seconds: 8, settle: 3, view: 'highway', headless: false, width: 1280, height: 720, dpr: 2, start: 'bayshore' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], v = argv[i + 1];
     if (a === '--cycles') { opt.cycles = Number(v); i++; }
@@ -146,14 +148,18 @@ async function main() {
     console.log(`[perf] GPU: ${result.gpu}`);
     console.log(`[perf] 起動 ${(result.bootMs / 1000).toFixed(1)}s  ${opt.width}x${opt.height} DPR${opt.dpr}  視点 ${opt.view}`);
 
+    const programs = () => page.evaluate(() => window.__app.renderer.info.programs?.length ?? 0);
     const record = async (area, cycle, switchMs) => {
+      // ロード画面が閉じた後に作られたシェーダー（＝走行中の引っかかりの元）の数
+      const prg0 = await programs();
       const after = await measure(page, opt.settle);
+      after.lateShaders = (await programs()) - prg0;
       const steady = await measure(page, opt.seconds);
       const mem = await memory(page);
       result.rows.push({ area, cycle, switchMs, after, steady });
       result.memory.push({ area, cycle, ...mem });
       console.log(`[perf] ${String(cycle).padStart(2)} ${area.padEnd(9)} 切替 ${switchMs == null ? '   -  ' : (switchMs / 1000).toFixed(2) + 's'}` +
-        `  直後: 最悪 ${f1(after.maxMs)}ms 引っかかり ${after.hitches}` +
+        `  直後: 最悪 ${f1(after.maxMs)}ms 引っかかり ${after.hitches} 後から作ったシェーダー ${after.lateShaders}` +
         `  | 走行: ${f1(steady.fps)}FPS 平均 ${f1(steady.avgMs)}ms p99 ${f1(steady.p99Ms)}ms 最悪 ${f1(steady.maxMs)}ms 引っかかり ${steady.hitches}` +
         `  | JS ${f0(mem.heapMB)}MB GEO ${mem.geometries} TEX ${mem.textures} PRG ${mem.programs}`);
     };
@@ -168,13 +174,20 @@ async function main() {
       }
     }
 
-    // 同じ街に戻ったときのメモリの差（1周目→最後の周）：増え続けていなければ街は解放できている
-    const first = new Map(), last = new Map();
-    for (const m of result.memory) { if (m.cycle >= 1 && !first.has(m.area)) first.set(m.area, m); last.set(m.area, m); }
-    console.log('\n[perf] 周回ごとのメモリの差（1周目 → 最後）');
-    for (const [area, a] of first) {
-      const b = last.get(area);
-      console.log(`  ${area.padEnd(9)} JS ${f0(a.heapMB)}→${f0(b.heapMB)}MB  GEO ${a.geometries}→${b.geometries}  TEX ${a.textures}→${b.textures}`);
+    // 同じ街に戻ったときのメモリの差（2周目 → 最後）。増え続けていなければ街は解放できている
+    result.leaks = [];
+    if (opt.cycles >= 3) {
+      console.log('\n[perf] 漏れのチェック（2周目 → 最後の周、同じ街に戻ったとき）');
+      for (const area of AREAS) {
+        const visits = result.memory.filter(m => m.area === area && m.cycle >= 2);
+        if (visits.length < 2) continue;
+        const a = visits[0], b = visits[visits.length - 1];
+        const grew = b.geometries > a.geometries || b.textures > a.textures;
+        if (grew) result.leaks.push({ area, from: a, to: b });
+        console.log(`  ${grew ? '❌' : '✅'} ${area.padEnd(9)} GEO ${a.geometries}→${b.geometries}  TEX ${a.textures}→${b.textures}  JS ${f0(a.heapMB)}→${f0(b.heapMB)}MB`);
+      }
+    } else {
+      console.log('\n[perf] 漏れのチェックは3周以上で行う（--cycles 3）');
     }
     if (errors.length) { console.log(`\n[perf] エラー ${errors.length}件`); for (const e of errors.slice(0, 10)) console.log('  ' + e); }
   } finally {
@@ -186,7 +199,7 @@ async function main() {
   const file = path.join(outDir, `${result.date.replace(/[:.]/g, '-')}.json`);
   fs.writeFileSync(file, JSON.stringify(result, null, 2));
   console.log(`\n[perf] 保存: ${path.relative(REPO, file)}`);
-  process.exitCode = errors.length ? 1 : 0;
+  process.exitCode = errors.length || result.leaks?.length ? 1 : 0;
 }
 
 main().catch(e => { console.error(e); process.exitCode = 2; });

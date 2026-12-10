@@ -53,7 +53,8 @@ const LOCATIONS = [
   }
 ];
 
-// 他の街から戻ったときの再入場（状態が保持されているか）
+// 他の街から戻ったときの再入場。前の街は切替で捨てるので、戻った街は作り直したもの
+// （作り直しても曲率・ムード・傘・トンネルなどの登録が正しく掛かるか、捨てた街の物が残っていないか）
 const REVISITS = [
   { key: 'atami', lap: 600, camera: 'highway', label: 'reenter-moon-terrace' },
   { key: 'sapporo', lap: 490, camera: 'highway', label: 'reenter-tv-tower' }

@@ -132,10 +132,13 @@ export function enableWindowLife(tex, glassRects, litThreshold = 0.16) {
   const canvas = tex.image;
   const ctx = canvas.getContext('2d');
   const items = [];
+  // キャンバスの読み返し（GPU→CPU）は重いので、全体を1回だけ読んで窓ごとに切り出す
+  let all = null;
   for (const [x, y, w, h] of glassRects) {
     const rx = Math.round(x), ry = Math.round(y), rw = Math.round(w), rh = Math.round(h);
     if (rw < 4 || rh < 3 || rx < 0 || ry < 0 || rx + rw > canvas.width || ry + rh > canvas.height) continue;
-    const img = ctx.getImageData(rx, ry, rw, rh);
+    if (!all) all = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const img = cropImage(ctx, all, rx, ry, rw, rh);
     const lit = luminance(img) > litThreshold;
     items.push({ rx, ry, rw, rh, lit, litImage: lit ? img : null, darkImage: lit ? null : img });
   }
@@ -143,6 +146,17 @@ export function enableWindowLife(tex, glassRects, litThreshold = 0.16) {
   if (!litCount || litCount === items.length) return;
   const p = litCount / items.length;
   windowSets.push({ tex, ctx, items, onChance: Math.min(1, p / (1 - p)) });
+}
+
+// ImageData（キャンバス全体）から矩形を切り出す
+function cropImage(ctx, all, rx, ry, rw, rh) {
+  const img = ctx.createImageData(rw, rh);
+  const stride = all.width * 4, row = rw * 4;
+  for (let y = 0; y < rh; y++) {
+    const from = (ry + y) * stride + rx * 4;
+    img.data.set(all.data.subarray(from, from + row), y * row);
+  }
+  return img;
 }
 
 function findImage(items, it, key) {
