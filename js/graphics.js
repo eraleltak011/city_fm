@@ -44,6 +44,17 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 
 export const scene = new THREE.Scene();
+// 行列の更新は1フレームに1回、表示中の物だけ（updateSceneMatrices）。three.js の既定では描画のたびに
+// （ルームミラー・後処理の分も）シーン全体を計算し直し、非表示の他の街（全体の約3分の2）まで含めていた。
+scene.matrixWorldAutoUpdate = false;
+export function updateSceneMatrices() {
+  // 一番上の階層で非表示の物（他の街など）は飛ばす。表示に戻ったフレームで、動いた分はまとめて反映される。
+  // シーン自体は動かさないので、子の計算は scene.updateMatrixWorld と同じ結果になる。
+  const children = scene.children;
+  for (let i = 0; i < children.length; i++) {
+    if (children[i].visible) children[i].updateMatrixWorld();
+  }
+}
 scene.fog = new THREE.FogExp2(MOODS.midnight.fogColor, MOODS.midnight.fogDensity);
 
 // アスペクト比に基づく最適画角計算（PC横画面は従来の基準56度を厳格維持し、スマホ縦画面のみ適正広角化）

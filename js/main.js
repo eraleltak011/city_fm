@@ -11,14 +11,15 @@ import {
   scene,
   camera,
   chromaEffect,
-  renderFrame, updateRenderQuality, prepareGraphics, loadEnvironmentAssets,
+  renderFrame, updateRenderQuality, prepareGraphics, loadEnvironmentAssets, updateSceneMatrices,
   computeOptimalFov
 } from './graphics.js';
 import { advanceCourse, CruiseLoop } from './session.js';
 import {
   courseUniforms,
   computeCourseCurvature,
-  applyWorldCurvature
+  applyWorldCurvature,
+  setSlopeFade
 } from './curvature.js';
 import { signalMats, aviationBeaconMat, rooftopChaseMats, updateWindowLife } from './materials.js';
 import {
@@ -40,6 +41,7 @@ import { updateRoadGlow } from './roadGlow.js';
 import { updateFarTraffic } from './farTraffic.js';
 import { updateCarGlow } from './carGlow.js';
 import { trafficCars } from './vehicles.js';
+import { loadSurfaceTextures, scrollRoadDetail } from './surfaceTextures.js';
 import { updateFarCity } from './farCity.js';
 import { updateRoadStuds } from './roadStuds.js';
 import {
@@ -122,6 +124,7 @@ function animate(dt, elapsed, now) {
   state.courseSlopeY += (targetCurve.slopeY - state.courseSlopeY) * Math.min(1, dt * 2.2);
   courseUniforms.uCurveX.value = state.courseCurveX;
   courseUniforms.uSlopeY.value = state.courseSlopeY;
+  setSlopeFade(state.location); // お台場は沖ほど起伏を弱める
 
   // 区間ごとの空気の色（区間タイトルは各街の更新で出す）
   const city = cities[state.location];
@@ -177,6 +180,7 @@ function animate(dt, elapsed, now) {
 
   // 道路テクスチャ1タイル = 580m / repeat12 ≈ 48.3m
   roadTexture.offset.y = (roadTexture.offset.y + dz * 0.0207) % 1;
+  scrollRoadDetail(dz);
   if (waterPlane.visible) updateWater(elapsed);
   // 車線変更：ウインカーを先に出し（約0.6秒）、ハンドル操作（目標の平滑化）に
   // 臨界減衰ばねで追従させる。動き出し・収まりとも滑らかなS字で約2秒かけて移る。
@@ -291,6 +295,7 @@ function animate(dt, elapsed, now) {
 
   // 運転席の計器・オーディオ・ルームミラー
   updateCockpit(dt, elapsed, dz, playerZ);
+  updateSceneMatrices(); // 描画（ルームミラー・本描画）の前に1回だけ
   renderCockpitMirror(playerZ);
 
   // 8. 描画
@@ -321,8 +326,9 @@ export function startRendering() {
 
 async function prepareRendering() {
   // 初回シェーダー生成と実際の描画が終わるまではロード画面で覆う。
-  // 夜景HDRI（環境マップ）を先に読む。読めなくても手描きの環境マップで続ける。
-  await loadEnvironmentAssets();
+  // 夜景HDRI（環境マップ）と路面・壁の実写テクスチャを先に読む。読めなくても手描きのまま続ける。
+  await Promise.all([loadEnvironmentAssets(), loadSurfaceTextures()]);
+  scene.updateMatrixWorld(true);
   if (renderer.compileAsync) await renderer.compileAsync(scene, camera);
   else renderer.compile(scene, camera);
   await prepareGraphics();

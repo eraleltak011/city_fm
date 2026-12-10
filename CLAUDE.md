@@ -21,13 +21,14 @@
 - `js/cities.js`: 4つの街を起動時に1回だけ組み立てる（お台場 → 新宿 → 熱海 → 札幌の順＝生成順）。どの街も `group`・`update(dt, elapsed, dz, beatEnergy, now)` を持つ共通の形で返し、`main.js`・`sceneSettings.js` は `cities[state.location]` を通して扱う（街ごとの if 分岐を書かない）。
 - `js/config.js`: コース定数（コース長、日本規格レーン座標：0:走行車線, 1:ファストレーン, 2:対向追越, 3:対向走行、モバイル判定 `isMobileDevice`、MAX_DPR・雨パーティクル最適化）。
 - `js/state.js`: アプリケーション状態（巡航速度の初期値60km/h（速度スライダーで30〜240km/h）、初期俯瞰カメラ `aerial`、走行位置、天候、ビートエネルギー等、自車初期レーン0）。
-- `js/graphics.js`: Three.js レンダラー、カメラ（PC基準画角56°厳格維持＆スマホ適正広角化）、シーン、PostProcessing 初期化。PCの EffectComposer とスマホ用描画経路（`js/rendering/`）を選ぶ窓口で、サイズ変更・画質変更・毎フレーム描画もここを通す。環境マップ（`rebuildEnvironment`）：シーン全体は手描きの街。夜はもう1枚、実写の夜景HDRI（`assets/hdri/`、起動時に `loadEnvironmentAssets` で1回だけ読む）をムードの色で染めて手描きの街を加算で重ねた PMREM を作り、`js/reflections.js` に登録した光る材質だけに差す。昼と読み込み失敗時は手描きだけ。
+- `js/graphics.js`: Three.js レンダラー、カメラ（PC基準画角56°厳格維持＆スマホ適正広角化）、シーン、PostProcessing 初期化。PCの EffectComposer とスマホ用描画経路（`js/rendering/`）を選ぶ窓口で、サイズ変更・画質変更・毎フレーム描画もここを通す。シーンの行列は自動更新を切り、`updateSceneMatrices` で1フレーム1回・非表示の一番上の物（他の街）を飛ばして更新する（`main.js` が描画の直前に呼ぶ）。環境マップ（`rebuildEnvironment`）：シーン全体は手描きの街。夜はもう1枚、実写の夜景HDRI（`assets/hdri/`、起動時に `loadEnvironmentAssets` で1回だけ読む）をムードの色で染めて手描きの街を加算で重ねた PMREM を作り、`js/reflections.js` に登録した光る材質だけに差す。昼と読み込み失敗時は手描きだけ。
 - `js/reflections.js`: 夜景HDRIを映す材質の登録（`useCityReflections(material)`）。車の塗装・ガラス・メッキ、共有の暗いガラス・銀の金属、窓の材質（`applyFacadeMapping`）が登録する。路面・水面は登録しない（ネオンの照りの色を変えないため）。
 - `js/rendering/`: スマホ用の描画経路（`mobile.js`：HDRターゲット1枚＋出力処理、`quality.js`：描画倍率の自動調整、`profile.js`：端末判定・比較用URL・画質の保存）。詳しくは `js/rendering/README.md`。
 - `js/session.js`: 走行ループ（`CruiseLoop`：画面のrAFに追従し、停止・復帰中は時刻を進めない）と周回位置（`advanceCourse`）。長時間走行でも履歴を溜めない。
-- `js/curvature.js`: コースのカーブ（X）と勾配・起伏（Y）の算出と頂点シェーダー曲率変形。
+- `js/curvature.js`: コースのカーブ（X）と勾配・起伏（Y）の算出と頂点シェーダー曲率変形。起伏は街ごとに道路から横に離れるほど弱められる（`setSlopeFade`。お台場は |x| 30〜200m で弱め、平らな海面の上で沖のビルが浮かないようにする）。
 - `js/environment.js`: スカイドーム（シェーダーの空：色の段・地平線の街明かり・下から照らされた夜の雲・ディザでバンディング防止。設定はムードの `skyGlow`・`clouds` 等と街の `skyGlow` 倍率）、星空、レトロサン、反射水面、プロシージャル道路。
 - `js/lightSprites.js`: 加算合成の光点スプライト（InstancedBufferGeometry 1枚・描画1回、曲率対応）。遠景の車の光・航空障害灯・道路の反射物で共用。
+- `js/surfaceTextures.js`: 実写の表面テクスチャ（`assets/textures/`、ambientCG の CC0）。路面にアスファルトの法線と粗さのむら（`scrollRoadDetail` で路面と一緒に流す）、窓のある壁（`facadeMapping.js` の `facadeMaterials`）にコンクリートの法線と粗さ（ガラスには掛けない）、共有のコンクリートに法線。色は手描きのまま。起動時に `loadSurfaceTextures` で1回だけ読む。
 - `js/carGlow.js`: 他車の灯火のにじみ（テール・ブレーキ・ウインカー・ヘッドライトの光の玉。lightSprites の描画1回）。位置は車の `userData.glow`（`vehicles.js` が作る）、灯火がカメラを向くときだけ光る。
 - `js/farTraffic.js`: 遠くの車の光の流れ（同じ道路の先のテール／ヘッド、街の `farTraffic.roads` で横の道路）。
 - `js/farCity.js`: 遠景のビル群（InstancedMesh 1つ・窓はシェーダーで生成）と屋上の赤い航空障害灯の点滅。街の `farSkyline` で配置。

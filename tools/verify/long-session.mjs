@@ -83,7 +83,7 @@ synthetic(path.join(root, 'js/graphics.js'), { scene, camera, renderer, canvas: 
   hemiLight: new THREE.HemisphereLight(), keyLight: new THREE.DirectionalLight(), rimLight: new THREE.DirectionalLight(),
   mobileRendererEnabled: false, getRenderQualityMode: () => 'auto', setRenderQuality() {},
   chromaEffect: { offset: new THREE.Vector2() }, rebuildEnvironment() {}, computeOptimalFov: () => 56,
-  renderFrame() { renders++; }, prepareGraphics: async () => {}, loadEnvironmentAssets: async () => {}, updateRenderQuality() {} });
+  renderFrame() { renders++; }, prepareGraphics: async () => {}, loadEnvironmentAssets: async () => {}, updateRenderQuality() {}, updateSceneMatrices() {} });
 function getModule(name) {
   if (cache.has(name)) return cache.get(name);
   const mod = new vm.SourceTextModule(fs.readFileSync(name, 'utf8'), { context, identifier: name });

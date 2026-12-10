@@ -8,10 +8,21 @@ import { computeSapporoCurvature, SAPPORO_LAP } from './sapporoSections.js';
 
 import { computeShinjukuCurvature, SHINJUKU_LAP } from './shinjukuSections.js';
 
+import { Vector2 } from 'three';
+
+// uSlopeFade: 起伏（上下）を道路から横に離れるほど弱める範囲 |x|（m）。既定は弱めない。
+//   お台場は海の上。坂で持ち上げるのは道路とその脇だけにする（実際の橋でも上るのは道路で、海と沖の島は動かない）。
+//   沖のビルまで持ち上げると、平らな海面から宙に浮いて見える（setSlopeFade）。
 export const courseUniforms = {
   uCurveX: { value: 0.0 },
-  uSlopeY: { value: 0.0 }
+  uSlopeY: { value: 0.0 },
+  uSlopeFade: { value: new Vector2(1e6, 2e6) }
 };
+const SLOPE_FADE_BY_LOCATION = { bayshore: [30, 200] };
+export function setSlopeFade(locKey) {
+  const fade = SLOPE_FADE_BY_LOCATION[locKey];
+  courseUniforms.uSlopeFade.value.set(fade ? fade[0] : 1e6, fade ? fade[1] : 2e6);
+}
 
 export function computeCourseCurvature(lapProgress, locKey) {
   if (locKey === 'bayshore') {
@@ -29,6 +40,7 @@ export function computeCourseCurvature(lapProgress, locKey) {
 }
 
 // 安全な空間曲率シェーダー注入（標準マテリアルかつproject_vertex保持時のみ）
+// 起伏（上下）は道路から横に離れるほど uSlopeFade で弱める（海面は曲げないので、沖のビルが宙に浮かないように）。
 const patched = new WeakSet();
 export function patchCurvedMaterial(mat) {
   if (!mat || patched.has(mat) || mat.isShaderMaterial || mat.isRawShaderMaterial) return;
@@ -41,8 +53,9 @@ export function patchCurvedMaterial(mat) {
     if (!shader.vertexShader.includes('#include <project_vertex>')) return;
     shader.uniforms.uCurveX = courseUniforms.uCurveX;
     shader.uniforms.uSlopeY = courseUniforms.uSlopeY;
+    shader.uniforms.uSlopeFade = courseUniforms.uSlopeFade;
     shader.vertexShader =
-      `uniform float uCurveX;\nuniform float uSlopeY;\n` +
+      `uniform float uCurveX;\nuniform float uSlopeY;\nuniform vec2 uSlopeFade;\n` +
       shader.vertexShader.replace(
         '#include <project_vertex>',
         `
@@ -53,14 +66,15 @@ export function patchCurvedMaterial(mat) {
         vec4 worldPosCurved = modelMatrix * mvPosition;
         float distAhead = max(0.0, 12.0 - worldPosCurved.z);
         float distSq = distAhead * distAhead;
+        float slopeW = 1.0 - smoothstep(uSlopeFade.x, uSlopeFade.y, abs(worldPosCurved.x));
         worldPosCurved.x += uCurveX * distSq;
-        worldPosCurved.y += uSlopeY * distSq;
+        worldPosCurved.y += uSlopeY * distSq * slopeW;
         mvPosition = viewMatrix * worldPosCurved;
         gl_Position = projectionMatrix * mvPosition;
         `
       );
   };
-  const key = prevKey ? `citypop_curved_world_v2|${prevKey}` : 'citypop_curved_world_v2';
+  const key = prevKey ? `citypop_curved_world_v3|${prevKey}` : 'citypop_curved_world_v3';
   mat.customProgramCacheKey = () => key;
   mat.needsUpdate = true;
 }
@@ -80,9 +94,11 @@ export function applyWorldCurvature(scene, excludeObjects = [], extraMaterials =
 export const CURVE_GLSL = `
 uniform float uCurveX;
 uniform float uSlopeY;
+uniform vec2 uSlopeFade;
 vec4 curveWorld(vec4 wp) {
   float d = max(0.0, 12.0 - wp.z);
+  float slopeW = 1.0 - smoothstep(uSlopeFade.x, uSlopeFade.y, abs(wp.x));
   wp.x += uCurveX * d * d;
-  wp.y += uSlopeY * d * d;
+  wp.y += uSlopeY * d * d * slopeW;
   return wp;
 }`;

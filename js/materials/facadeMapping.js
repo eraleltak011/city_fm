@@ -18,13 +18,16 @@ import { useCityReflections } from '../reflections.js';
 
 // 部屋の奥行き（柱間の幅に対する倍率）
 const ROOM_DEPTH = 1.25;
+// 壁の実写テクスチャ（js/surfaceTextures.js）1枚の大きさ（m）と、それを足す材質の一覧
+const WALL_DETAIL_TILE = 3.2;
+export const facadeMaterials = [];
 
 export function applyFacadeMapping(material, { tileW, tileH, bays, floors, roofV, interior = true }) {
   const cellW = tileW / bays, cellH = tileH / floors;
   const prevCompile = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     if (prevCompile) prevCompile.call(material, shader, renderer);
-    shader.vertexShader = 'varying vec2 vFacadeUv;\nflat varying float vFacadeSeed;\nflat varying float vFacadeRoof;\nvarying vec3 vFacadeView;\n'
+    shader.vertexShader = 'varying vec2 vFacadeUv;\nflat varying float vFacadeSeed;\nflat varying float vFacadeRoof;\nvarying vec3 vFacadeView;\nvarying vec2 vFacadeDetail;\n'
       + shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
       {
         vec3 fScale = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));
@@ -47,9 +50,11 @@ export function applyFacadeMapping(material, { tileW, tileH, bays, floors, roofV
         float uShift = floor(fract(sin(seed * 12.9898) * 43758.5453) * ${bays.toFixed(1)}) / ${bays.toFixed(1)};
         vFacadeUv = vec2(along / ${tileW.toFixed(3)} + uShift, fy / ${tileH.toFixed(3)});
         if (vFacadeRoof > 0.5) vFacadeUv = vec2(fp.x / ${tileW.toFixed(3)}, ${roofV.toFixed(4)});
+        // 壁の凹凸テクスチャ用の実寸座標（m）：壁は横の位置と高さ、屋上は x・z
+        vFacadeDetail = (vFacadeRoof > 0.5 ? vec2(fp.x, fp.z) : vec2(along, fy)) / ${WALL_DETAIL_TILE.toFixed(2)};
         vFacadeSeed = seed;
       }`);
-    const sampleFn = `varying vec2 vFacadeUv;\nflat varying float vFacadeSeed;\nflat varying float vFacadeRoof;\nvarying vec3 vFacadeView;
+    const sampleFn = `varying vec2 vFacadeUv;\nflat varying float vFacadeSeed;\nflat varying float vFacadeRoof;\nvarying vec3 vFacadeView;\nvarying vec2 vFacadeDetail;
       vec2 facadeUvShifted() {
         vec2 uv = vFacadeUv;
         if (vFacadeRoof < 0.5) {
@@ -126,6 +131,7 @@ export function applyFacadeMapping(material, { tileW, tileH, bays, floors, roofV
   const key = `facade-${tileW}-${tileH}-${bays}-${floors}-${roofV}-${interior ? 'room' : 'flat'}`;
   material.customProgramCacheKey = () => key;
   material.userData.facadeMapping = { tileW, tileH, bays, floors };
+  facadeMaterials.push(material);
   // 窓ガラス・方立に夜景HDRIの光の点を映す
   return useCityReflections(material);
 }
