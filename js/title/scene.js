@@ -1,11 +1,20 @@
 // スタート画面の背景：真夜中の湾岸高速から、海の向こうの摩天楼へ走り続ける景色。
-// 道路・街灯・車・ヤシは「走った距離」でずらして無限に流し、遠景（街・橋・観覧車・塔）は固定する。
+// 道路・街灯・車・ヤシ・左岸のビル街は「走った距離」でずらして無限に流し、遠景（街・橋・観覧車・塔）は固定する。
+// 右手の海のランドマークは街ごと（js/title/landmarks.js）。お台場の電波塔・観覧車・吊り橋はここで作ってその組に入れる。
+// ビル街・車・映り込みは走行画面と同じ部品で作る（js/title/titleMap.js）。
 // ループ内では new しない（作り置きの Vector3 / Color / Object3D を使い回す）。
 import * as THREE from 'three';
 import {
-  EffectComposer, RenderPass, EffectPass, BloomEffect, VignetteEffect, NoiseEffect,
-  ChromaticAberrationEffect, BlendFunction, SMAAEffect,
+  EffectComposer, RenderPass, EffectPass, BloomEffect, VignetteEffect,
+  ChromaticAberrationEffect, SMAAEffect,
 } from 'postprocessing';
+import { FilmGrainEffect } from '../filmGrain.js';
+import {
+  loadTitleAssets, buildTitleEnvironment, buildTitleDistrict, updateTitleDistrict, buildTitleTraffic, updateTitleTraffic,
+} from './titleMap.js';
+import {
+  buildTitleLandmarks, finishTitleLandmarks, setTitleLandmarksArea, updateTitleLandmarks,
+} from './landmarks.js';
 
 // 共通
 const ROAD_HALF = 12.5;
@@ -94,12 +103,17 @@ export class TitleScene {
     this.buildMountains();
     this.buildWater();
     this.buildCity();
+    // 街ごとのランドマーク（お台場の電波塔・観覧車・吊り橋もその1つ）
+    this.landmarks = buildTitleLandmarks(this.scene, this.uniforms, initialArea.id);
     this.buildTower();
     this.buildWheel();
     this.buildBridge();
+    finishTitleLandmarks(this.landmarks);
+    this.buildLights();
     this.buildRoad();
     this.buildLamps();
     this.buildTraffic();
+    this.district = buildTitleDistrict(this.scene);
     this.buildPalms();
     this.buildSnow();
     this.initPost();
@@ -133,6 +147,7 @@ export class TitleScene {
     t.accent.set(area.accent); t.lamp.set(area.lamp); t.moon.set(area.moon);
     t.warm = area.warm; t.lit = area.lit; t.height = area.height; t.mountain = area.mountain;
     t.snowCap = area.snowCap; t.snow = area.snow; t.palms = area.palms; t.cloud = area.cloud;
+    if (this.landmarks) setTitleLandmarksArea(this.landmarks, area.id);
   }
 
   initRenderer() {
@@ -173,6 +188,29 @@ export class TitleScene {
       uMoonPos: { value: new THREE.Vector3(620, 300, -2100) },
       uPixelRatio: { value: this.renderer.getPixelRatio() },
     };
+  }
+
+  // 走行画面と同じ3灯（空の半球光・ネオンのキーライト・反対側のリム）。色はエリアに合わせる
+  buildLights() {
+    this.hemi = new THREE.HemisphereLight(0x7d5fff, 0x09041c, 0.9);
+    this.key = new THREE.DirectionalLight(0xff71ce, 1.3);
+    this.key.position.set(-40, 65, -80);
+    this.rim = new THREE.DirectionalLight(0x01cdfe, 1.1);
+    this.rim.position.set(45, 35, 30);
+    this.scene.add(this.hemi, this.key, this.rim);
+  }
+
+  // 実写の路面・壁テクスチャと夜景HDRI（読み込めなければ手描きのまま）
+  async loadAssets() {
+    const { asphalt, hdri } = await loadTitleAssets();
+    if (asphalt) {
+      this.roadMat.uniforms.uAsphaltN.value = asphalt.normal;
+      this.roadMat.uniforms.uAsphaltR.value = asphalt.rough;
+      this.roadMat.uniforms.uDetail.value = 1;
+    }
+    this.envRT = buildTitleEnvironment(this.renderer, this.scene, hdri, this.pal.skyMid, this.pal.skyHor);
+    // シェーダーを先に作っておき、走り出してから引っかからないようにする
+    if (this.renderer.compileAsync) await this.renderer.compileAsync(this.scene, this.camera);
   }
 
   // 空
@@ -594,7 +632,7 @@ export class TitleScene {
     const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(2.2, 0.55, 0.25), transparent: true, opacity: 0.9, fog: false });
     const tower = new THREE.LineSegments(g, mat);
     tower.position.set(-300, -2, -820);
-    this.scene.add(tower);
+    this.landmarks.groups.odaiba.add(tower);
 
     // 展望台（光る帯）
     const deckMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.6, 0.8), fog: false });
@@ -602,13 +640,13 @@ export class TitleScene {
       const half = halfAt(y) * 1.25 * s + 4;
       const deck = new THREE.Mesh(new THREE.CylinderGeometry(half, half * 0.92, 7, 8, 1, true), deckMat);
       deck.position.set(-300, y - 2, -820);
-      this.scene.add(deck);
+      this.landmarks.groups.odaiba.add(deck);
     }
     // 先端の赤い灯
     const tip = new THREE.Mesh(new THREE.SphereGeometry(2.2, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 0.3, 0.2), fog: false }));
     tip.position.set(-300, H + 58, -820);
     this.towerTip = tip;
-    this.scene.add(tip);
+    this.landmarks.groups.odaiba.add(tip);
   }
 
   // 観覧車
@@ -688,7 +726,7 @@ export class TitleScene {
       new THREE.LineBasicMaterial({ color: 0x4a3f7a, fog: false }),
     );
     wheel.add(legs);
-    this.scene.add(wheel);
+    this.landmarks.groups.odaiba.add(wheel);
   }
 
   // 吊り橋（右手の湾をまたぐ）
@@ -720,13 +758,13 @@ export class TitleScene {
     for (const c of cables) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(c, 3));
-      this.scene.add(new THREE.Line(g, lineMat));
+      this.landmarks.groups.odaiba.add(new THREE.Line(g, lineMat));
       for (let i = 0; i < c.length; i += 6) lightPts.push(c[i], c[i + 1], c[i + 2]);
     }
     // 橋桁と灯
     const deckG = new THREE.BufferGeometry();
     deckG.setAttribute('position', new THREE.Float32BufferAttribute([x0, deckY, z, x1, deckY, z, x0, deckY - 3, z, x1, deckY - 3, z], 3));
-    this.scene.add(new THREE.LineSegments(deckG, new THREE.LineBasicMaterial({ color: new THREE.Color(2.0, 1.2, 0.6), fog: false })));
+    this.landmarks.groups.odaiba.add(new THREE.LineSegments(deckG, new THREE.LineBasicMaterial({ color: new THREE.Color(2.0, 1.2, 0.6), fog: false })));
     for (let x = x0; x <= x1; x += 9) lightPts.push(x, deckY + 1, z);
     // 主塔
     const towerMat = new THREE.MeshBasicMaterial({ color: 0x1a1430, fog: false });
@@ -734,7 +772,7 @@ export class TitleScene {
       for (const dz of [-6, 6]) {
         const leg = new THREE.Mesh(new THREE.BoxGeometry(5, tH + 9, 4), towerMat);
         leg.position.set(tx, (tH + 9) / 2 - 7, z + dz);
-        this.scene.add(leg);
+        this.landmarks.groups.odaiba.add(leg);
       }
       lightPts.push(tx, tH + 4, z);
     }
@@ -757,21 +795,25 @@ export class TitleScene {
     });
     const lights = new THREE.Points(lg, lm);
     lights.frustumCulled = false;
-    this.scene.add(lights);
+    this.landmarks.groups.odaiba.add(lights);
   }
 
   // 道路（高架の湾岸線）
   buildRoad() {
     const u = this.uniforms;
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uTravel: u.uTravel, uFog: u.uFog, uLamp: u.uLamp, uAccent: u.uAccent, uGlow: u.uGlow, uTime: u.uTime, uSnow: u.uSnow },
+      uniforms: {
+        uTravel: u.uTravel, uFog: u.uFog, uLamp: u.uLamp, uAccent: u.uAccent, uGlow: u.uGlow, uTime: u.uTime, uSnow: u.uSnow,
+        uSkyHor: u.uSkyHor, uAsphaltN: { value: null }, uAsphaltR: { value: null }, uDetail: { value: 0 },
+      },
       fog: false,
       vertexShader: /* glsl */`
         varying vec3 vW;
         void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: /* glsl */`
-        uniform float uTravel; uniform float uTime; uniform float uSnow;
-        uniform vec3 uFog; uniform vec3 uLamp; uniform vec3 uAccent; uniform vec3 uGlow;
+        uniform float uTravel; uniform float uTime; uniform float uSnow; uniform float uDetail;
+        uniform vec3 uFog; uniform vec3 uLamp; uniform vec3 uAccent; uniform vec3 uGlow; uniform vec3 uSkyHor;
+        uniform sampler2D uAsphaltN; uniform sampler2D uAsphaltR;
         varying vec3 vW;
         ${GLSL_HASH}
         float band(float x, float c, float w){ return smoothstep(w, w * 0.4, abs(x - c)); }
@@ -780,7 +822,14 @@ export class TitleScene {
           float x = vW.x;
           float ax = abs(x);
           float dist = length(vW - cameraPosition);
-          vec3 col = vec3(0.022, 0.02, 0.032) * (0.85 + 0.3 * hash21(floor(vec2(x, s) * 6.0)));
+          // 実写のアスファルト（走行画面と同じ約4.9m角）：粗さのむら＝水たまり、法線＝映り込みの粒立ち
+          vec2 auv = vec2(x, s) / 4.9;
+          float rough = mix(0.5, texture2D(uAsphaltR, auv).g, uDetail);
+          vec2 nrm = mix(vec2(0.0), texture2D(uAsphaltN, auv).xy * 2.0 - 1.0, uDetail);
+          float wet = clamp(1.25 - rough * 1.4, 0.0, 1.0);
+          float near = 1.0 - smoothstep(30.0, 260.0, dist);
+          wet = mix(0.55, wet, near);
+          vec3 col = vec3(0.022, 0.02, 0.032) * (0.85 + 0.3 * hash21(floor(vec2(x, s) * 6.0))) * mix(1.0, 0.7 + rough * 0.6, uDetail);
           col = mix(col, vec3(0.06, 0.07, 0.09), uSnow * 0.5 * smoothstep(9.0, 12.0, ax));
           // 区画線
           float dash = step(fract(s / 20.0), 0.42);
@@ -792,16 +841,21 @@ export class TitleScene {
           float ls = mod(s, ${LAMP_SPACING.toFixed(1)});
           float dl = min(ls, ${LAMP_SPACING.toFixed(1)} - ls);
           float pool = exp(-dl * dl * 0.012) * exp(-pow(ax - 8.5, 2.0) * 0.03);
-          float streak = exp(-dl * dl * 0.0025) * exp(-pow(ax - 9.5, 2.0) * 0.25) * smoothstep(5.0, 40.0, dist);
-          col += uLamp * (pool * 0.26 + streak * 0.22);
+          float sx = ax + nrm.x * 0.45 * near;
+          float streak = exp(-dl * dl * 0.0025) * exp(-pow(sx - 9.5, 2.0) * 0.25) * smoothstep(5.0, 40.0, dist);
+          float gloss = mix(0.45, 1.6, wet);
+          col += uLamp * (pool * 0.26 + streak * 0.22 * gloss);
           // 側壁ネオンの映り込み
-          col += uAccent * exp(-pow(ax - 12.2, 2.0) * 2.2) * 0.35 * (0.7 + 0.3 * sin(s * 0.5));
-          col += uGlow * exp(-pow(ax - 0.4, 2.0) * 3.0) * 0.18;
+          col += uAccent * exp(-pow(sx - 12.2, 2.0) * 2.2) * 0.35 * (0.7 + 0.3 * sin(s * 0.5)) * gloss;
+          col += uGlow * exp(-pow(sx - 0.4, 2.0) * 3.0) * 0.18 * gloss;
+          // 濡れた面に映る地平線の空（遠くほど強い）
+          col += uSkyHor * 0.05 * wet * smoothstep(20.0, 400.0, dist);
           float fogF = smoothstep(80.0, 900.0, dist);
           col = mix(col, uFog * 0.65, fogF);
           gl_FragColor = vec4(col, 1.0);
         }`,
     });
+    this.roadMat = mat;
     const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_HALF * 2, 1600, 1, 1), mat);
     road.rotation.x = -Math.PI / 2;
     road.position.set(0, 0, -760);
@@ -848,40 +902,19 @@ export class TitleScene {
     }
   }
 
-  // 車（同方向は尾灯、対向はヘッドライト）
+  // 車（走行画面と同じ車体モデル。同方向は尾灯、対向はヘッドライト）
   buildTraffic() {
     const R = this.rand;
     this.cars = [];
     const lanesSame = [-10.1, -2.3];
     const lanesOpp = [2.3, 6.2, 10.1];
     for (let i = 0; i < 16; i++) {
-      this.cars.push({ x: lanesSame[i % 2], z: -40 - R() * 700, rel: -6 + R() * 13, opp: false, h: 1.2 + R() * 0.35, w: 1.75 + R() * 0.2 });
+      this.cars.push({ x: lanesSame[i % 2], z: -40 - R() * 700, rel: -6 + R() * 13, opp: false });
     }
     for (let i = 0; i < 14; i++) {
-      this.cars.push({ x: lanesOpp[i % 3], z: -R() * 760, rel: 50 + R() * 16, opp: true, h: 1.2 + R() * 0.35, w: 1.75 + R() * 0.2 });
+      this.cars.push({ x: lanesOpp[i % 3], z: -R() * 760, rel: 50 + R() * 16, opp: true });
     }
-    const N = this.cars.length;
-    const body = new THREE.BoxGeometry(1, 1, 4.3);
-    body.translate(0, 0.5, 0);
-    this.carBodies = new THREE.InstancedMesh(body, new THREE.MeshBasicMaterial({ color: 0x0c0a1a }), N);
-    const lampG = new THREE.PlaneGeometry(0.42, 0.16);
-    this.tailMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.0, 0.25, 0.3), side: THREE.DoubleSide });
-    this.headMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 3.2, 3.8), side: THREE.DoubleSide });
-    this.carTails = new THREE.InstancedMesh(lampG, this.tailMat, N * 2);
-    this.carHeads = new THREE.InstancedMesh(lampG, this.headMat, N * 2);
-    // ヘッドライトの光のにじみ
-    const flareG = new THREE.PlaneGeometry(2.6, 2.6);
-    const flareMat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
-      fragmentShader: /* glsl */`varying vec2 vUv; void main(){ vec2 p = vUv - 0.5; float d = length(p); float a = exp(-d * d * 40.0) + exp(-abs(p.y) * 60.0) * exp(-abs(p.x) * 5.0) * 0.4; gl_FragColor = vec4(vec3(0.8, 0.85, 1.0) * a * 0.9, 1.0); }`,
-    });
-    this.carFlares = new THREE.InstancedMesh(flareG, flareMat, N * 2);
-    for (const m of [this.carBodies, this.carTails, this.carHeads, this.carFlares]) {
-      m.frustumCulled = false;
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      this.scene.add(m);
-    }
+    this.traffic = buildTitleTraffic(this.scene, this.cars);
   }
 
   // 左岸のヤシ並木（流れる）
@@ -973,12 +1006,14 @@ export class TitleScene {
     composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new BloomEffect({ mipmapBlur: true, intensity: 1.35, luminanceThreshold: 0.32, luminanceSmoothing: 0.25, radius: 0.72 });
     const vignette = new VignetteEffect({ offset: 0.28, darkness: 0.72 });
-    const noise = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: false });
-    noise.blendMode.opacity.value = 0.22;
+    // 走行画面と同じフィルム感（粒子・ごく弱い走査線）
+    this.film = new FilmGrainEffect();
+    this.film.uniforms.get('grain').value = 0.04;
+    this.film.uniforms.get('scan').value = 0.03;
     this.chroma = new ChromaticAberrationEffect({ offset: new THREE.Vector2(0.0006, 0.0004), radialModulation: true, modulationOffset: 0.35 });
     // 畳み込み系（SMAA・色収差）は1パスに1つまで
     composer.addPass(new EffectPass(this.camera, new SMAAEffect()));
-    composer.addPass(new EffectPass(this.camera, this.bloom, this.chroma, vignette, noise));
+    composer.addPass(new EffectPass(this.camera, this.bloom, this.chroma, vignette, this.film));
     this.composer = composer;
   }
 
@@ -1024,6 +1059,11 @@ export class TitleScene {
     this.neonMatA.color.copy(p.accent).multiplyScalar(2.2);
     this.neonMatB.color.copy(p.glow).multiplyScalar(2.0);
     this.lampHeadMat.color.copy(p.lamp).multiplyScalar(3.0);
+    // 建物・車を照らす3灯もエリアの色に
+    this.hemi.color.copy(p.skyMid).lerp(p.glow, 0.25);
+    this.hemi.groundColor.copy(p.skyTop);
+    this.key.color.copy(p.glow);
+    this.rim.color.copy(p.accent);
   }
 
   update(dt) {
@@ -1069,7 +1109,9 @@ export class TitleScene {
     this.updateLamps();
     this.updateTraffic(dt * motion);
     this.updatePalms();
+    updateTitleDistrict(this.district, this.travel * 1.0, this.time, wrapZ);
 
+    updateTitleLandmarks(this.landmarks, dt, this.time);
     this.wheelSpin.rotation.z = this.time * 0.05;
     this.towerTip.visible = Math.sin(this.time * 2.4) > -0.2;
 
@@ -1096,7 +1138,6 @@ export class TitleScene {
   }
 
   updateTraffic(dt) {
-    const o = this.tmpObj;
     const cars = this.cars;
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i];
@@ -1104,39 +1145,8 @@ export class TitleScene {
       c.z += (c.opp ? c.rel + this.speed : this.speed - (CRUISE_SPEED + c.rel)) * dt;
       if (c.z > LOOP_NEAR) c.z -= LOOP_LEN;
       if (c.z < LOOP_NEAR - LOOP_LEN) c.z += LOOP_LEN;
-      o.rotation.set(0, 0, 0);
-      o.position.set(c.x, 0.25, c.z);
-      o.scale.set(c.w, c.h, 1);
-      o.updateMatrix();
-      this.carBodies.setMatrixAt(i, o.matrix);
-      o.scale.set(1, 1, 1);
-      // 対向車：手前（+Z）側にヘッドライト、同方向：手前側に尾灯
-      const lz = c.z + 2.17;
-      const ly = 0.25 + c.h * 0.42;
-      for (let k = 0; k < 2; k++) {
-        const lx = c.x + (k === 0 ? -1 : 1) * (c.w * 0.36);
-        o.position.set(lx, ly, lz);
-        o.updateMatrix();
-        if (c.opp) {
-          this.carHeads.setMatrixAt(i * 2 + k, o.matrix);
-          o.position.set(lx, ly, lz + 0.05);
-          o.updateMatrix();
-          this.carFlares.setMatrixAt(i * 2 + k, o.matrix);
-          o.scale.set(0, 0, 0); o.updateMatrix();
-          this.carTails.setMatrixAt(i * 2 + k, o.matrix);
-        } else {
-          this.carTails.setMatrixAt(i * 2 + k, o.matrix);
-          o.scale.set(0, 0, 0); o.updateMatrix();
-          this.carHeads.setMatrixAt(i * 2 + k, o.matrix);
-          this.carFlares.setMatrixAt(i * 2 + k, o.matrix);
-        }
-        o.scale.set(1, 1, 1);
-      }
     }
-    this.carBodies.instanceMatrix.needsUpdate = true;
-    this.carTails.instanceMatrix.needsUpdate = true;
-    this.carHeads.instanceMatrix.needsUpdate = true;
-    this.carFlares.instanceMatrix.needsUpdate = true;
+    updateTitleTraffic(this.traffic, this.travel);
   }
 
   updatePalms() {
@@ -1161,6 +1171,7 @@ export class TitleScene {
   dispose() {
     window.removeEventListener('resize', this.onResize);
     this.composer.dispose();
+    if (this.envRT) this.envRT.dispose();
     this.renderer.dispose();
   }
 }

@@ -22,6 +22,7 @@
     {
       "imports": {
         "three": "https://esm.sh/three@0.170.0",
+        "three/addons/": "https://esm.sh/three@0.170.0/examples/jsm/",
         "postprocessing": "https://esm.sh/postprocessing@6.36.4?external=three"
       }
     }
@@ -29,7 +30,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Mr+Dafoe&family=Noto+Sans+JP:wght@400;700;900&family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Mr+Dafoe&family=Noto+Sans+JP:wght@400;500;700;900&family=Orbitron:wght@500;600;700;800;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/title.css" />
 </head>
 <body data-state="boot">
@@ -45,18 +46,17 @@
   </div>
 
   <main id="ts-ui">
-    <!-- 上部：VFD時計とステレオ表示 -->
+    <!-- 上部：走行画面の HUD と同じ形（左に現在地と時計、右にカーステレオ） -->
     <header class="ts-top">
-      <div class="ts-vfd">
-        <span class="ts-vfd-label">CLOCK</span>
-        <span id="ts-clock" class="ts-vfd-value">1989.12.07 SUN 23:47</span>
+      <div class="ts-chip ts-status">
+        <span class="ts-brand">TOKYO<b>MIDNIGHT</b><i>89</i></span>
+        <span class="ts-status-line"><span class="ts-dot" aria-hidden="true"></span><span id="ts-clock" class="ts-clock">1989.12.07 SUN 23:47</span></span>
       </div>
-      <div class="ts-vfd ts-vfd--right">
+      <div class="ts-chip ts-tuner">
         <div class="ts-eq" id="ts-eq" aria-hidden="true">
           <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
         </div>
-        <span class="ts-vfd-label">FM</span>
-        <span class="ts-vfd-value">89.4<small>MHz</small></span>
+        <span class="ts-freq">89.4<small>MHz</small></span>
         <span id="ts-stereo" class="ts-stereo">STEREO</span>
       </div>
     </header>
@@ -72,8 +72,11 @@
     <!-- PRESS START -->
     <section id="ts-attract" class="ts-attract">
       <button id="ts-press" type="button" class="ts-press">
-        <span class="ts-press-main">PRESS START</span>
-        <span class="ts-press-sub">CLICK · TAP · ENTER</span>
+        <span class="ts-press-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></span>
+        <span class="ts-press-text">
+          <span class="ts-press-main">PRESS START</span>
+          <span class="ts-press-sub">CLICK · TAP · ENTER</span>
+        </span>
       </button>
     </section>
 
@@ -100,9 +103,9 @@
     <footer class="ts-bottom">
       <div class="ts-hints" id="ts-hints"></div>
       <div class="ts-ticker" aria-hidden="true">
-        <span class="ts-ticker-badge">ON AIR</span>
+        <span class="ts-ticker-badge"><span class="ts-dot is-live"></span>ON AIR</span>
         <div class="ts-ticker-track"><p id="ts-ticker-text"></p></div>
-        <span class="ts-speed"><b id="ts-speed">0</b> km/h</span>
+        <span class="ts-speed"><b id="ts-speed">0</b><small>km/h</small></span>
       </div>
     </footer>
   </main>

@@ -1,8 +1,9 @@
 // スタート画面で選べるエリアと、その景色の配色。
-// 景色はエリアごとに作り分けず、同じ湾岸の夜景の色・ビルの高さ・山・雪を切り替えて雰囲気を出す。
+// 景色は同じ湾岸の夜景の色・ビルの高さ・山・雪を切り替えて雰囲気を出し、右手の海のランドマークだけ街ごとに作り分ける（landmarks.js）。
 export const AREAS = [
   {
     id: 'odaiba',
+    shot: ['7%', '4%'], // assets/screens.jpg（4つの街の実際の走行画面）のどこを切り出すか
     no: '01',
     en: 'ODAIBA BAYSIDE',
     jp: '湾岸お台場',
@@ -26,6 +27,7 @@ export const AREAS = [
   },
   {
     id: 'shinjuku',
+    shot: ['93%', '6%'], // assets/screens.jpg（4つの街の実際の走行画面）のどこを切り出すか
     no: '02',
     en: 'SHINJUKU NEON',
     jp: '新宿ネオン',
@@ -49,6 +51,7 @@ export const AREAS = [
   },
   {
     id: 'atami',
+    shot: ['7%', '84%'], // assets/screens.jpg（4つの街の実際の走行画面）のどこを切り出すか
     no: '03',
     en: 'ATAMI SUNSET',
     jp: '熱海サンセット',
@@ -72,6 +75,7 @@ export const AREAS = [
   },
   {
     id: 'sapporo',
+    shot: ['93%', '84%'], // assets/screens.jpg（4つの街の実際の走行画面）のどこを切り出すか
     no: '04',
     en: 'SAPPORO SNOW',
     jp: '札幌スノー',
