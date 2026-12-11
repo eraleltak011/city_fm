@@ -111,13 +111,17 @@ function fmt(v) {
 
 // lenient: CI 用の緩い比較。画像は各チャンネル8段階以下の差を数えず、差の画素が全体の0.2%以下なら合格。
 // シーンの状態は、作る順番のずれ（id・参照）とキャンバスのハッシュだけの差なら「注意」にとどめる
-export function compareRuns({ baseDir, currentDir, reportDir, baseLabel, currentLabel, lenient = false }) {
+// expectChange: 見た目を変える変更（PR の visual-change ラベル）。画像・状態の差は「意図した変更」として数えるだけ（changed）。
+// 画像・スナップショットの欠けと、基準に無いページのエラーは失敗のまま
+export function compareRuns({ baseDir, currentDir, reportDir, baseLabel, currentLabel, lenient = false, expectChange = false }) {
   const minDelta = lenient ? 8 : 0;
   const tolerance = lenient ? 0.002 : 0;
   fs.rmSync(reportDir, { recursive: true, force: true });
   fs.mkdirSync(path.join(reportDir, 'diffs'), { recursive: true });
   const lines = [];
   let failed = 0;
+  let changed = 0;
+  const CHANGED = '🎨';
 
   lines.push('# 検証レポート', '', `- 基準: \`${baseLabel}\``, `- 比較: \`${currentLabel}\``, '');
 
@@ -130,8 +134,11 @@ export function compareRuns({ baseDir, currentDir, reportDir, baseLabel, current
     shotsB.delete(f);
     const r = compareImage(path.join(baseDir, 'shots', f), path.join(currentDir, 'shots', f), path.join(reportDir, 'diffs', f), minDelta);
     const ok = !r.note && r.diffPixels <= Math.floor((r.totalPixels || 0) * tolerance);
-    if (!ok) failed++;
-    imageRows.push(`| ${f} | ${r.note || `${r.diffPixels} px`} | ${ok ? '✅' : '❌'} |`);
+    // 画像が読めない等（note）は見た目の変更でも失敗
+    const accepted = !ok && expectChange && !r.note;
+    if (accepted) changed++;
+    else if (!ok) failed++;
+    imageRows.push(`| ${f} | ${r.note || `${r.diffPixels} px`} | ${ok ? '✅' : accepted ? CHANGED : '❌'} |`);
   }
   for (const f of shotsB) { imageRows.push(`| ${f} | 基準側に画像がない | ❌ |`); failed++; }
   lines.push(lenient ? '## 画像（各チャンネル8段階を超える差の画素が0.2%以下で合格）' : '## 画像（差0ピクセルで合格）', '', '| 画像 | 差 | 判定 |', '| --- | ---: | :---: |', ...imageRows, '');
@@ -156,10 +163,13 @@ export function compareRuns({ baseDir, currentDir, reportDir, baseLabel, current
     }
     const orderOnly = lenient && a.counts && JSON.stringify(a.counts) === JSON.stringify(b.counts) &&
       compareSnapshot(a, b, 1e9).samples.every(isOrderOnly);
-    if (!orderOnly) failed++;
+    const accepted = !orderOnly && expectChange;
+    if (accepted) changed++;
+    else if (!orderOnly) failed++;
     const fields = Object.entries(byField).sort((x, y) => y[1] - x[1]).slice(0, 8).map(([k, n]) => `\`${k}\` ${n}`).join('、');
     const idOnly = Object.keys(byField).every(k => ['id', 'parent', 'material', 'geometry'].includes(k) || /^\d+$/.test(k));
-    const mark = orderOnly ? '⚠️ 注意（作る順番のずれ・キャンバスのハッシュだけ。合格扱い）' : '❌';
+    const mark = orderOnly ? '⚠️ 注意（作る順番のずれ・キャンバスのハッシュだけ。合格扱い）'
+      : accepted ? `${CHANGED} 意図した変更（visual-change）` : '❌';
     lines.push(`### ${f} ${mark}（差分 ${total} 件、先頭 ${samples.length} 件）`, '', `項目別: ${fields}`, '');
     if (idOnly) lines.push('> `id` と参照だけがずれている＝**生成順のずれ**（オブジェクト・材質の作る順番が変わった）', '');
     lines.push('| 場所 | 基準 | 比較 |', '| --- | --- | --- |');
@@ -192,8 +202,19 @@ export function compareRuns({ baseDir, currentDir, reportDir, baseLabel, current
     for (const e of mb.errors) lines.push(`- 比較: ${e}`);
     lines.push('');
   }
+  // 見た目の変更でも、基準に無かったエラーが比較側に出たら失敗（壊れていないことだけは保証する）
+  if (expectChange) {
+    const known = new Set(ma.errors);
+    const fresh = mb.errors.filter(e => !known.has(e));
+    if (fresh.length) {
+      failed += fresh.length;
+      lines.push('## 基準に無いページのエラー ❌', '', ...fresh.map(e => `- ${e}`), '');
+    }
+  }
 
-  lines.splice(4, 0, `- 判定: ${failed === 0 ? '✅ 一致' : `❌ 不一致 ${failed} 件`}`);
+  const verdict = failed > 0 ? `❌ 不一致 ${failed} 件`
+    : changed > 0 ? `✅ 合格（${CHANGED} 見た目の変更 ${changed} 件。差分画像で意図どおりか確かめる）` : '✅ 一致';
+  lines.splice(4, 0, `- 判定: ${verdict}`, ...(expectChange ? ['- モード: 見た目の変更（visual-change）。画像・状態の差は失敗にしない'] : []));
   fs.writeFileSync(path.join(reportDir, 'report.md'), lines.join('\n'));
-  return { failed };
+  return { failed, changed };
 }
