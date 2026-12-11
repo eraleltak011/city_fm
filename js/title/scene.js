@@ -13,7 +13,7 @@ import {
   loadTitleAssets, buildTitleEnvironment, buildTitleDistrict, updateTitleDistrict, buildTitleTraffic, updateTitleTraffic,
 } from './titleMap.js';
 import {
-  buildTitleLandmarks, finishTitleLandmarks, setTitleLandmarksArea, updateTitleLandmarks,
+  buildTitleLandmarks, finishTitleLandmarks, setTitleLandmarksArea, updateTitleLandmarks, prewarmTitleLandmarks,
 } from './landmarks.js';
 
 // 共通
@@ -85,6 +85,7 @@ export class TitleScene {
     this.launching = false;
     this.pointer = new THREE.Vector2();
     this.pointerSmooth = new THREE.Vector2();
+    this.lookShift = 0;
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // 配色（現在値と目標値）
@@ -209,8 +210,8 @@ export class TitleScene {
       this.roadMat.uniforms.uDetail.value = 1;
     }
     this.envRT = buildTitleEnvironment(this.renderer, this.scene, hdri, this.pal.skyMid, this.pal.skyHor);
-    // シェーダーを先に作っておき、走り出してから引っかからないようにする
-    if (this.renderer.compileAsync) await this.renderer.compileAsync(this.scene, this.camera);
+    // シェーダーを先に作っておき、走り出してから引っかからないようにする（隠れている街のランドマークも含める）
+    await prewarmTitleLandmarks(this.landmarks, this.renderer, this.scene, this.camera);
   }
 
   // 空
@@ -1022,9 +1023,18 @@ export class TitleScene {
     const h = window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.composer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    // 縦長画面では画角を広げて街と月を入れる
-    this.baseFov = w / h < 0.8 ? 72 : (w / h < 1.2 ? 60 : 50);
+    const aspect = w / h;
+    this.camera.aspect = aspect;
+    // 縦長画面：画角を広げるだけではランドマーク（正面から右へ17〜31°）が入らず、入れようとすると魚眼になる。
+    // そこで上下の画角は 56〜78° に収め、足りない分はカメラを右へ振る（道路の消える点が左寄りになる斜めの構図）。
+    // 横長（1.2 以上）は従来どおり 50° で正面を向く。
+    const deg = Math.PI / 180;
+    const wantHalfH = 20 * deg;
+    this.baseFov = aspect >= 1.2 ? 50
+      : THREE.MathUtils.clamp(2 * Math.atan(Math.tan(wantHalfH) / aspect) / deg, 56, 78);
+    const halfH = Math.atan(Math.tan(this.baseFov * deg / 2) * aspect);
+    const yaw = THREE.MathUtils.clamp(32 * deg - halfH, 0, halfH - 5 * deg);
+    this.lookShift = Math.tan(yaw) * 406; // 注視点（z=-400）の横ずれ
     this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
     this.uniforms.uPixelRatio.value = this.renderer.getPixelRatio();
@@ -1093,7 +1103,7 @@ export class TitleScene {
       6 + (1 - e) * 40,
     );
     this.camLook.set(
-      -4.5 + this.pointerSmooth.x * 18,
+      -4.5 + this.lookShift + this.pointerSmooth.x * 18,
       14 + (1 - e) * -20 + this.pointerSmooth.y * 10,
       -400,
     );
