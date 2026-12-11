@@ -14,7 +14,7 @@
 ## 2. モジュール構成
 
 ### 2.1 アプリ全体
-- `index.html`: タイトル（スタート）画面。中身は `js/title/`（`main.js`・`scene.js`・`areas.js`・`audio.js`）と `css/title.css`。エリアを選ぶと `cruise.html?area=<街>` へ移る。
+- `index.html`: タイトル（スタート）画面。中身は `js/title/`（`main.js`・`scene.js`・`titleMap.js`・`landmarks.js`・`areas.js`・`audio.js`）と `css/title.css`。エリアを選ぶと `cruise.html?area=<街>` へ移る。背景はタイトル専用のマップ（湾岸の高架と対岸の摩天楼）。右手の海には選んだエリアのランドマークが出て、エリアを替えるとフェードで入れ替わる（`landmarks.js`：お台場は電波塔・観覧車・吊り橋・球体展望台のビル、新宿は都庁・繭のビル、熱海は丘の城・ロープウェイ・灯台、札幌はデジタル時計のテレビ塔・時計台）。左岸のビル街・車・映り込みは走行画面と同じ部品で作る（`titleMap.js`：窓の材質・外壁の凹凸・屋上設備と広告塔・建物の量感・車体モデル・夜景HDRI・実写の路面と壁のテクスチャ・フィルム感）。`js/graphics.js` には依存しない。UI は走行画面の HUD（`css/hud.css`）と同じ見た目（すりガラスのパネル・上縁のネオン・Orbitron・VFD のミント）。エリアのカードの絵は `assets/screens.jpg` の切り出し（`areas.js` の `shot`）。
 - `cruise.html`: 走行画面。Tailwind CSS、Three.js ESM（importmap で esm.sh の three@0.170.0）、pmndrs/postprocessing、HTML UI（Safe-Area対応）。`js/bootstrap.js` の `boot()` から起動する。HUD は `css/hud.css`：上に現在地と曲・実速・HUDを隠すボタン、下にドック（エリア切替・カーステレオ・設定ボタン）、ドックから開く設定シート（ドライブ／景色／ラジオのタブ。スマホは下から、幅900px以上は右側）。
 - `js/bootstrap.js`: Three.js と街の生成を始める前に、独立した初回ロード画面を一度描画する。
 - `js/main.js`: エントリーポイント（`cruise.html` から `bootstrap.js` 経由で読み込む）、メインアニメーションループ、日本規格左車線巡航＆約2秒かけて緩やかにファストレーンへ車線変更・追越するインテリジェント制御（俯瞰モードでは車線変更によるカメラ揺れを排除）。
@@ -28,7 +28,7 @@
 - `js/curvature.js`: コースのカーブ（X）と勾配・起伏（Y）の算出と頂点シェーダー曲率変形。起伏は街ごとに道路から横に離れるほど弱められる（`setSlopeFade`。お台場は |x| 30〜200m で弱め、平らな海面の上で沖のビルが浮かないようにする）。
 - `js/environment.js`: スカイドーム（シェーダーの空：色の段・地平線の街明かり・下から照らされた夜の雲・ディザでバンディング防止。設定はムードの `skyGlow`・`clouds` 等と街の `skyGlow` 倍率）、星空、レトロサン、反射水面、プロシージャル道路。
 - `js/lightSprites.js`: 加算合成の光点スプライト（InstancedBufferGeometry 1枚・描画1回、曲率対応）。遠景の車の光・航空障害灯・道路の反射物で共用。
-- `js/surfaceTextures.js`: 実写の表面テクスチャ（`assets/textures/`、ambientCG の CC0）。路面にアスファルトの法線と粗さのむら（`scrollRoadDetail` で路面と一緒に流す）、窓のある壁（`facadeMapping.js` の `facadeMaterials`）にコンクリートの法線と粗さ（ガラスには掛けない）、共有のコンクリートに法線。色は手描きのまま。起動時に `loadSurfaceTextures` で1回だけ読む。
+- `js/surfaceTextures.js`: 実写の表面テクスチャ（`assets/textures/`、ambientCG の CC0）。路面にアスファルトの法線と粗さのむら（`scrollRoadDetail` で路面と一緒に流す）、窓のある壁（`facadeMapping.js` の `facadeMaterials`）にコンクリートの法線と粗さ（ガラスには掛けない）、共有のコンクリートに法線（壁とコンクリートの処理は `js/materials/surfaceDetail.js` の `applyWallDetail`。タイトル画面と共用）。色は手描きのまま。起動時に `loadSurfaceTextures` で1回だけ読む。
 - `js/carGlow.js`: 他車の灯火のにじみ（テール・ブレーキ・ウインカー・ヘッドライトの光の玉。lightSprites の描画1回）。位置は車の `userData.glow`（`vehicles.js` が作る）、灯火がカメラを向くときだけ光る。
 - `js/farTraffic.js`: 遠くの車の光の流れ（同じ道路の先のテール／ヘッド、街の `farTraffic.roads` で横の道路）。
 - `js/farCity.js`: 遠景のビル群（InstancedMesh 1つ・窓はシェーダーで生成）と屋上の赤い航空障害灯の点滅。街の `farSkyline` で配置。

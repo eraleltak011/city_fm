@@ -38,10 +38,10 @@ function buildCards() {
     card.style.setProperty('--c1', a.card[0]);
     card.style.setProperty('--c2', a.card[1]);
     card.style.setProperty('--ac', a.accent);
+    card.style.setProperty('--shot-x', a.shot[0]);
+    card.style.setProperty('--shot-y', a.shot[1]);
     card.innerHTML = `
-      <span class="ts-card-art" aria-hidden="true">
-        <i class="ts-card-sun"></i><i class="ts-card-city"></i><i class="ts-card-sea"></i>
-      </span>
+      <span class="ts-card-art" aria-hidden="true"></span>
       <span class="ts-card-no">${a.no}</span>
       <span class="ts-card-en">${a.en}</span>
       <span class="ts-card-jp">${a.jp}</span>
@@ -274,6 +274,7 @@ async function boot() {
   try {
     const { TitleScene } = await import('./scene.js');
     scene = new TitleScene($('title-canvas'), AREAS[areaIndex]);
+    await scene.loadAssets();
     scene.update(0.016);
   } catch (err) {
     // 3Dが使えない環境でもメニューは動かす（背景はCSSのグラデーション）
