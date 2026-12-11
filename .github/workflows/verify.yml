@@ -3,12 +3,16 @@
 #   CI は緩い比較（--lenient）：画像の微差（各チャンネル8段階以下）は数えず、差の画素が0.2%以下なら合格。
 #   作る順番のずれ（id・参照）とキャンバスのハッシュだけの差は「注意」として報告に残し、失敗にしない。
 #   レポートと差分画像は成果物（verify-report-<街>）に残す。厳密に見るときはローカルで npm run verify。
-# 手で回すときは Actions の「Run workflow」から基準（ブランチ・コミット）を指定する。
+# 見た目を変える PR には `visual-change` ラベルを付ける（--expect-change）：画像・状態の差は 🎨「意図した変更」として
+#   レポートと差分画像に残すだけで失敗にしない。画像・スナップショットの欠けと、基準に無いページのエラーは失敗のまま。
+#   ラベルの付け外しで回り直す。
+# 手で回すときは Actions の「Run workflow」から基準（ブランチ・コミット）と見た目の変更かを指定する。
 name: verify
 
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
     paths:
       - 'index.html'
       - 'cruise.html'
@@ -25,16 +29,28 @@ on:
         description: '比べる基準（ブランチ名かコミット）'
         default: main
         required: true
+      expect_change:
+        description: '見た目を変える変更として回す（画像・状態の差を失敗にしない）'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: verify-${{ github.ref }}
+  # 関係ないラベルの付け外し（ジョブは飛ばす）で、走っている検証を取り消さないよう別の組にする
+  group: >-
+    verify-${{ github.ref }}-${{
+    (github.event.action == 'labeled' || github.event.action == 'unlabeled')
+    && github.event.label.name != 'visual-change' && github.run_id || 'run' }}
   cancel-in-progress: true
 
 jobs:
   verify:
+    # ラベルの付け外しは visual-change のときだけ回し直す
+    if: >-
+      (github.event.action != 'labeled' && github.event.action != 'unlabeled')
+      || github.event.label.name == 'visual-change'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -43,6 +59,7 @@ jobs:
         location: [bayshore, shinjuku, atami, sapporo]
     env:
       BASE: ${{ github.event.pull_request.base.sha || inputs.base }}
+      EXPECT_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'visual-change') || inputs.expect_change == true }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,7 +76,10 @@ jobs:
           path: tools/verify/out/runs
           key: verify-base-${{ matrix.location }}-${{ env.BASE }}-${{ hashFiles('tools/verify/lib/**') }}
       - name: 検証
-        run: npm run verify -- --base "$BASE" --locations ${{ matrix.location }} --lenient
+        run: |
+          extra=""
+          if [ "$EXPECT_CHANGE" = "true" ]; then extra="--expect-change"; fi
+          npm run verify -- --base "$BASE" --locations ${{ matrix.location }} --lenient $extra
       - name: レポートを実行結果に表示
         if: always()
         run: |

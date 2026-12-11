@@ -7,6 +7,9 @@
 //   node tools/verify/run.mjs --run-only      … 作業ツリーを動かして結果を保存するだけ
 //   node tools/verify/run.mjs --fresh         … 基準の結果キャッシュを使わない
 //   node tools/verify/run.mjs --lenient       … 緩い比較（CI 用）。画像の微差と、作る順番だけのずれを許す
+//   node tools/verify/run.mjs --expect-change … 見た目を変える変更（CI では PR の visual-change ラベル）。
+//                                               画像・状態の差は「意図した変更」として報告だけにし、
+//                                               画像・スナップショットの欠けと、基準に無いページのエラーだけ失敗にする
 //
 // 結果: tools/verify/out/report/report.md（差分画像は out/report/diffs/）
 // 終了コード: 一致 0 / 不一致 1 / 実行エラー 2
@@ -24,7 +27,7 @@ const REPO = path.resolve(HERE, '../..');
 const OUT = path.join(HERE, 'out');
 
 function parseArgs(argv) {
-  const opts = { base: 'HEAD', locations: null, runOnly: false, fresh: false, lenient: false };
+  const opts = { base: 'HEAD', locations: null, runOnly: false, fresh: false, lenient: false, expectChange: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--base') opts.base = argv[++i];
@@ -32,6 +35,7 @@ function parseArgs(argv) {
     else if (a === '--run-only') opts.runOnly = true;
     else if (a === '--fresh') opts.fresh = true;
     else if (a === '--lenient') opts.lenient = true;
+    else if (a === '--expect-change') opts.expectChange = true;
     else if (a === '-h' || a === '--help') { opts.help = true; }
     else throw new Error(`不明な引数: ${a}`);
   }
@@ -108,10 +112,11 @@ async function main() {
   await runInto(currentLabel, REPO, currentDir, steps);
 
   const reportDir = path.join(OUT, 'report');
-  const { failed } = compareRuns({ baseDir, currentDir, reportDir, baseLabel, currentLabel, lenient: opts.lenient });
+  const { failed, changed } = compareRuns({ baseDir, currentDir, reportDir, baseLabel, currentLabel,
+    lenient: opts.lenient, expectChange: opts.expectChange });
   console.log(`[verify] レポート: ${path.relative(REPO, path.join(reportDir, 'report.md'))}`);
-  const okText = opts.lenient ? '緩い比較' : '画像・シーンの状態とも差なし';
-  console.log(failed === 0 ? `[verify] ✅ 一致（${okText}）` : `[verify] ❌ 不一致 ${failed} 件`);
+  const okText = opts.expectChange ? `見た目の変更として報告：差 ${changed} 件` : opts.lenient ? '緩い比較' : '画像・シーンの状態とも差なし';
+  console.log(failed === 0 ? `[verify] ✅ 合格（${okText}）` : `[verify] ❌ 不一致 ${failed} 件`);
   return failed === 0 ? 0 : 1;
 }
 

@@ -91,7 +91,7 @@
 ### 2.5 開発ツール
 - `tools/verify/`: 挙動不変チェック（検証ハーネス）。基準コミットと作業ツリーを同じ乱数・時刻・操作列で動かし、画像とシーンの状態（生成順の `id` を含む）を比べる。`npm run verify -- --base <基準>`（基準コミットからは index.html・cruise.html・js・css・assets を取り出す）。使い方は `tools/verify/README.md`。
 - 検証ハーネスは生成順（`id`）まで比べる。構成を変えて生成順だけがずれた場合は、レポートの「生成順のずれ」と画像の差が0であることを確かめる。
-- CI（`.github/workflows/`）: `checks.yml` が push・PR ごとに構文チェック・`verify:mobile`・`verify:session`、`verify.yml` が PR で街ごとに並列の検証（`--lenient`：画像の微差と、作る順番だけのずれは許す。ローカルの `npm run verify` は厳密なまま）。
+- CI（`.github/workflows/`）: `checks.yml` が push・PR ごとに構文チェック・`verify:mobile`・`verify:session`、`verify.yml` が PR で街ごとに並列の検証（`--lenient`：画像の微差と、作る順番だけのずれは許す。ローカルの `npm run verify` は厳密なまま）。見た目を変える PR は `visual-change` ラベルを付ける（`--expect-change`：画像・状態の差は報告だけ、欠けと新しいページのエラーだけ失敗）。
 - `npm run verify:mobile`（スマホ描画経路）・`npm run verify:session`（長時間走行）: 代替レンダラーで動く単体の検証。
 - `npm run perf`（`tools/perf/`）: 実機の GPU（Google Chrome を画面ありで起動）で走行画面を動かし、街ごとのフレームレート（平均・p99・最悪・引っかかり）、エリア切替の時間、切替を繰り返したときのメモリ（JS・GPU の形状とテクスチャ・シェーダー数）、ロード画面が閉じた後に作られたシェーダーの数を測る。2周目以降に同じ街へ戻って GPU の形状・テクスチャが増えていたら漏れとして終了コード 1（街を足したら回す）。時刻・乱数は固定しない。使い方は `tools/perf/README.md`。
 - 決めたこと・やめたことの理由は `docs/changelog.md`（要点のみ。詳しい経緯は git の履歴）。
