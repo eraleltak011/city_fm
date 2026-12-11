@@ -4,7 +4,7 @@
 //   js/cities.js がこの街を初めて表示するときに createShinjuku() を1回だけ呼ぶ。
 import * as THREE from 'three';
 import { state } from '../../state.js';
-import { placeInShinjuku, wrapShinjuku, SHINJUKU_LAP, shinjukuSectionAt } from '../../shinjukuSections.js';
+import { placeInShinjuku, wrapShinjuku, SHINJUKU_LAP, shinjukuSectionAt, SHINJUKU_STREET_LANDMARKS } from '../../shinjukuSections.js';
 import { showDistrictTitle } from '../../districtGrade.js';
 import { aviationBeaconMat } from '../../materials.js';
 import { scene } from '../../graphics.js';
@@ -80,8 +80,10 @@ function buildShinjuku() {
   // 歩道ぞいの地上の明かり（自販機・置き看板・光だまり）。交差点の開口（周回位置 120m ごと）は避ける
   const notCrossing = lap => Math.abs((((lap % 120) + 120) % 120) - 30) > 14;
   const streetLife = buildStreetLife(ctx, [
-    { x: -16.2, boardX: -11.2, y: 0.31, side: -1, allow: notCrossing, seed: 1 },
-    { x: 16.2, boardX: 11.2, y: 0.31, side: 1, allow: notCrossing, seed: 2 }
+    // 木の立て看板は思い出横丁の店先（左側・±48m）だけ
+    { x: -16.2, boardX: -16.4, y: 0.31, side: -1, allow: notCrossing, seed: 1,
+      boards: lap => Math.abs(wrapShinjuku(lap) - SHINJUKU_STREET_LANDMARKS.omoide.distance) < 48 },
+    { x: 16.2, boardX: 16.4, y: 0.31, side: 1, allow: notCrossing, seed: 2 }
   ]);
   return { group, landmarks, sidewalks, streets, kabukiArch, pedestrians, buildings, godzilla, vision, towers, streetLife,
     sideStreets, footbridges };

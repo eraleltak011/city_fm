@@ -78,7 +78,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, 1.6, 0
 scene.fog = new THREE.FogExp2(0x182036, 0.004);
 const renderer = { extensions: { has: () => false }, autoClear: true, compileAsync: async () => {},
   renderLists: { dispose() { assert.fail('Do not evict reusable render lists during cruising or area changes'); } },
-  info: { render: { calls: 1 } }, getRenderTarget: () => null, setRenderTarget() {}, render() {} };
+  info: { render: { calls: 1, triangles: 0 }, memory: { geometries: 0, textures: 0 }, autoReset: true, reset() {} }, getRenderTarget: () => null, setRenderTarget() {}, render() {} };
 synthetic(path.join(root, 'js/graphics.js'), { scene, camera, renderer, canvas: element(),
   hemiLight: new THREE.HemisphereLight(), keyLight: new THREE.DirectionalLight(), rimLight: new THREE.DirectionalLight(),
   mobileRendererEnabled: false, getRenderQualityMode: () => 'auto', setRenderQuality() {},

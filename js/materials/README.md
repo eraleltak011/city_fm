@@ -11,6 +11,7 @@
 | `surfaces.js` | コンクリート・鋼材の表面テクスチャ（固定シードの擬似乱数） |
 | `neon.js` | HDRネオン材質 `makeHDRNeonMat` |
 | `signs.js` | ネオン看板・標識テクスチャ `createSignTexture` |
+| `signModels.js` | 看板のモデル（`lightbox`・`neon`・`marquee`・`stacked`・`gooseneck`）。`createSignParts` → `addSignModel` → `flushSignParts`（材質ごとに結合） |
 | `facadeMapping.js` | 窓テクスチャの実寸貼りと、ガラスの画素に掛ける窓の奥の部屋（インテリアマッピング）。`applyFacadeMapping(mat, { …, interior })`。作った材質は `facadeMaterials` に入り、`surfaceDetail.js` の `applyWallDetail` が壁の凹凸（実寸座標 `vFacadeDetail`、1枚3.2m）を足す |
 | `surfaceDetail.js` | 壁・共有のコンクリートへ実写の法線と粗さを掛ける（`applyWallDetail`、`chainCompile`）。走行画面（`js/surfaceTextures.js`）とタイトル画面（`js/title/titleMap.js`）が読み込んだテクスチャを渡す |
 | `facade.js` | ビル窓の共通補助（室内光の階調・ガラス/外壁のPBR分離・テクスチャの仕上げ）。`enableWindowLife(tex, glassRects)` で窓を登録すると、`updateWindowLife` が走行中に窓を1つずつ点け消しする（点灯率は保つ） |

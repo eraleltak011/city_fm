@@ -4,6 +4,11 @@ import { addFacadeRelief, addShopShowcase, mergeStaticGroup } from '../../../mod
 import {
   sharedMat,
   createSignTexture,
+  makeHDRNeonMat,
+  SIGN_MODELS,
+  createSignParts,
+  addSignModel,
+  flushSignParts,
   shinjukuShopMats,
   buildRooftopBillboard,
   mergeGeos,
@@ -42,6 +47,19 @@ function buildCommercialRooftop(g, roofW, roofD, roofY, side, concGeos, steelGeo
   g.add(tank, rod);
 }
 
+// 看板の電球とネオン管の材質（管は縁の色ごと）。街を作る間の ctx に持ち、街と一緒に捨てる
+function signLampMats(ctx) {
+  if (!ctx.signLamps) ctx.signLamps = { bulb: makeHDRNeonMat(0xffe7b0, 2.2), tubes: new Map() };
+  return ctx.signLamps;
+}
+function tubeMat(ctx, hex) {
+  const { tubes } = signLampMats(ctx);
+  if (!tubes.has(hex)) tubes.set(hex, makeHDRNeonMat(hex, 2.1));
+  return tubes.get(hex);
+}
+// 看板のモデルの金属（ネオン管の箱は暗い鋼、ほかはアルミ）
+const signFrame = (kind) => (kind === 'neon' || kind === 'stacked' ? sharedMat.hvacBox : sharedMat.silverMetal);
+
 // スロット (b, s, side) の雑居ビルを1棟作る。i = b * 4 + s、z はスロットの位置。
 // 形の種類。同じ箱が並ばないよう、スロットごとに輪郭を変える。
 const FORM = { STANDARD: 0, SETBACK: 1, SIGN_TOWER: 2, LOW_RISE: 3, PENCIL: 4 };
@@ -75,6 +93,7 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
   // ジオメトリ結合用リスト（コンクリート構造体とスチールパーツをマージしてDraw call圧縮）
   const concGeos = [];
   const steelGeos = [];
+  const signParts = createSignParts(); // 看板のモデルの部品（材質ごとに最後に結合）
 
   // 1. 低層階（1F奥まり店舗 ＋ 道路側ピロティ柱）
   const podH = Math.min(5.2, fh * 0.42);
@@ -141,11 +160,12 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
       addBoxToGeoList(steelGeos, 0.16, signH + 0.8, 0.16, bx + side * 0.6, fh + 0.4 + (signH + 0.8) / 2, pz);
       addBoxToGeoList(steelGeos, 1.2, 0.12, 0.12, bx + side * 0.3, fh + 1.0, pz, 0, 0, side * 0.6);
     }
-    const board = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), new THREE.MeshBasicMaterial({
-      map: createSignTexture(text, bg, fgc, border, false), side: THREE.DoubleSide, toneMapped: false }));
-    board.position.set(bx, by, 0);
-    board.rotation.y = roofSignYaw;
-    fg.add(board);
+    // 屋上の大看板：上からグースネックの投光器で照らす壁付けの看板
+    addSignModel(signParts, 'gooseneck', {
+      w: signW, h: signH, x: bx, y: by, z: 0, yaw: roofSignYaw, vertical: false,
+      face: new THREE.MeshBasicMaterial({ map: createSignTexture(text, bg, fgc, border, false), side: THREE.DoubleSide, toneMapped: false }),
+      frame: sharedMat.hvacBox, bulb: signLampMats(ctx).bulb
+    });
     roofSignLight = { x: bx, y: by, color: border };
   } else if (form === FORM.SIGN_TOWER) {
     // 鉄骨トラスの塔に縦長のネオン看板（屋上から街路へ突き出す80sの定番）
@@ -160,11 +180,14 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
       addBoxToGeoList(steelGeos, 1.75, 0.08, 0.08, tx, fh + 0.4 + y, tz + 1);
       addBoxToGeoList(steelGeos, 0.08, 0.08, 2.1, tx - side * 0.8, fh + 0.4 + y, tz);
     }
-    const tower = new THREE.Mesh(new THREE.PlaneGeometry(2.6, th * 0.86), new THREE.MeshBasicMaterial({
-      map: createSignTexture(item.text, pal.bg, pal.text, pal.border, true, { subText: item.sub, innerBorder: pal.inner }),
-      side: THREE.DoubleSide, toneMapped: false }));
-    tower.position.set(tx - side * 0.95, fh + 0.4 + th * 0.52, tz);
-    fg.add(tower);
+    // 鉄塔の看板は電球で縁取った電飾看板
+    addSignModel(signParts, 'marquee', {
+      w: 2.6, h: th * 0.86, x: tx - side * 0.95, y: fh + 0.4 + th * 0.52, z: tz,
+      face: new THREE.MeshBasicMaterial({
+        map: createSignTexture(item.text, pal.bg, pal.text, pal.border, true, { subText: item.sub, innerBorder: pal.inner }),
+        side: THREE.DoubleSide, toneMapped: false }),
+      frame: sharedMat.silverMetal, bulb: signLampMats(ctx).bulb
+    });
     roofSignLight = { x: tx, y: fh + 0.4 + th * 0.5, color: pal.border };
   }
   if (s === 0 || s === 2) addFacadeRelief(concGeos, steelGeos, fw, fd, fh, side, i);
@@ -234,12 +257,16 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
     subText: signItem1.sub,
     innerBorder: pal1.inner
   });
-  const signMesh1 = new THREE.Mesh(
-    new THREE.PlaneGeometry(signW1, signH1),
-    new THREE.MeshBasicMaterial({ map: sTex1, side: THREE.DoubleSide, toneMapped: false })
-  );
-  signMesh1.position.set(signPosX, signY1, signZ1);
-  if (hasWallSign) fg.add(signMesh1);
+  // 袖看板は板1枚ではなく、立体の看板のモデル（内照の箱・ネオン管・電飾・文字ごとの箱）から選ぶ
+  const kind1 = SIGN_MODELS[(bSeed + i * 3) % SIGN_MODELS.length];
+  if (hasWallSign) {
+    addSignModel(signParts, kind1, {
+      w: signW1, h: signH1, x: signPosX, y: signY1, z: signZ1,
+      face: new THREE.MeshBasicMaterial({ map: sTex1, side: THREE.DoubleSide, toneMapped: false }),
+      frame: signFrame(kind1), neon: tubeMat(ctx, pal1.border), bulb: signLampMats(ctx).bulb,
+      chars: Array.from(signItem1.text).length, sub: signItem1.sub, wallSide: side
+    });
+  }
 
   let secondSign = null;
   // 一部のビル（約40%）には、2連の段違い袖看板を配置！（新宿のリアルな雑居ビル感）
@@ -261,14 +288,17 @@ export function buildCommercialBuilding(ctx, { i, s, side, z }) {
       subText: signItem2.sub,
       innerBorder: pal2.inner
     });
-    const signMesh2 = new THREE.Mesh(
-      new THREE.PlaneGeometry(signW2, signH2),
-      new THREE.MeshBasicMaterial({ map: sTex2, side: THREE.DoubleSide, toneMapped: false })
-    );
-    signMesh2.position.set(signPosX, signY2, signZ2);
-    fg.add(signMesh2);
+    const kind2 = SIGN_MODELS[(bSeed + i * 3 + 2) % SIGN_MODELS.length];
+    addSignModel(signParts, kind2, {
+      w: signW2, h: signH2, x: signPosX, y: signY2, z: signZ2,
+      face: new THREE.MeshBasicMaterial({ map: sTex2, side: THREE.DoubleSide, toneMapped: false }),
+      frame: signFrame(kind2), neon: tubeMat(ctx, pal2.border), bulb: signLampMats(ctx).bulb,
+      chars: Array.from(signItem2.text).length, sub: signItem2.sub, wallSide: side
+    });
     secondSign = { y: signY2, z: signZ2, color: pal2.border };
   }
+
+  flushSignParts(signParts, fg);
 
   // 5. コンクリートとスチールの部品を材質ごとに結合
   const mergedConc = mergeGeos(concGeos);

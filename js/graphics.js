@@ -9,8 +9,7 @@ import {
   VignetteEffect,
   ToneMappingEffect,
   ToneMappingMode,
-  SMAAEffect,
-  SMAAPreset
+  FXAAEffect
 } from 'postprocessing';
 import { CONFIG, MOODS, isMobileDevice } from './config.js';
 import { mobileRendering, readQuality, saveQuality } from './rendering/profile.js';
@@ -34,9 +33,16 @@ function mobileLimits() {
     window.devicePixelRatio || 1, Math.min(renderer.capabilities.maxTextureSize, renderer.getContext().getParameter(renderer.getContext().MAX_RENDERBUFFER_SIZE)));
 }
 const qualityController = mobileRendering ? new AdaptiveResolution(mobileLimits()) : null;
+// PC も重いときだけ描画倍率を下げる（上限 MAX_DPR → 1.0 まで 0.25 刻み。判定はスマホと同じ rAF の実間隔）。
+// 後処理（色収差・トーンマップ・フィルム感・FXAA）は画素数に比例するので、倍率を下げるのが一番効く。
+function desktopLimits() {
+  const max = Math.min(window.devicePixelRatio || 1, CONFIG.MAX_DPR);
+  return { max, min: Math.min(1, max), initial: max };
+}
+const desktopController = mobileRendering ? null : new AdaptiveResolution(desktopLimits());
 export const mobileRendererEnabled = mobileRendering;
 document.body.classList.toggle('mobile-renderer', mobileRendering);
-renderer.setPixelRatio(mobileRendering ? qualityController.ratio : Math.min(window.devicePixelRatio || 1, CONFIG.MAX_DPR));
+renderer.setPixelRatio(mobileRendering ? qualityController.ratio : desktopController.ratio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -67,7 +73,7 @@ const initAspect = window.innerWidth / window.innerHeight;
 export const camera = new THREE.PerspectiveCamera(computeOptimalFov(initAspect), initAspect, 0.2, 900);
 camera.position.set(-6.9, 2.4, 11.2);
 
-// ポストプロセス（SMAA + Chromatic Aberration + Vignette + ACES + フィルム感）
+// ポストプロセス（Chromatic Aberration + Vignette + ACES + フィルム感 → FXAA）
 export let composer = null;
 export let chromaEffect = null;
 export let usePostProcessing = false;
@@ -98,15 +104,15 @@ if (mobileRendering) {
   const vignetteEffect = new VignetteEffect({ darkness: 0.36, offset: 0.32 });
   const toneMappingEffect = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
 
-  // ChromaticAberration と SMAA はどちらも畳み込み系エフェクトで同一 EffectPass に結合できない
+  // ChromaticAberration と FXAA はどちらも畳み込み系エフェクトで同一 EffectPass に結合できない
   // （結合すると例外で全ポストプロセスがフォールバックしていた）。トーンマップ後のLDR画像に
-  // 対して SMAA を別パスで掛けることで、エッジ検出も安定する。
+  // 対して FXAA を別パスで掛ける。SMAA（3段＋コピー）は GPU の約半分を使っていたので FXAA（1段）にした。
   // フィルム感（粒子・走査線）はトーンマップ後の色に掛ける。畳み込みではないので同じパスに入る。
   filmEffect = new FilmGrainEffect();
   composer.addPass(new EffectPass(camera, chromaEffect, vignetteEffect, toneMappingEffect, filmEffect));
-  // モバイル・Androidでは重いSMAAエッジ検出パスをスキップして60FPSを維持
+  // モバイル・Androidではアンチエイリアスのパスを省いて60FPSを維持
   if (!isMobileDevice) {
-    composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.HIGH })));
+    composer.addPass(new EffectPass(camera, new FXAAEffect()));
   }
   usePostProcessing = true;
   renderer.toneMapping = THREE.NoToneMapping;
@@ -142,7 +148,15 @@ export function setRenderQuality(mode) {
   resizeGraphics();
 }
 export function updateRenderQuality(now, active) {
-  if (!mobileRendering || qualityMode !== 'auto') return;
+  if (desktopController) {
+    if (desktopController.sample(now, active && !document.hidden)) {
+      renderer.setPixelRatio(desktopController.ratio);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      if (composer) composer.setSize(window.innerWidth, window.innerHeight);
+    }
+    return;
+  }
+  if (qualityMode !== 'auto') return;
   if (qualityController.sample(now, active && !document.hidden)) {
     renderer.setPixelRatio(qualityController.ratio);
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -417,7 +431,8 @@ function resizeGraphics() {
   camera.aspect = aspect;
   camera.updateProjectionMatrix();
   if (mobileRendering) qualityController.configure(mobileLimits(), qualityMode === 'auto' ? qualityController.ratio : undefined);
-  renderer.setPixelRatio(mobileRendering ? qualityController.ratio : Math.min(window.devicePixelRatio || 1, CONFIG.MAX_DPR));
+  else desktopController.configure(desktopLimits(), desktopController.ratio);
+  renderer.setPixelRatio(mobileRendering ? qualityController.ratio : desktopController.ratio);
   renderer.setSize(w, h);
   if (composer) composer.setSize(w, h);
   resizeMobileTarget();

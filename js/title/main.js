@@ -2,6 +2,7 @@
 // 状態: boot → attract（PRESS START）→ menu ⇄ area / photo → launch（本編へ）
 import { AREAS, ON_AIR } from './areas.js';
 import { TitleAudio } from './audio.js';
+import { initPerfMeter, setPerfMeter, isPerfMeterOn, tickPerfMeter, resetPerfMeter } from '../perfMeter.js';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body;
@@ -189,6 +190,8 @@ function flash(strength, hold = false) {
 
 window.addEventListener('keydown', (e) => {
   const k = e.key;
+  // 性能表示（走行画面と同じ P キー・保存も共通）
+  if ((k === 'p' || k === 'P') && !e.repeat && scene) { setPerfMeter(!isPerfMeterOn()); return; }
   if (state === 'attract') {
     if (k === 'Enter' || k === ' ') { e.preventDefault(); pressStart(); }
     return;
@@ -268,6 +271,7 @@ async function boot() {
     const dt = (now - last) / 1000;
     last = now;
     if (scene) scene.update(dt);
+    tickPerfMeter(now);
     updateHud(now);
     requestAnimationFrame(loop);
   };
@@ -276,6 +280,8 @@ async function boot() {
     scene = new TitleScene($('title-canvas'), AREAS[areaIndex]);
     await scene.loadAssets();
     scene.update(0.016);
+    initPerfMeter(scene.renderer);
+    resetPerfMeter();
   } catch (err) {
     // 3Dが使えない環境でもメニューは動かす（背景はCSSのグラデーション）
     console.error('Title scene failed:', err);

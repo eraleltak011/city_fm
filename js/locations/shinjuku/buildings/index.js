@@ -16,9 +16,10 @@ const bOffsets = [-32, -11, 11, 32];
 
 // 1つの区画（スロット × 左右）に外観違いを2通り（look 0 / 1）作り、輪を回るたびに見せる方を選ぶ。
 //   look 0 は基本の並び。look 1 は形の番号をずらし、工事現場・小公園・ガソリンスタンドの「抜け」を混ぜる。
+//   コンビニ・ファミレスは手前が駐車場の低い建物なので、抜けと同じく奥のオフィスを立てない。
 const LOOK1_STYLES = ['commercial', 'commercial', 'commercial', 'commercial', 'commercial', 'commercial',
-  'low-shop', 'apartment', 'parking', 'construction', 'pocket-park', 'gas-station', 'gap'];
-const OPEN_LOTS = new Set(['gap', 'parking', 'pocket-park', 'gas-station']);
+  'low-shop', 'apartment', 'parking', 'construction', 'pocket-park', 'gas-station', 'gap', 'convenience', 'family-restaurant'];
+const OPEN_LOTS = new Set(['gap', 'parking', 'pocket-park', 'gas-station', 'convenience', 'family-restaurant']);
 // 西新宿でも出してよい（オフィス街に合う）手前の区画
 const WEST_OK = new Set(['pocket-park', 'construction']);
 // slotId → [look0, look1] の { front: 手前の種類, hasOffice }

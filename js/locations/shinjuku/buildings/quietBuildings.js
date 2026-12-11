@@ -1,8 +1,103 @@
-// ネオンに頼らない、低層店舗・住居・駐車場。全スロットで材質を共有する。
+// ネオンに頼らない、低層店舗・住居・駐車場・コンビニ・ファミレス。全スロットで材質を共有する。
+//   コンビニ（ツキマート）・ファミレス（ローズマリー）は架空の店。光る面は1枚の板（MeshBasic）で、
+//   店内の明るさ・看板の絵はキャンバスに描く。
 import * as THREE from 'three';
 import { addBoxToGeoList, mergeGeos, createSignTexture } from '../../../materials.js';
 import { markDetail } from '../mobileLod.js';
 import { addParkedCar } from '../../../vehicleParts.js';
+
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+const MART_STRIPES = ['#ff8a1c', '#2fa84f', '#e0322a'];
+// コンビニの店内：白い天井の照明列、色とりどりの棚、窓ぎわの雑誌棚、サッシの縦桟
+function martInterior(g, w, h) {
+  g.fillStyle = '#f4f8fb'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#ffffff'; for (let x = 10; x < w; x += 64) g.fillRect(x, 6, 44, 8);
+  g.fillStyle = '#dfe6ec'; g.fillRect(0, 20, w, 4);
+  const goods = ['#e8452c', '#f6c431', '#2f7fd8', '#33a35a', '#f08a2a', '#b84bd0', '#ffffff', '#ff6f9a'];
+  for (let row = 0; row < 4; row++) {
+    const y = 34 + row * 20;
+    g.fillStyle = '#c9d2da'; g.fillRect(0, y + 14, w, 3);
+    for (let x = 4, k = row; x < w - 6; x += 7 + (k % 3), k++) {
+      g.fillStyle = goods[(k * 5 + row) % goods.length];
+      g.fillRect(x, y + 2 + (k % 2), 5, 12 - (k % 2));
+    }
+  }
+  // 窓ぎわの雑誌棚（表紙の色）と、レジ
+  g.fillStyle = '#9aa6b0'; g.fillRect(0, 118, w, 10);
+  for (let x = 2, k = 0; x < w * 0.6; x += 9, k++) { g.fillStyle = goods[(k * 3) % goods.length]; g.fillRect(x, 106, 7, 13); }
+  g.fillStyle = '#7d8a96'; g.fillRect(w * 0.7, 100, w * 0.18, 28);
+  g.fillStyle = '#2b3440'; g.fillRect(w * 0.74, 92, 16, 9);
+  // サッシの縦桟と下の腰
+  g.fillStyle = '#4c5866'; for (let x = 0; x <= w; x += w / 6) g.fillRect(x - 2, 0, 4, h);
+  g.fillRect(0, h - 8, w, 8);
+}
+function martBand(g, w, h) {
+  g.fillStyle = '#fbfbf6'; g.fillRect(0, 0, w, h);
+  MART_STRIPES.forEach((c, k) => { g.fillStyle = c; g.fillRect(0, 10 + k * 12, w, 9); });
+  g.fillStyle = '#1d2a3a'; g.textBaseline = 'middle';
+  g.font = '900 30px "Orbitron", "Inter", sans-serif'; g.textAlign = 'left';
+  for (let x = 40; x < w; x += 520) {
+    g.fillText('TSUKI MART', x, 72);
+    g.fillStyle = '#e0322a'; g.font = '800 22px "Inter", sans-serif'; g.fillText('24H  OPEN', x + 250, 72);
+    g.fillStyle = '#1d2a3a'; g.font = '900 30px "Orbitron", "Inter", sans-serif';
+  }
+}
+function martPole(g, w, h) {
+  g.fillStyle = '#fbfbf6'; g.fillRect(0, 0, w, h);
+  MART_STRIPES.forEach((c, k) => { g.fillStyle = c; g.fillRect(0, 14 + k * 16, w, 12); });
+  // 三日月のマーク
+  g.fillStyle = '#f6b72c'; g.beginPath(); g.arc(w / 2, 124, 34, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#fbfbf6'; g.beginPath(); g.arc(w / 2 + 16, 114, 30, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#1d2a3a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '900 30px "Orbitron", "Inter", sans-serif'; g.fillText('TSUKI', w / 2, 188);
+  g.fillText('MART', w / 2, 222);
+  g.strokeStyle = '#1d2a3a'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+}
+// ファミレスの窓：暖色の店内、ペンダント照明、ボックス席の背もたれ、人の影
+function familyWindow(g, w, h) {
+  const grad = g.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, '#ffcf8a'); grad.addColorStop(0.55, '#f2a85c'); grad.addColorStop(1, '#8a4a2a');
+  g.fillStyle = grad; g.fillRect(0, 0, w, h);
+  for (let x = 24; x < w; x += 48) {
+    g.fillStyle = '#5a3018'; g.fillRect(x - 1, 0, 2, 20);
+    g.fillStyle = '#fff1c8'; g.beginPath(); g.ellipse(x, 24, 10, 6, 0, 0, Math.PI * 2); g.fill();
+  }
+  for (let x = 0, k = 0; x < w; x += 48, k++) {
+    g.fillStyle = '#7a1f22'; g.fillRect(x + 4, 62, 40, 40);
+    g.fillStyle = '#5e1518'; g.fillRect(x + 4, 62, 40, 6);
+    if (k % 3 !== 1) { // 席の人の影（頭と肩）
+      g.fillStyle = 'rgba(40,18,10,0.85)';
+      g.beginPath(); g.arc(x + 18 + (k % 2) * 10, 58, 7, 0, Math.PI * 2); g.fill();
+      g.fillRect(x + 9 + (k % 2) * 10, 64, 18, 20);
+    }
+    g.fillStyle = '#f7efe0'; g.fillRect(x + 2, 84, 44, 5);
+  }
+  g.fillStyle = '#3a2a22'; for (let x = 0; x <= w; x += 96) g.fillRect(x - 2, 0, 4, h);
+  g.fillRect(0, 0, w, 4); g.fillRect(0, h - 4, w, 4);
+}
+function familySign(g, w, h) {
+  g.fillStyle = '#20140e'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#fff6e4';
+  g.beginPath(); g.ellipse(w / 2, h * 0.42, w * 0.46, h * 0.36, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#c8372c'; g.lineWidth = 8; g.stroke();
+  g.fillStyle = '#c8372c'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 'italic 900 54px "Mr Dafoe", "Georgia", serif'; g.fillText('Rosemary', w / 2, h * 0.4);
+  g.fillStyle = '#7a4a1e'; g.font = '700 16px "Noto Sans JP", sans-serif'; g.fillText('ファミリーレストラン', w / 2, h * 0.62);
+  g.fillStyle = '#ffcf5a'; g.font = '900 22px "Orbitron", "Inter", sans-serif'; g.fillText('24H  OPEN', w / 2, h * 0.9);
+}
+function lotGlowTex(g, w, h) {
+  const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+  r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.5, 'rgba(255,255,255,0.4)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, w, h);
+}
 
 export function createQuietBuildingPalette() {
   const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.82, ...extra });
@@ -21,7 +116,16 @@ export function createQuietBuildingPalette() {
     warnLight: new THREE.MeshBasicMaterial({ color: 0xff3020, toneMapped: false }),
     lamp: new THREE.MeshBasicMaterial({ color: 0xfff1d0, toneMapped: false }),
     vending: new THREE.MeshBasicMaterial({ color: 0xdff2ff, toneMapped: false }),
-    gasSign: new THREE.MeshBasicMaterial({ map: createSignTexture('GAS 24H', '#0b2a4a', '#ffffff', '#ff6a00', false), toneMapped: false })
+    gasSign: new THREE.MeshBasicMaterial({ map: createSignTexture('GAS 24H', '#0b2a4a', '#ffffff', '#ff6a00', false), toneMapped: false }),
+    // コンビニ・ファミレス
+    martWall: mat(0xe6e4dc), familyWall: mat(0xd6c09c), familyRoof: mat(0x7a2c20, { roughness: 0.7 }),
+    martFront: new THREE.MeshBasicMaterial({ map: canvasTex(512, 128, martInterior), color: new THREE.Color(1.35, 1.35, 1.35), toneMapped: false }),
+    martBand: new THREE.MeshBasicMaterial({ map: canvasTex(1024, 96, martBand), color: new THREE.Color(1.15, 1.15, 1.15), toneMapped: false }),
+    martPole: new THREE.MeshBasicMaterial({ map: canvasTex(192, 256, martPole), color: new THREE.Color(1.2, 1.2, 1.2), toneMapped: false }),
+    familyWindow: new THREE.MeshBasicMaterial({ map: canvasTex(576, 112, familyWindow), color: new THREE.Color(1.2, 1.15, 1.1), toneMapped: false }),
+    familySign: new THREE.MeshBasicMaterial({ map: canvasTex(320, 192, familySign), color: new THREE.Color(1.2, 1.2, 1.2), toneMapped: false }),
+    lotGlow: new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, lotGlowTex), color: new THREE.Color(0.5, 0.52, 0.5),
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })
   };
 }
 
@@ -33,8 +137,70 @@ export function buildQuietBuilding(ctx, { i, side, z, style }, palette) {
     (lists[key] ||= []);
     addBoxToGeoList(lists[key], w, h, d, x, y, zz, rx, ry, rz);
   };
+  // 光る板（材質ごとにまとめて結合）。ry：板の正面（+z）を向ける角度
+  const plane = (key, w, h, x, y, zz, ry = 0) => {
+    (lists[key] ||= []).push(new THREE.PlaneGeometry(w, h).rotateY(ry).translate(x, y, zz));
+  };
   const roadFace = -side;
-  if (style === 'low-shop') {
+  const faceRoad = roadFace * Math.PI / 2; // 板の正面を車道へ
+  if (style === 'convenience') {
+    // コンビニ：奥に平屋の店、手前に3台分の駐車場。白い店内が全面ガラスから漏れ、三色の帯と柱看板。
+    const fx = roadFace * 1; // 店の正面の x
+    box('martWall', 8, 4.3, 13, side * 3, 2.15, 0);
+    box('roof', 8.3, 0.35, 13.3, side * 3, 4.45, 0);
+    box('metal', 1.2, 0.12, 13.2, roadFace * 1.5, 3.05, 0); // 庇
+    plane('martFront', 12.2, 2.7, fx + roadFace * 0.03, 1.5, 0, faceRoad);
+    plane('martBand', 13, 1.15, fx + roadFace * 0.04, 3.65, 0, faceRoad);
+    // 手前（走ってくる車の側）の妻面にも帯と窓
+    plane('martBand', 8, 1.15, side * 3, 3.65, 6.54, 0);
+    plane('martFront', 4.2, 2.2, side * 3 + roadFace * 1.4, 1.5, 6.54, 0);
+    box('doorGlass', 0.1, 2.4, 1.8, fx + roadFace * 0.06, 1.2, -4.2);
+    // 駐車場（白線・車止め）と、店の明かりが落ちる地面
+    box('asphalt', 6, 0.1, 15, roadFace * 4, 0.06, 0);
+    for (const zz of [-5.4, -1.8, 1.8, 5.4]) box('marking', 5, 0.02, 0.12, roadFace * 4.2, 0.12, zz);
+    for (const zz of [-3.6, 0, 3.6]) box('concrete', 0.25, 0.14, 1.4, roadFace * 1.9, 0.14, zz);
+    (lists.lotGlow ||= []).push(new THREE.PlaneGeometry(6.5, 14).rotateX(-Math.PI / 2).translate(roadFace * 3.6, 0.13, 0));
+    const roles = { paint: 'car', glass: 'doorGlass', dark: 'asphalt', chrome: 'metal', lens: 'marking', tail: 'brick' };
+    const push = (role, geo) => (lists[roles[role]] ||= []).push(geo);
+    addParkedCar(push, roadFace * 4.3, i % 2 ? -3.6 : 3.6, side > 0 ? -Math.PI / 2 : Math.PI / 2, (i * 3) % 4);
+    // 屋上の室外機・柱看板（両面）
+    for (const zz of [-3, 2]) box('concrete', 1.4, 0.9, 1.0, side * 4.5, 5.05, zz);
+    box('metal', 0.3, 6.2, 0.3, roadFace * 6.4, 3.1, -6.6);
+    box('metal', 2.5, 3.2, 0.3, roadFace * 6.4, 7.6, -6.6);
+    plane('martPole', 2.4, 3.1, roadFace * 6.4, 7.6, -6.6 + 0.16, 0);
+    plane('martPole', 2.4, 3.1, roadFace * 6.4, 7.6, -6.6 - 0.16, Math.PI);
+  } else if (style === 'family-restaurant') {
+    // ファミレス：1階はピロティの駐車場、2階が暖色の客席の窓、赤茶の腰折れ屋根、高い柱看板。
+    const cx = side * 1.2, fy = 3.4;
+    const front = cx + roadFace * 5; // 客席の正面
+    box('asphalt', 14, 0.1, 15, 0, 0.06, 0);
+    for (const zz of [-6, -3, 0, 3, 6]) box('concrete', 0.5, fy, 0.5, front - roadFace * 0.4, fy / 2, zz);
+    for (const zz of [-6, 0, 6]) box('concrete', 0.5, fy, 0.5, cx + side * 4.6, fy / 2, zz);
+    box('concrete', 10.4, 0.45, 13.4, cx, fy, 0);
+    box('familyWall', 10, 3.2, 13, cx, fy + 1.8, 0);
+    plane('familyWindow', 12.4, 2.0, front + roadFace * 0.03, fy + 1.75, 0, faceRoad);
+    plane('familyWindow', 8.6, 2.0, cx, fy + 1.75, 6.54, 0);
+    // 腰折れ屋根（車道側と手前の妻側）と平らな頂部
+    const ry = fy + 4.15;
+    box('familyRoof', 0.3, 1.9, 13.8, front + roadFace * 0.35, ry, 0, 0, 0, side * 0.55);
+    box('familyRoof', 10.8, 1.9, 0.3, cx, ry, 6.85, -0.55);
+    box('roof', 9.2, 0.3, 12.2, cx, ry + 0.75, 0);
+    // ピロティの下の照明と、止まっている車
+    for (const zz of [-4.5, 0, 4.5]) box('lamp', 1.6, 0.05, 0.3, cx, fy - 0.25, zz);
+    (lists.lotGlow ||= []).push(new THREE.PlaneGeometry(10, 14).rotateX(-Math.PI / 2).translate(cx, 0.13, 0));
+    const roles = { paint: 'car', glass: 'doorGlass', dark: 'asphalt', chrome: 'metal', lens: 'marking', tail: 'brick' };
+    const push = (role, geo) => (lists[roles[role]] ||= []).push(geo);
+    addParkedCar(push, cx, -3, side > 0 ? -Math.PI / 2 : Math.PI / 2, i % 4);
+    if (i % 2) addParkedCar(push, cx, 3, side > 0 ? -Math.PI / 2 : Math.PI / 2, (i + 2) % 4);
+    // 外階段（奥の妻側から2階へ）
+    for (let k = 0; k < 10; k++) box('concrete', 1.3, 0.2, 0.5, front + side * (0.6 + k * 0.42), 0.17 + k * 0.34, 7.3);
+    box('metal', 4.4, 0.06, 0.06, front + side * 2.5, fy * 0.55 + 0.9, 7.6, 0, 0, side * 0.68);
+    // 柱看板（両面）
+    box('metal', 0.4, 8.5, 0.4, roadFace * 6.3, 4.25, -6.6);
+    box('metal', 3.9, 2.4, 0.3, roadFace * 6.3, 9.6, -6.6);
+    plane('familySign', 3.8, 2.3, roadFace * 6.3, 9.6, -6.6 + 0.16, 0);
+    plane('familySign', 3.8, 2.3, roadFace * 6.3, 9.6, -6.6 - 0.16, Math.PI);
+  } else if (style === 'low-shop') {
     // 異なる高さの隣接する店。薄い庇と縦格子、落ち着いた外壁。
     const h1 = 6.6 + (i % 2) * 1.2, h2 = 4.6 + (i % 3) * 0.45;
     box('cream', 13, h1, 6.5, 0, h1 / 2, -3.5);
@@ -225,7 +391,8 @@ export function buildQuietBuilding(ctx, { i, side, z, style }, palette) {
   }
   // 建物本体と駐車場は遠距離でも残し、小物だけLOD対象にする。
   markDetail(group, [palette.cream, palette.brick, palette.plaster, palette.concrete, palette.asphalt, palette.glass,
-    palette.crane, palette.fence, palette.lamp, palette.foliage]);
+    palette.crane, palette.fence, palette.lamp, palette.foliage, palette.martWall, palette.martFront, palette.martBand,
+    palette.martPole, palette.familyWall, palette.familyRoof, palette.familyWindow, palette.familySign, palette.roof]);
   group.position.set(side * 25, 0, z);
   group.userData.commercial = true;
   group.userData.streetKind = style;

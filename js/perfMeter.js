@@ -1,10 +1,11 @@
 // 性能表示（画面左上の小さな表）
 //   1秒ごとに FPS・フレーム時間（平均／最悪）・引っかかり（33ms超）の回数・描画コール・三角形、
 //   GPU に載っている形状・テクスチャの数、JS のメモリ（Chrome のみ）を出す。
-//   切替は設定シートの「性能表示」・P キー・URL の ?fps。選んだ状態は保存する。
+//   切替は設定シートの「性能表示」・P キー・URL の ?fps。初期状態は ON、選んだ状態は保存する。
 //   描画コール・三角形はルームミラー・後処理を含む1フレーム分の合計（表示中は renderer.info の自動リセットを止め、
 //   ここで毎フレーム手で戻す）。毎フレームは数を足すだけ（文字列を作るのは1秒に1回）。
-const STORAGE_KEY = 'citypop.perfMeter';
+// 初期状態を ON にしたときに鍵を変えた（前の鍵に残った OFF を引き継がない）
+const STORAGE_KEY = 'citypop.perfMeter.v2';
 
 let badge = null;
 let target = null; // renderer
@@ -14,7 +15,7 @@ let windowStart = 0, lastNow = 0;
 const listeners = [];
 
 function readSaved() {
-  try { return localStorage.getItem(STORAGE_KEY) === '1'; } catch { return false; }
+  try { return localStorage.getItem(STORAGE_KEY) !== '0'; } catch { return true; }
 }
 
 export function initPerfMeter(renderer) {
