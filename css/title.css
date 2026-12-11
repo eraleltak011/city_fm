@@ -457,3 +457,14 @@ body.is-ready .ts-ticker { opacity: 1; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .ts-logo > *, .ts-press, .ts-chip, .ts-ticker { opacity: 1 !important; transform: none !important; }
 }
+
+/* ---------- 性能表示（P キー・?fps。走行画面の css/hud.css と同じ見た目） ---------- */
+.perf-badge {
+  position: fixed; z-index: 60; left: 12px; top: calc(max(10px, env(safe-area-inset-top)) + 58px);
+  margin: 0; padding: 6px 9px; border-radius: 8px; pointer-events: none;
+  background: rgba(6, 4, 16, 0.72); border: 1px solid rgba(56, 232, 255, 0.35);
+  font: 600 11px/1.45 ui-monospace, 'SFMono-Regular', Menlo, monospace; color: #9ff3ff;
+  white-space: pre; font-variant-numeric: tabular-nums;
+}
+.perf-badge.perf-bad { color: #ffd27a; border-color: rgba(255, 180, 90, 0.5); }
+.perf-badge[hidden] { display: none; }

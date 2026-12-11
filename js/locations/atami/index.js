@@ -219,8 +219,9 @@ function buildAtami() {
 const ATAMI_TOWN_KEYS = new Set(['station', 'port', 'beach']);
 function buildAtamiStreetLife(group) {
   return buildStreetLife({ group }, [
-    { x: 13.0, boardX: 10.7, y: 0.2, side: 1, seed: 9,
-      allow: lap => ATAMI_TOWN_KEYS.has(ATAMI_SECTIONS[atamiCourse.sectionIndexAt(lap)].key) }
+    { x: 13.0, boardX: 13.2, y: 0.2, side: 1, seed: 9,
+      allow: lap => ATAMI_TOWN_KEYS.has(ATAMI_SECTIONS[atamiCourse.sectionIndexAt(lap)].key),
+      boards: () => true }
   ]);
 }
 

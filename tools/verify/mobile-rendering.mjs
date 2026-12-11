@@ -99,7 +99,7 @@ async function loadGraphics({ mobile = true, search = '', hdr = true, complete =
   }
   const three = { ...THREE, WebGLRenderer: Renderer, PMREMGenerator: PMREM };
   const pp = { EffectComposer: Composer, RenderPass: Effect, EffectPass: Effect, ChromaticAberrationEffect: Effect,
-    VignetteEffect: Effect, ToneMappingEffect: Effect, ToneMappingMode: { ACES_FILMIC: 1 }, SMAAEffect: Effect, SMAAPreset: { HIGH: 1 },
+    VignetteEffect: Effect, ToneMappingEffect: Effect, ToneMappingMode: { ACES_FILMIC: 1 }, SMAAEffect: Effect, SMAAPreset: { HIGH: 1 }, FXAAEffect: Effect,
     Effect, BlendFunction: { NORMAL: 1 } };
   const cache = new Map();
   function synthetic(name, exports) {
@@ -170,6 +170,15 @@ assert.equal(desktop.graphics.renderer.getPixelRatio(), 1.5);
 assert.equal(desktop.graphics.composer.passes.length, 3);
 desktop.graphics.renderFrame(1 / 60, 'none', false);
 assert.equal(desktop.calls[0].composer, 1 / 60);
+// PC も描画が間に合わないときだけ倍率を下げる（1.5 → 1.0 まで）
+{
+  let t = 0;
+  for (let i = 0; i < 600; i++) { t += 40; desktop.graphics.updateRenderQuality(t, true); }
+  const dropped = desktop.graphics.renderer.getPixelRatio();
+  assert.ok(dropped < 1.5 && dropped >= 1, `desktop ratio after slow frames: ${dropped}`);
+  for (let i = 0; i < 2000; i++) { t += 16.7; desktop.graphics.updateRenderQuality(t, true); }
+  assert.equal(desktop.graphics.renderer.getPixelRatio(), 1.5);
+}
 // 描画を繰り返しても、描画リストと共有素材を破棄しない。
 const cachedList = desktop.graphics.renderer.renderLists.get(desktop.graphics.scene, 0);
 const material = new THREE.MeshBasicMaterial(), geometry = new THREE.BoxGeometry();

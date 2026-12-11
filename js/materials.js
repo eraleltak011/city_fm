@@ -9,6 +9,7 @@ import { buildRooftopBillboard as buildRooftopBillboardWith } from './materials/
 export { mergeGeos, addBoxToGeoList, addCylinderToGeoList } from './materials/geometry.js';
 export { makeHDRNeonMat } from './materials/neon.js';
 export { createSignTexture } from './materials/signs.js';
+export { SIGN_MODELS, createSignParts, addSignModel, flushSignParts } from './materials/signModels.js';
 export { createBayshoreBuildingMaterial } from './materials/facades/bayshoreHotel.js';
 export { createOnsenHotelMaterial } from './materials/facades/onsenHotel.js';
 export { createShinjukuCommercialMaterial } from './materials/facades/shinjukuCommercial.js';

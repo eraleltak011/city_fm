@@ -1,6 +1,6 @@
 # スマホ用の描画経路
 
-PC は `graphics.js` の EffectComposer、スマホはここの経路で描く（`graphics.js` が選ぶ）。街・車・曲率は共有。
+PC は `graphics.js` の EffectComposer、スマホはここの経路で描く（`graphics.js` が選ぶ）。街・車・曲率は共有。`quality.js` の `AdaptiveResolution` は PC でも使う（描画が間に合わないときだけ倍率を MAX_DPR → 1.0 へ下げる）。
 
 - `mobile.js`: HDR のターゲット1枚にシーンを描き、出力1回で輪郭補正（FXAA 式）・ACES・色収差・周辺減光・フィルム粒子を掛ける。HDR のターゲットが作れなければ、標準レンダラーの ACES とネイティブ AA に戻す。
 - `quality.js`: 描画倍率と総画素数の上限、rAF の間隔からの自動調整（数秒のサンプルとクールダウン。ロード中・エリア切替・非表示・復帰直後は判定しない）。

@@ -1,5 +1,6 @@
 // 歩道ぞいの地上の明かり（全部の街で共用）
-//   光る自販機（2〜3台並び）・明かりの点いた置き看板・歩道に落ちる色の光だまり。
+//   光る自販機（2〜3台並び）・店先の木の立て看板（熱海の街なか・思い出横丁の前だけ）・歩道に落ちる色の光だまり。
+//   立て看板は店の前にしか置かない（列の boards(lapD) が true の区間だけ。車道ぎわには置かない）。
 //   街ごとに「列」（歩道の x・向き・置いてよい区間）を渡して buildStreetLife(ctx, lanes) で作り、
 //   毎フレーム updateStreetLife(parts, dz, lapD) で流す。列ごとに一定間隔のスロットを奥へ循環させ、
 //   奥へ送り返したときに周回位置（lapD - z）で置いてよいか（allow）を決め直す。
@@ -13,9 +14,11 @@ import { hash01 } from './variety.js';
 const SPAN = 480;
 const SPACING = 21;
 const FRONT = 40;
-const BOARD_WORDS = ['喫茶', 'BAR', 'スナック', 'らーめん', 'カラオケ', '居酒屋', 'COFFEE', 'ゲーム'];
-const BOARD_COLORS = [['#fff4d6', '#7a2e1a'], ['#101018', '#ff5fc1'], ['#ffe9f4', '#b0124f'], ['#fff1c4', '#c0261d'],
-  ['#0f1a3a', '#5fe0ff'], ['#fff7e0', '#1d3d7a'], ['#2a1a10', '#ffd27a'], ['#111122', '#7dff8e']];
+// 木の立て看板（板の色・文字の色・小さな添え書き）
+const BOARD_WORDS = [
+  ['御食事処', '#6b4528', '#fff3dc', '定食'], ['おでん', '#4a2e1c', '#ffe7b0', '熱燗'], ['甘味処', '#7a5530', '#2a1408', 'あんみつ'],
+  ['干物', '#5c3c22', '#ffffff', '直売'], ['やきとり', '#3e2616', '#ffd9a0', '炭火'], ['純喫茶', '#6e4a2c', '#fff0d0', '珈琲'],
+  ['温泉饅頭', '#5a3a20', '#fff7e6', '蒸したて'], ['地酒', '#352013', '#ffe2a8', '一献']];
 const MACHINE_COLORS = [0xd8dde6, 0xc4262e, 0x2456b8, 0xe9e4d8, 0x1f7a4c];
 const POOL_COLORS = [[1.0, 0.86, 0.62], [1.0, 0.5, 0.82], [0.55, 0.85, 1.0], [1.0, 0.95, 0.85]];
 
@@ -48,21 +51,38 @@ function vendingTexture() {
   return t;
 }
 
+// 板目の木に墨・白で縦書き。上に小さな屋根の影、下に添え書きの札。
 function boardAtlas() {
   const n = BOARD_WORDS.length;
   const c = document.createElement('canvas');
-  c.width = 128 * n; c.height = 192;
+  c.width = 96 * n; c.height = 256;
   const g = c.getContext('2d');
   for (let i = 0; i < n; i++) {
-    const [bg, fg] = BOARD_COLORS[i];
-    g.fillStyle = bg; g.fillRect(i * 128, 0, 128, 192);
-    g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(i * 128 + 8, 8, 112, 176);
-    g.fillStyle = fg;
-    const w = BOARD_WORDS[i];
-    g.font = `bold ${w.length > 4 ? 22 : 34}px sans-serif`;
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    if (/^[A-Z]+$/.test(w)) g.fillText(w, i * 128 + 64, 96);
-    else [...w].forEach((ch, k) => g.fillText(ch, i * 128 + 64, 96 + (k - (w.length - 1) / 2) * 36));
+    const [word, wood, ink, note] = BOARD_WORDS[i];
+    const x0 = i * 96;
+    g.fillStyle = wood; g.fillRect(x0, 0, 96, 256);
+    // 板目（縦の筋と節）
+    for (let k = 0; k < 14; k++) {
+      const gx = x0 + 4 + ((k * 37 + i * 11) % 88);
+      g.fillStyle = `rgba(0,0,0,${0.08 + ((k * 7) % 5) * 0.03})`;
+      g.fillRect(gx, 0, 1 + (k % 2), 256);
+    }
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    g.beginPath(); g.ellipse(x0 + 22 + (i * 13) % 50, 60 + (i * 41) % 140, 3, 6, 0, 0, Math.PI * 2); g.fill();
+    // 枠（濃い木）と上の影
+    g.strokeStyle = 'rgba(25,12,4,0.85)'; g.lineWidth = 8; g.strokeRect(x0 + 4, 4, 88, 248);
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x0 + 8, 8, 80, 10);
+    // 縦書き
+    g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const chars = [...word];
+    const size = chars.length > 3 ? 38 : 46;
+    g.font = `900 ${size}px "Noto Serif JP", "Hiragino Mincho ProN", serif`;
+    const top = 34, span = 166;
+    chars.forEach((ch, k) => g.fillText(ch, x0 + 48, top + (k + 0.5) * span / chars.length));
+    // 添え書きの札（赤地に白）
+    g.fillStyle = '#a3241a'; g.fillRect(x0 + 16, 208, 64, 34);
+    g.fillStyle = '#fff4e0'; g.font = `700 ${note.length > 3 ? 13 : 16}px "Noto Sans JP", sans-serif`;
+    g.fillText(note, x0 + 48, 226);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -83,8 +103,8 @@ function poolTexture() {
 
 /**
  * @param ctx { group }
- * @param lanes [{ x: 自販機を置く x（歩道の奥側）, boardX: 置き看板の x（車道寄り）, y: 歩道の天端, side: -1 左 / 1 右,
- *                 allow(lapD): その周回位置に置いてよいか, seed }]
+ * @param lanes [{ x: 自販機を置く x（歩道の奥側）, boardX: 立て看板の x（店先）, y: 歩道の天端, side: -1 左 / 1 右,
+ *                 allow(lapD): その周回位置に置いてよいか, boards(lapD): 立て看板を置く区間か（省略で置かない）, seed }]
  */
 export function buildStreetLife(ctx, lanes) {
   const perLane = Math.round(SPAN / SPACING);
@@ -96,16 +116,23 @@ export function buildStreetLife(ctx, lanes) {
   const fronts = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.8, 1.6),
     new THREE.MeshBasicMaterial({ map: vendingTexture(), color: new THREE.Color(1.25, 1.25, 1.25), toneMapped: false }), maxSlots * 3);
 
-  const boardGeo = new THREE.BoxGeometry(0.6, 0.95, 0.26);
-  boardGeo.translate(0, 0.62, 0);
+  // 立て看板：細長い板（正面だけ絵、側面と裏は板の縁の色）。地面から少し浮かせて脚の代わり
+  const boardGeo = new THREE.BoxGeometry(0.46, 1.25, 0.1);
+  boardGeo.translate(0, 0.8, 0);
+  {
+    const uv = boardGeo.attributes.uv;
+    // 面の順は +x, -x, +y, -y, +z, -z（各4頂点）。+z（正面）と -z（裏）以外は縁の色の1点を引く
+    for (let v = 0; v < 24; v++) if (v < 16 || v >= 20) uv.setXY(v, 0.03, 0.5);
+  }
   const tiles = new Float32Array(maxSlots);
   boardGeo.setAttribute('aTile', new THREE.InstancedBufferAttribute(tiles, 1));
-  const boardMat = new THREE.MeshBasicMaterial({ map: boardAtlas(), color: new THREE.Color(1.3, 1.3, 1.3), toneMapped: false });
+  // 木の看板は光らせない（店先の明かりで照らされた程度の明るさ）
+  const boardMat = new THREE.MeshBasicMaterial({ map: boardAtlas(), color: new THREE.Color(0.85, 0.8, 0.72) });
   boardMat.onBeforeCompile = (shader) => {
     shader.vertexShader = 'attribute float aTile;\n' + shader.vertexShader.replace('#include <uv_vertex>',
       `#include <uv_vertex>\n vMapUv.x = (vMapUv.x + aTile) / ${BOARD_WORDS.length}.0;`);
   };
-  boardMat.customProgramCacheKey = () => 'street_board_atlas';
+  boardMat.customProgramCacheKey = () => 'street_board_wood';
   const boards = new THREE.InstancedMesh(boardGeo, boardMat, maxSlots);
 
   const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -164,7 +191,10 @@ export function updateStreetLife(parts, dz, lapD) {
     s.z += dz;
     let recheck = !parts.primed;
     if (s.z > FRONT) { s.z -= SPAN; recheck = true; }
-    if (recheck) s.shown = s.kind !== 0 && s.lane.allow(lapD - s.z);
+    if (recheck) {
+      const lap = lapD - s.z;
+      s.shown = s.kind !== 0 && s.lane.allow(lap) && (s.kind !== 2 || (s.lane.boards ? s.lane.boards(lap) : false));
+    }
     const side = s.lane.side;
     for (let k = 0; k < 3; k++) {
       const idx = i * 3 + k;
@@ -181,7 +211,8 @@ export function updateStreetLife(parts, dz, lapD) {
       fronts.setMatrixAt(idx, _m.compose(_p, _q, _s));
     }
     if (s.shown && s.kind === 2) {
-      _q.setFromAxisAngle(_up, side * -0.35);
+      // 正面を手前（走ってくる車）へ向け、少し車道側へ振る
+      _q.setFromAxisAngle(_up, side * -0.45);
       _p.set(s.lane.boardX, s.lane.y, s.z);
       boards.setMatrixAt(i, _m.compose(_p, _q, _s.set(1, 1, 1)));
     } else boards.setMatrixAt(i, _hidden);
@@ -191,7 +222,7 @@ export function updateStreetLife(parts, dz, lapD) {
       _p.set(px, s.lane.y + 0.03, s.kind === 1 ? s.z - (s.count - 1) * 0.5 : s.z);
       pools.setMatrixAt(i, _m.compose(_p, _q, _s.set(s.kind === 1 ? 3.6 : 2.4, 1, s.kind === 1 ? 4.2 : 2.4)));
       const lv = s.kind === 1 ? 0.55 : 0.4;
-      const c = s.kind === 1 ? POOL_COLORS[3] : s.pool;
+      const c = s.kind === 1 ? POOL_COLORS[3] : POOL_COLORS[0];
       pools.setColorAt(i, _c.setRGB(c[0] * lv, c[1] * lv, c[2] * lv));
     } else pools.setMatrixAt(i, _hidden);
   }

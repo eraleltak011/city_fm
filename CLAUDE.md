@@ -21,7 +21,7 @@
 - `js/cities.js`: 4つの街（お台場・新宿・熱海・札幌）。持つのは表示中の街だけ。表示するときに `ensureCity` で組み立て、エリアを切り替えると前の街は `disposeCity` で捨てる（次に来たら作り直す）。捨てるのは、その街を作る間に作られた形状・材質・テクスチャ（three.js の `id` の範囲で見分ける）と、走行中に付け替える `warmMaterials`・`warmTextures`。共有の材質（`pools.js` など）と、three.js が最初の Sprite で作る全 Sprite 共通の形状は残す。各登録（路面の光・映り込み・窓の明かり・トンネル・曲率の除外 `setCityTeardown`）からも外す。作った直後に `main.js` が `setCitySetup` で登録した処理（建物の量感・曲率シェーダー・曲げない物の除外）を掛け、`sceneSettings.js` が今のムードを合わせ、エリア切替のロード画面の間にシェーダーの用意と下描き（`prewarmObjects`）を済ませる。`cities` には今ある街だけが入るので、ほかの街を直接 `cities.atami` のように参照しない。どの街も `group`・`update(dt, elapsed, dz, beatEnergy, now)` を持つ共通の形で返し、`main.js`・`sceneSettings.js` は `cities[state.location]` を通して扱う（街ごとの if 分岐を書かない）。
 - `js/config.js`: コース定数（コース長、日本規格レーン座標：0:走行車線, 1:ファストレーン, 2:対向追越, 3:対向走行、モバイル判定 `isMobileDevice`、MAX_DPR・雨パーティクル最適化）。
 - `js/state.js`: アプリケーション状態（巡航速度の初期値60km/h（速度スライダーで30〜240km/h）、初期俯瞰カメラ `aerial`、走行位置、天候、ビートエネルギー等、自車初期レーン0）。
-- `js/graphics.js`: Three.js レンダラー、カメラ（PC基準画角56°厳格維持＆スマホ適正広角化）、シーン、PostProcessing 初期化。PCの EffectComposer とスマホ用描画経路（`js/rendering/`）を選ぶ窓口で、サイズ変更・画質変更・毎フレーム描画もここを通す。`prewarmObjects` は隠れている物・画面外の物・付け替え用の材質も小さな画面へ1回描き、シェーダーとGPUへの転送をロード中に済ませる（1周目の引っかかり対策）。シーンの行列は自動更新を切り、`updateSceneMatrices` で1フレーム1回・非表示の一番上の物（他の街）を飛ばして更新する（`main.js` が描画の直前に呼ぶ）。環境マップ（`rebuildEnvironment`）：シーン全体は手描きの街。夜はもう1枚、実写の夜景HDRI（`assets/hdri/`、起動時に `loadEnvironmentAssets` で1回だけ読む）をムードの色で染めて手描きの街を加算で重ねた PMREM を作り、`js/reflections.js` に登録した光る材質だけに差す。昼と読み込み失敗時は手描きだけ。
+- `js/graphics.js`: Three.js レンダラー、カメラ（PC基準画角56°厳格維持＆スマホ適正広角化）、シーン、PostProcessing 初期化。PCの EffectComposer（色収差・周辺減光・ACES・フィルム感の1パス＋FXAA の1パス）とスマホ用描画経路（`js/rendering/`）を選ぶ窓口で、サイズ変更・画質変更・毎フレーム描画もここを通す。PCも描画が間に合わないときだけ描画倍率を MAX_DPR から 1.0 まで下げる（`quality.js` の `AdaptiveResolution` をスマホと共用、`updateRenderQuality`）。`prewarmObjects` は隠れている物・画面外の物・付け替え用の材質も小さな画面へ1回描き、シェーダーとGPUへの転送をロード中に済ませる（1周目の引っかかり対策）。シーンの行列は自動更新を切り、`updateSceneMatrices` で1フレーム1回・非表示の一番上の物（他の街）を飛ばして更新する（`main.js` が描画の直前に呼ぶ）。環境マップ（`rebuildEnvironment`）：シーン全体は手描きの街。夜はもう1枚、実写の夜景HDRI（`assets/hdri/`、起動時に `loadEnvironmentAssets` で1回だけ読む）をムードの色で染めて手描きの街を加算で重ねた PMREM を作り、`js/reflections.js` に登録した光る材質だけに差す。昼と読み込み失敗時は手描きだけ。
 - `js/reflections.js`: 夜景HDRIを映す材質の登録（`useCityReflections(material)`）。車の塗装・ガラス・メッキ、共有の暗いガラス・銀の金属、窓の材質（`applyFacadeMapping`）が登録する。路面・水面は登録しない（ネオンの照りの色を変えないため）。
 - `js/rendering/`: スマホ用の描画経路（`mobile.js`：HDRターゲット1枚＋出力処理、`quality.js`：描画倍率の自動調整、`profile.js`：端末判定・比較用URL・画質の保存）。詳しくは `js/rendering/README.md`。
 - `js/session.js`: 走行ループ（`CruiseLoop`：画面のrAFに追従し、停止・復帰中は時刻を進めない）と周回位置（`advanceCourse`）。長時間走行でも履歴を溜めない。
@@ -42,13 +42,13 @@
 - `js/roadGlow.js`: 路面の光。街灯の光だまりと、濡れた路面に縦へ伸びる映り込み（街灯・信号・新宿の袖看板・他車のテール／ヘッドライト）。部品側が `addRoadLight(obj, x, y, z, color, opts)` で登録し、全光源を InstancedMesh 2つ（描画コール2回）にまとめる。強さ・長さはムードの `roadGlow`（`config.js`）。
 - `js/events.js`: ランダムパトロールヘリ（サーチライト）、上空旅客機（点滅灯）、雨・雪パーティクル（花火システムは廃止）。
 - `js/radio.js`: リアルFMラジオストリーミング受信、Web Audio API Analyser 連動、イコライザー同期。
-- `js/perfMeter.js`: 性能表示（画面左上）。1秒ごとに FPS・平均／最悪のフレーム時間・引っかかり（33ms超）・描画コール・三角形（ルームミラー・後処理を含む1フレームの合計）・GPU の形状とテクスチャの数・JS のメモリ（Chrome のみ）。設定シートのドライブ「性能表示」・P キー・URL の `?fps` で切り替え、状態は保存する。
+- `js/perfMeter.js`: 性能表示（画面左上）。1秒ごとに FPS・平均／最悪のフレーム時間・引っかかり（33ms超）・描画コール・三角形（ルームミラー・後処理を含む1フレームの合計）・GPU の形状とテクスチャの数・JS のメモリ（Chrome のみ）。設定シートのドライブ「性能表示」・P キー・URL の `?fps` で切り替え、初期状態は ON、状態は保存する。タイトル画面（`index.html`）も P キー・`?fps` で同じ表示を出す（保存も共通）。
 - `js/filters.js`: 画面フィルターのプリセット一覧（ボタン・ショートカット・描画で共通。`swatch` は設定シートの色見本、`film` はフィルム感の強さ）。
 - `js/filmGrain.js`: 80年代のフィルム感（粒子のノイズ・ごく弱い走査線）。PCは後処理の EffectPass のトーンマップの後に `FilmGrainEffect`、スマホは出力シェーダーに同じ GLSL（スマホは粒子のみ）。CSS で走査線を描くフィルター（Tokyo '89・VHS・CRT）は走査線0、OFFは両方0。動きを減らす設定では粒子を止める。
 - `js/cockpit.js`: 運転席視点（右ハンドル車内リグ、角丸ハウジングのルームミラー（後方レンダーターゲット）、80sデジタルメーター（棒グラフのタコ・大きな速度・ギア・時計・ODO）、ダッシュのアンビエントライン、ステアリング、カーオーディオVFD、フロントガラスのシェードバンド＆雨粒）。カメラの子としてNDCレイアウトし、PC横長・スマホ縦長の両方に対応（縦長は画面下を HUD のドックが覆うので車内オーディオを置かない）。視野角 `cockpitFov` は景色の見え方を決めるので変えない。
 - `js/districtGrade.js`: 区間の演出。区間に入ったときの大きなタイトル（英字の区間名＋日本語名）と、区間ごとの空気の色（霧・キーライトへ少しだけ混ぜる。基準は `applyLocationAtmosphere` の最後に `captureGradeBase` で記録）。
 - `js/locations/variety.js`: 沿道の「繰り返し崩し」の共通処理（輪の何回目か `passIndex`、乱数なしの `hash01`）。
-- `js/locations/streetLife.js`: 歩道ぞいの地上の明かり（光る自販機・置き看板・歩道の光だまり）。街が列（x・向き・`allow(lapD)`）を渡して `buildStreetLife` / `updateStreetLife` で使う。
+- `js/locations/streetLife.js`: 歩道ぞいの地上の明かり（光る自販機・店先の木の立て看板・歩道の光だまり）。街が列（x・向き・`allow(lapD)`・立て看板を置く区間 `boards(lapD)`）を渡して `buildStreetLife` / `updateStreetLife` で使う。立て看板は熱海の街なかと思い出横丁の店先だけ（車道ぎわのネオンの置き看板はやめた）。
 - `js/sceneSettings.js`: ムード・画面フィルター・エリアの切替（`applyMood`・`applyFilter`・`applyLocation`）。エリアごとの空気感（霧・海・ライトの色）とエリア切替のロード演出もここ。
 - `js/controls.js`: UIのイベント登録。設定シートの開閉とタブ、時間帯・フィルターのボタン生成（`MOODS`・`FILTER_CONFIG` から）、Zenモード時のボタン完全不活性化、視点ドラッグ時の誤タップ防止 `dragging-camera`（`.hud-ui` 上ではドラッグを始めない）、速度スライダー、エリア切替、性能表示の切替、キーボード操作。
 
@@ -57,9 +57,10 @@
   - `pools.js`: 共有インスタンス（`sharedMat`, `aviationBeaconMat`, 沿道ビルの窓材質, `signalMats`, `rooftopChaseMats`, 屋上広告材質）を元の順に1回だけ生成。窓材質のテクスチャは材質ごとの固定シード（`seededRandom`）で描き、`Math.random` は消費しない。
   - `geometry.js`: ジオメトリ結合ユーティリティ（`mergeGeos`, `addBoxToGeoList`, `addCylinderToGeoList`）。
   - `surfaces.js`・`neon.js`・`signs.js`・`facade.js`: 表面テクスチャ、HDRネオン材質、ネオン看板・標識テクスチャ、ビル窓の共通補助（窓の明かりの点け消し `enableWindowLife` / `updateWindowLife` を含む）。
+  - `signModels.js`: 看板のモデル（板1枚の代わりに組み立てる立体の看板）。内照の箱＋アルミ枠と庇 `lightbox`・暗い箱に2本のネオン管 `neon`・電球で縁取った電飾 `marquee`・文字ごとの箱を背骨に積む `stacked`・上から照らすグースネックの投光器付き `gooseneck`（横長）。絵は `createSignTexture` のまま、側面は絵の縁や地の画素を UV で引く。部品は `createSignParts` に溜めて `flushSignParts` で材質ごとに1つへ結合。新宿の雑居ビル（袖看板・屋上の大看板・鉄塔の看板）とすすきの（壁の看板・袖看板）が使う。
   - `facades/`: お台場のホテル・熱海の温泉ホテル・新宿の雑居ビル・西新宿のオフィスの窓材質。
   - `facadeMapping.js`: 窓テクスチャの**実寸貼り**（`applyFacadeMapping`）。オフィス・ホテル・温泉ホテルの材質は、箱の面ごとに1枚引き伸ばすのではなく、1タイル＝8柱間×12階を実寸で繰り返す（横は物体座標、高さはワールドの y）。ガラスの画素には**窓の奥の部屋**（インテリアマッピング：1柱間×1階を奥行きのある箱とみなし、天井の照明列・奥の壁の机・横の壁・床で明るさを変える）を掛ける。ガラスは metalnessMap の B で見分け、部屋が画面で小さいときは効かせない。`interior: false` で外せる。窓の格子にそろえた凹凸は `modelDetails.js` の `facadeGrid` / `addFacadeRelief2` で置く。
-  - `massShade.js`: 建物の量感（のっぺり対策）。街のグループの Standard/Physical 材質の立った面だけに、接地の暗がり・高さのグラデーション（昼は上ほど明るく、夜は上ほど暗く）・夜の低層への照り返し（ムードの色）・縦の汚れ筋・建物ごとの色味のずれを掛ける。`main.js` が曲率より先に `applyMassShadeTo` を呼び、ムードは `setMassShadeMood`。窓は増やさない。
+  - `massShade.js`: 建物の量感（のっぺり対策）。街のグループの Standard/Physical 材質の立った面だけに、接地の暗がり・高さのグラデーション（昼は上ほど明るく、夜は上ほど暗く）・夜の低層への照り返し（ムードの色）・夜の光の扇（街灯・看板が道路側の壁に落とす扇形の光だまり。ガラス・金属には乗せない）・道路を向かない壁を夜は少し沈める・縦の汚れ筋・建物ごとの色味のずれを掛ける。`main.js` が曲率より先に `applyMassShadeTo` を呼び、ムードは `setMassShadeMood`。窓は増やさない。
   - `fogScale.js`: 霧の効きを材質ごとに弱める（`applyFogScale(material, { value })`）。遠景のランドマーク（新宿の超高層・お台場の吊り橋の遠景）用。
   - `rooftopAds.js`: 80s大型ルーフトップ広告看板（テクスチャ・文言と配色・`buildRooftopBillboard`）。
 - `js/modelDetails.js`: 景観・人物・他車用の共有形状と材質（`roundedBox`, `modelMats`, `addFacadeRelief`、屋上の輪郭を崩す室外機・アンテナ `addRooftopSilhouette` 等）。初期化時に生成し、走行中には生成しない。
