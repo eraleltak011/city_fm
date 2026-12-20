@@ -29,14 +29,13 @@ export function buildStreets(ctx) {
   for (let i = 0; i < CONFIG.ARCH_COUNT; i++) {
     const g = new THREE.Group();
     const steelGeos = [];
+    const lampGeos = [];
     // 左（海側）・右（温泉街側）の湾曲アーム街灯。間隔の中ほどにもう1組置いて、光だまりを連ねる
     [0, -CONFIG.ARCH_SPACING / 2].forEach(lz => [-1, 1].forEach(s => {
       const px = s * 10.6;
       addCylinderToGeoList(steelGeos, 0.1, 0.16, 8.4, 8, px, 4.2, lz);
       addBoxToGeoList(steelGeos, 2.4, 0.12, 0.12, px - s * 1.1, 8.3, lz);
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.18, 0.42), sodiumLampMat);
-      lamp.position.set(px - s * 2.1, 8.18, lz);
-      g.add(lamp);
+      addBoxToGeoList(lampGeos, 0.9, 0.18, 0.42, px - s * 2.1, 8.18, lz);
       addRoadLight(g, px - s * 2.1, 8.18, lz, 0xffb35a, { pool: true });
     }));
     if (i % 4 === 1) {
@@ -52,6 +51,8 @@ export function buildStreets(ctx) {
       g.userData.signSlot = Math.floor(i / 4) % 2;
       g.userData.signSection = -1;
     }
+    // 灯具は1基ぶんを1メッシュに結合する（4灯で描画1回）
+    g.add(new THREE.Mesh(mergeGeos(lampGeos), sodiumLampMat));
     const merged = mergeGeos(steelGeos);
     if (merged) g.add(new THREE.Mesh(merged, sharedMat.steel));
     g.position.z = -i * CONFIG.ARCH_SPACING;

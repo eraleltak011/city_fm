@@ -1,7 +1,7 @@
 // 生成は build…() の呼び出し時だけ（読み込み時には何も作らない）。
 import * as THREE from 'three';
 import { CONFIG } from '../../config.js';
-import { sharedMat, createSignTexture } from '../../materials.js';
+import { sharedMat, createSignTexture, mergeGeos, addBoxToGeoList, addCylinderToGeoList } from '../../materials.js';
 import { BAYSHORE_SECTIONS, LANDMARK_COURSE_POS, sectionIndexAt, wrapLap } from '../../bayshoreSections.js';
 import { TUNNEL_START, TUNNEL_END } from './landmarks/tunnel.js';
 import { wrapZ } from './common.js';
@@ -37,44 +37,43 @@ export function buildGantries({ group }) {
   );
   for (let i = 0; i < CONFIG.ARCH_COUNT; i++) {
     const g = new THREE.Group();
-    const postGeo = new THREE.BoxGeometry(0.45, 9.2, 0.45);
-    const pL = new THREE.Mesh(postGeo, sharedMat.steel); pL.position.set(-10.2, 4.6, 0);
-    const pR = new THREE.Mesh(postGeo, sharedMat.steel); pR.position.set(10.2, 4.6, 0);
-    g.add(pL, pR);
+    // 柱・腕・灯具は材質ごとに1メッシュへ結合する（1基あたり描画3回）
+    const steelGeos = [];
+    const amberGeos = [];
+    const cyanGeos = [];
+    addBoxToGeoList(steelGeos, 0.45, 9.2, 0.45, -10.2, 4.6, 0);
+    addBoxToGeoList(steelGeos, 0.45, 9.2, 0.45, 10.2, 4.6, 0);
 
     // 街灯アーム
     [-1, 1].forEach(s => {
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 0.35), s === -1 ? sharedMat.neonAmber : sharedMat.neonCyan);
-      lamp.position.set(s * 8.6, 8.9, 0);
-      g.add(lamp);
+      addBoxToGeoList(s === -1 ? amberGeos : cyanGeos, 1.4, 0.16, 0.35, s * 8.6, 8.9, 0);
       addRoadLight(g, s * 8.6, 8.9, 0, s === -1 ? 0xffb830 : 0x00d9ff, { pool: true });
     });
 
     // ガントリーの間の街灯柱（光だまりを連ねる）
     [-1, 1].forEach(s => {
       const lz = -CONFIG.ARCH_SPACING / 2;
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 8.8, 8), sharedMat.steel);
-      pole.position.set(s * 10.2, 4.4, lz);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.12, 0.12), sharedMat.steel);
-      arm.position.set(s * 9.4, 8.75, lz);
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.16, 0.35), sharedMat.neonAmber);
-      lamp.position.set(s * 8.7, 8.68, lz);
-      g.add(pole, arm, lamp);
+      addCylinderToGeoList(steelGeos, 0.1, 0.15, 8.8, 8, s * 10.2, 4.4, lz);
+      addBoxToGeoList(steelGeos, 1.8, 0.12, 0.12, s * 9.4, 8.75, lz);
+      addBoxToGeoList(amberGeos, 1.1, 0.16, 0.35, s * 8.7, 8.68, lz);
       addRoadLight(g, s * 8.7, 8.68, lz, 0xffc070, { pool: true, strength: 0.8 });
     });
+    g.add(new THREE.Mesh(mergeGeos(steelGeos), sharedMat.steel),
+      new THREE.Mesh(mergeGeos(amberGeos), sharedMat.neonAmber),
+      new THREE.Mesh(mergeGeos(cyanGeos), sharedMat.neonCyan));
 
     if (i % 3 === 0) {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(21.0, 0.55, 0.45), sharedMat.steel);
-      beam.position.set(0, 8.9, 0);
-      const signBack = new THREE.Mesh(new THREE.BoxGeometry(11.6, 2.36, 0.12), sharedMat.steel);
-      signBack.position.set(0, 8.85, 0.22);
+      const panelGeos = [];
+      addBoxToGeoList(panelGeos, 21.0, 0.55, 0.45, 0, 8.9, 0);
+      addBoxToGeoList(panelGeos, 11.6, 2.36, 0.12, 0, 8.85, 0.22);
+      const frame = new THREE.Mesh(mergeGeos(panelGeos), sharedMat.steel);
       const sign = new THREE.Mesh(
         new THREE.PlaneGeometry(11.5, 2.3),
         new THREE.MeshBasicMaterial({ map: gantrySignTexs[(i / 3) % gantrySignTexs.length], side: THREE.DoubleSide, toneMapped: false })
       );
       sign.position.set(0, 8.85, 0.29);
       const signPanel = new THREE.Group();
-      signPanel.add(beam, signBack, sign);
+      signPanel.add(frame, sign);
       g.add(signPanel);
       g.userData.signPanel = signPanel;
       g.userData.sign = sign;

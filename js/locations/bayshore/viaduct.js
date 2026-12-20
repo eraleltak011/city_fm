@@ -1,6 +1,6 @@
 // 生成は build…() の呼び出し時だけ（読み込み時には何も作らない）。
 import * as THREE from 'three';
-import { sharedMat } from '../../materials.js';
+import { sharedMat, mergeGeos, addBoxToGeoList, addCylinderToGeoList } from '../../materials.js';
 
 // 高架床版＆ガードレール＆ネオン管＆コンクリート橋脚（Z72分割）
 export function buildViaduct({ group }) {
@@ -9,15 +9,14 @@ export function buildViaduct({ group }) {
   group.add(viaductUnderDeck);
 
   // 海上高架橋脚（44mおきに海中へ打ち込まれた強固なコンクリート橋脚）
+  // 動かさないので、全部を1メッシュに結合する（描画1回）
+  const pierGeos = [];
   for (let pz = 12; pz >= -520; pz -= 44) {
-    const pierL = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 7.5, 8), sharedMat.concrete);
-    pierL.position.set(-6.5, -4.5, pz);
-    const pierR = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 7.5, 8), sharedMat.concrete);
-    pierR.position.set(6.5, -4.5, pz);
-    const pierBeam = new THREE.Mesh(new THREE.BoxGeometry(19.4, 1.3, 2.4), sharedMat.concrete);
-    pierBeam.position.set(0, -1.2, pz);
-    group.add(pierL, pierR, pierBeam);
+    addCylinderToGeoList(pierGeos, 0.85, 1.05, 7.5, 8, -6.5, -4.5, pz);
+    addCylinderToGeoList(pierGeos, 0.85, 1.05, 7.5, 8, 6.5, -4.5, pz);
+    addBoxToGeoList(pierGeos, 19.4, 1.3, 2.4, 0, -1.2, pz);
   }
+  group.add(new THREE.Mesh(mergeGeos(pierGeos), sharedMat.concrete));
 
   // ネオン帯：1本の太い帯ではなく、3.5mごとの管の並び（光る管＋暗い継ぎ目＋留め金）。
   // 管の模様はテクスチャで描き、走行に合わせて流す（壁そのものは動かないため）。

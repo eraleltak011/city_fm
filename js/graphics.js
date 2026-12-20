@@ -85,6 +85,8 @@ if (mobileRendering) {
   try {
     mobilePipeline = createMobilePipeline(renderer, scene, camera);
     if (mobilePipeline) {
+      // にじみ（ブルーム）は軽量モードでは切る
+      mobilePipeline.setBloom(qualityMode !== 'light');
       chromaEffect = { offset: mobilePipeline.offset };
       renderer.toneMapping = THREE.NoToneMapping;
     }
@@ -127,6 +129,8 @@ if (mobileRendering) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
 }
 
+// フィルターの色調を出力シェーダーで掛けるとき（スマホの HDR 経路）は、CSS の backdrop-filter を止める（css/style.css）
+document.body.classList.toggle('shader-grade', !!mobilePipeline);
 const drawingSize = new THREE.Vector2();
 function resizeMobileTarget() {
   if (!mobilePipeline) return;
@@ -138,13 +142,15 @@ resizeMobileTarget();
 export const getRenderQualityMode = () => qualityMode;
 export function getRenderQuality() {
   return { enabled: mobileRendering, mode: qualityMode, ratio: renderer.getPixelRatio(),
-    width: canvas.width, height: canvas.height, backend: mobilePipeline ? 'mobile-hdr' : (mobileRendering ? 'native' : 'desktop') };
+    width: canvas.width, height: canvas.height, backend: mobilePipeline ? 'mobile-hdr' : (mobileRendering ? 'native' : 'desktop'),
+    bloom: !!mobilePipeline && mobilePipeline.hasBloom() };
 }
 export function setRenderQuality(mode) {
   if (!mobileRendering) return;
   qualityMode = normalizeQuality(mode);
   saveQuality(qualityMode);
   qualityController.configure(mobileLimits());
+  if (mobilePipeline) mobilePipeline.setBloom(qualityMode !== 'light');
   resizeGraphics();
 }
 export function updateRenderQuality(now, active) {

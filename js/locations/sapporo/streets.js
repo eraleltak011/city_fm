@@ -33,6 +33,7 @@ export function buildStreets(ctx) {
     const g = new THREE.Group();
     const steelGeos = [];
     const snowCapGeos = [];
+    const lampGeos = [];
     // 間隔の中ほどにもう1組置いて、光だまりを連ねる
     [0, -CONFIG.ARCH_SPACING / 2].forEach(lz => [-1, 1].forEach(s => {
       const px = s * 10.9;
@@ -40,9 +41,7 @@ export function buildStreets(ctx) {
       // 二灯式：道路側と歩道側に腕を伸ばす
       addBoxToGeoList(steelGeos, 3.0, 0.12, 0.12, px, 8.6, lz);
       [-1, 1].forEach(arm => {
-        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.2, 0.44), i % 2 === 0 ? lampMat : sodiumLampMat);
-        lamp.position.set(px + arm * 1.4, 8.45, lz);
-        g.add(lamp);
+        addBoxToGeoList(lampGeos, 0.8, 0.2, 0.44, px + arm * 1.4, 8.45, lz);
         // 道路側の灯だけが路面に光を落とす（歩道側は roadGlow が範囲外として省く）
         addRoadLight(g, px + arm * 1.4, 8.45, lz, i % 2 === 0 ? 0xfff0d8 : 0xffb35a, { pool: true });
         addBoxToGeoList(snowCapGeos, 0.9, 0.12, 0.5, px + arm * 1.4, 8.72, lz);
@@ -62,6 +61,8 @@ export function buildStreets(ctx) {
       g.userData.signSlot = Math.floor(i / 4) % 2;
       g.userData.signSection = -1;
     }
+    // 灯具は1基ぶんを1メッシュに結合する（8灯で描画1回）
+    g.add(new THREE.Mesh(mergeGeos(lampGeos), i % 2 === 0 ? lampMat : sodiumLampMat));
     g.add(new THREE.Mesh(mergeGeos(steelGeos), sharedMat.steel));
     g.add(new THREE.Mesh(mergeGeos(snowCapGeos), snowMat));
     g.position.z = -i * CONFIG.ARCH_SPACING;

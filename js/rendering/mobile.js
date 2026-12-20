@@ -1,7 +1,26 @@
 // スマホ専用: HDRシーン1回＋画面全体の処理1回。
-// 輪郭補正・ACES・色収差・周辺減光・フィルムの粒子を1つのシェーダーへまとめる。
+// 輪郭補正・ACES・色収差・周辺減光・フィルムの粒子・フィルターの色調を1つのシェーダーへまとめる。
+// ネオンのにじみ（ブルーム）は bloom.js の小さな画面で作り、出力で1回読んで足す。
 import * as THREE from 'three';
 import { FILM_GRAIN_GLSL, filmStrength, nextFilmSeed } from '../filmGrain.js';
+import { FILTER_CONFIG } from '../filters.js';
+import { gradeTransform } from './grade.js';
+import { createBloom } from './bloom.js';
+
+// フィルターごとの色調の行列（読み込み時に1回作る。走行中は参照するだけ）
+const GRADES = {};
+for (const key in FILTER_CONFIG) {
+  const steps = FILTER_CONFIG[key].grade;
+  if (!steps) continue;
+  const { matrix: m, offset } = gradeTransform(steps);
+  // Matrix3.set は行優先
+  GRADES[key] = { matrix: new THREE.Matrix3().set(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]), offset: new THREE.Vector3(...offset) };
+}
+const IDENTITY = new THREE.Matrix3();
+
+// にじみの強さ（夜 / 昼）
+const BLOOM_NIGHT = 0.7;
+const BLOOM_DAY = 0.2;
 
 export function createMobilePipeline(renderer, scene, camera) {
   if (!renderer.extensions.has('EXT_color_buffer_float')) return null;
@@ -30,16 +49,25 @@ export function createMobilePipeline(renderer, scene, camera) {
     tScene: { value: target.texture }, uTexel: { value: new THREE.Vector2(1, 1) },
     uChroma: { value: offset }, toneMappingExposure: { value: 1.05 },
     uFilm: { value: 0 }, uDaylight: { value: 0 },
-    uGrain: { value: 0 }, uScan: { value: 0 }, uSeed: { value: 0 }
+    uGrain: { value: 0 }, uScan: { value: 0 }, uSeed: { value: 0 },
+    tBloom: { value: null }, uBloom: { value: 0 },
+    uGrade: { value: 0 }, uGradeMatrix: { value: IDENTITY }, uGradeOffset: { value: new THREE.Vector3() }
   };
+  let bloom = null;
+  let bloomOn = true;
+  try { bloom = createBloom(renderer, target.texture); }
+  catch (error) { console.warn('Bloom unavailable:', error); }
+  if (bloom) uniforms.tBloom.value = bloom.texture;
   const material = new THREE.ShaderMaterial({
     name: 'MobileClearOutput', uniforms, depthTest: false, depthWrite: false, toneMapped: false,
     vertexShader: `varying vec2 vUv;
       void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
     fragmentShader: `
-      uniform sampler2D tScene;
+      uniform sampler2D tScene, tBloom;
       uniform vec2 uTexel, uChroma;
-      uniform float uFilm, uDaylight, uGrain, uScan, uSeed;
+      uniform float uFilm, uDaylight, uGrain, uScan, uSeed, uBloom, uGrade;
+      uniform mat3 uGradeMatrix;
+      uniform vec3 uGradeOffset;
       varying vec2 vUv;
       ${FILM_GRAIN_GLSL}
       #include <tonemapping_pars_fragment>
@@ -74,6 +102,8 @@ export function createMobilePipeline(renderer, scene, camera) {
           color.r = mix(color.r, readScene(vUv + shift).r, 0.45);
           color.b = mix(color.b, readScene(vUv - shift).b, 0.45);
         }
+        // ネオン・灯火のにじみ（HDRのまま足してからトーンマップ）
+        if (uBloom > 0.0) color += texture2D(tBloom, vUv).rgb * uBloom;
         color = ACESFilmicToneMapping(color);
         if (uFilm > 0.5) {
           float gray = dot(color, vec3(0.2126, 0.7152, 0.0722));
@@ -84,6 +114,8 @@ export function createMobilePipeline(renderer, scene, camera) {
         color = applyFilm(color, gl_FragCoord.xy, uGrain, uScan, uSeed);
         gl_FragColor = vec4(max(color, vec3(0.0)), 1.0);
         #include <colorspace_fragment>
+        // フィルターの色調は CSS と同じく sRGB の色に掛ける
+        if (uGrade > 0.5) gl_FragColor.rgb = clamp(uGradeMatrix * gl_FragColor.rgb + uGradeOffset, 0.0, 1.0);
       }`
   });
   const geometry = new THREE.BufferGeometry();
@@ -99,7 +131,11 @@ export function createMobilePipeline(renderer, scene, camera) {
     setSize(width, height) {
       target.setSize(Math.max(1, Math.floor(width)), Math.max(1, Math.floor(height)));
       uniforms.uTexel.value.set(1 / target.width, 1 / target.height);
+      if (bloom) bloom.setSize(target.width, target.height);
     },
+    // にじみの入切（軽量モードでは切る）
+    setBloom(enabled) { bloomOn = !!enabled; },
+    hasBloom: () => !!bloom && bloomOn,
     render(filter, daylight) {
       const previousTarget = renderer.getRenderTarget();
       const previousClear = renderer.autoClear;
@@ -112,12 +148,22 @@ export function createMobilePipeline(renderer, scene, camera) {
       uniforms.uScan.value = 0;
       uniforms.uSeed.value = nextFilmSeed(uniforms.uSeed.value);
       uniforms.toneMappingExposure.value = renderer.toneMappingExposure;
+      const grade = GRADES[filter];
+      uniforms.uGrade.value = grade ? 1 : 0;
+      if (grade) {
+        uniforms.uGradeMatrix.value = grade.matrix;
+        uniforms.uGradeOffset.value = grade.offset;
+      }
+      const useBloom = !!bloom && bloomOn;
+      // 昼は空や白い壁まで光らせないように弱める
+      uniforms.uBloom.value = useBloom ? (daylight ? BLOOM_DAY : BLOOM_NIGHT) : 0;
       try {
         renderer.autoClear = true;
         if (previousInfoReset) renderer.info.reset();
         renderer.info.autoReset = false;
         renderer.setRenderTarget(target);
         renderer.render(scene, camera);
+        if (useBloom) bloom.render();
         renderer.setRenderTarget(previousTarget);
         renderer.render(output, outputCamera);
       } finally {
@@ -126,7 +172,10 @@ export function createMobilePipeline(renderer, scene, camera) {
         renderer.info.autoReset = previousInfoReset;
       }
     },
-    compile() { return renderer.compileAsync ? renderer.compileAsync(output, outputCamera) : renderer.compile(output, outputCamera); },
-    dispose() { target.dispose(); geometry.dispose(); material.dispose(); }
+    compile() {
+      if (bloom) bloom.compile();
+      return renderer.compileAsync ? renderer.compileAsync(output, outputCamera) : renderer.compile(output, outputCamera);
+    },
+    dispose() { target.dispose(); geometry.dispose(); material.dispose(); if (bloom) bloom.dispose(); }
   };
 }

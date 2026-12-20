@@ -1,6 +1,6 @@
 // 生成は build…() の呼び出し時だけ（読み込み時には何も作らない）。
 import * as THREE from 'three';
-import { sharedMat, aviationBeaconMat, mergeGeos, addBoxToGeoList } from '../../../materials.js';
+import { sharedMat, aviationBeaconMat, mergeGeos, addBoxToGeoList, addCylinderToGeoList } from '../../../materials.js';
 import { addBeam } from './common.js';
 
 // 湾岸レインボー吊り橋×2基（主塔基礎ピア・吊り下げワイヤー・アンカーブロック・航空障害灯・補剛トラス）
@@ -84,6 +84,8 @@ export function buildRainbowBridge({ group }) {
     }
 
     // 立体メインケーブル＆アンカーブロック＆吊り下げワイヤー
+    const anchorGeos = [];
+    const wireGeos = [];
     [-12.2, 12.2].forEach(x => {
       const pts = [];
       for (let k = -8; k <= 8; k++) {
@@ -99,9 +101,7 @@ export function buildRainbowBridge({ group }) {
 
       // 道路両端のケーブル固定アンカーブロック
       [-72, 72].forEach(az => {
-        const anc = new THREE.Mesh(new THREE.BoxGeometry(3.4, 4.2, 5.2), sharedMat.concrete);
-        anc.position.set(x, 1.2, az);
-        bg.add(anc);
+        addBoxToGeoList(anchorGeos, 3.4, 4.2, 5.2, x, 1.2, az);
       });
 
       // 垂直吊り下げハンガーワイヤー
@@ -111,12 +111,13 @@ export function buildRainbowBridge({ group }) {
         const topY = 1.2 + (1 - norm) * 47.8 * (1 - norm * 0.25);
         const wireH = topY - 1.2;
         if (wireH > 0.6) {
-          const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, wireH, 6), sharedMat.silverMetal);
-          wire.position.set(x, 1.2 + wireH / 2, hz);
-          bg.add(wire);
+          addCylinderToGeoList(wireGeos, 0.06, 0.06, wireH, 6, x, 1.2 + wireH / 2, hz);
         }
       }
     });
+    // アンカーブロックとハンガーワイヤーは、それぞれ1メッシュに結合する
+    bg.add(new THREE.Mesh(mergeGeos(anchorGeos), sharedMat.concrete),
+      new THREE.Mesh(mergeGeos(wireGeos), sharedMat.silverMetal));
 
     // 道路側面の補剛トラス桁：上弦材・下弦材・垂直材・斜材（ワーレントラス）と、桁下の横構
     {

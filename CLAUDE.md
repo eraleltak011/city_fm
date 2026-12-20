@@ -7,7 +7,7 @@
 - **Zero-Allocation ループ**: `requestAnimationFrame` アニメーションループ内での `new` 演算（Vector3, Color, Object等のインスタンス生成）は厳禁。全プロパティは `setRGB` / `position.set` 等でインプレース更新。
 - **Draw Call 圧縮（Geometry Merging）**:
   - 同一マテリアルを使用する静的・半静的パーツ（コンクリート構造体、スチール設備、ピロティ柱、バルコニー、マリオン柱、トラス鉄骨等）は、初期化時に `BufferGeometryUtils.mergeGeometries` で結合してメッシュ数を極小化（60FPS維持）。
-- **Tone Mapping 設定**: ネオンのHDR発光を活かすため、発光マテリアル（MeshBasicMaterial等）には `toneMapped: false` を指定（BloomはGPU負荷削減のため廃止）。
+- **Tone Mapping 設定**: ネオンのHDR発光を活かすため、発光マテリアル（MeshBasicMaterial等）には `toneMapped: false` を指定（にじみ＝ブルームはスマホの描画経路だけ：`js/rendering/bloom.js`。PC の EffectComposer には入れていない）。
 
 ---
 
@@ -23,7 +23,7 @@
 - `js/state.js`: アプリケーション状態（巡航速度の初期値60km/h（速度スライダーで30〜240km/h）、初期俯瞰カメラ `aerial`、走行位置、天候、ビートエネルギー等、自車初期レーン0）。
 - `js/graphics.js`: Three.js レンダラー、カメラ（PC基準画角56°厳格維持＆スマホ適正広角化）、シーン、PostProcessing 初期化。PCの EffectComposer（色収差・周辺減光・ACES・フィルム感の1パス＋FXAA の1パス）とスマホ用描画経路（`js/rendering/`）を選ぶ窓口で、サイズ変更・画質変更・毎フレーム描画もここを通す。PCも描画が間に合わないときだけ描画倍率を MAX_DPR から 1.0 まで下げる（`quality.js` の `AdaptiveResolution` をスマホと共用、`updateRenderQuality`）。`prewarmObjects` は隠れている物・画面外の物・付け替え用の材質も小さな画面へ1回描き、シェーダーとGPUへの転送をロード中に済ませる（1周目の引っかかり対策）。シーンの行列は自動更新を切り、`updateSceneMatrices` で1フレーム1回・非表示の一番上の物（他の街）を飛ばして更新する（`main.js` が描画の直前に呼ぶ）。環境マップ（`rebuildEnvironment`）：シーン全体は手描きの街。夜はもう1枚、実写の夜景HDRI（`assets/hdri/`、起動時に `loadEnvironmentAssets` で1回だけ読む）をムードの色で染めて手描きの街を加算で重ねた PMREM を作り、`js/reflections.js` に登録した光る材質だけに差す。昼と読み込み失敗時は手描きだけ。
 - `js/reflections.js`: 夜景HDRIを映す材質の登録（`useCityReflections(material)`）。車の塗装・ガラス・メッキ、共有の暗いガラス・銀の金属、窓の材質（`applyFacadeMapping`）が登録する。路面・水面は登録しない（ネオンの照りの色を変えないため）。
-- `js/rendering/`: スマホ用の描画経路（`mobile.js`：HDRターゲット1枚＋出力処理、`quality.js`：描画倍率の自動調整、`profile.js`：端末判定・比較用URL・画質の保存）。詳しくは `js/rendering/README.md`。
+- `js/rendering/`: スマホ用の描画経路（`mobile.js`：HDRターゲット1枚＋出力処理（フィルターの色調もここで掛ける）、`bloom.js`：ネオン・灯火のにじみ、`grade.js`：フィルターの色調の行列、`quality.js`：描画倍率の自動調整、`profile.js`：端末判定・比較用URL・画質の保存）。詳しくは `js/rendering/README.md`。
 - `js/session.js`: 走行ループ（`CruiseLoop`：画面のrAFに追従し、停止・復帰中は時刻を進めない）と周回位置（`advanceCourse`）。長時間走行でも履歴を溜めない。
 - `js/curvature.js`: コースのカーブ（X）と勾配・起伏（Y）の算出と頂点シェーダー曲率変形。起伏は街ごとに道路から横に離れるほど弱められる（`setSlopeFade`。お台場は |x| 30〜200m で弱め、平らな海面の上で沖のビルが浮かないようにする）。
 - `js/environment.js`: スカイドーム（シェーダーの空：色の段・地平線の街明かり・下から照らされた夜の雲・ディザでバンディング防止。設定はムードの `skyGlow`・`clouds` 等と街の `skyGlow` 倍率）、星空、レトロサン、反射水面、プロシージャル道路。

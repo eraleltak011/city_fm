@@ -215,3 +215,10 @@ html, body {
 }
 .mobile-renderer .filter-tokyo-static::before { opacity: 0.12; animation: none; top: 30%; }
 .mobile-renderer.daylight .filter-tokyo-static { background: transparent; }
+
+/* スマホの HDR 経路は色調を出力シェーダーで掛ける（js/rendering/mobile.js）。画面全体の backdrop-filter は使わない。
+   重ねる模様（周辺の色・走査線）は各フィルターの background のまま。 */
+.shader-grade #screen-filter-layer {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}

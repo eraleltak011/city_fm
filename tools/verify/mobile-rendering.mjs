@@ -69,6 +69,7 @@ async function loadGraphics({ mobile = true, search = '', hdr = true, complete =
     getRenderTarget() { return this.target; }
     setRenderTarget(target) { this.target = target; }
     render(scene, camera) { calls.push({ scene, camera, target: this.target }); if (this.failRender) throw Error('Render failed'); }
+    compile(scene) { calls.push({ compile: scene }); }
     async compileAsync(scene) { calls.push({ compile: scene }); }
   }
   class Composer {
@@ -130,10 +131,27 @@ assert.equal(mobile.graphics.composer, null);
 await mobile.graphics.prepareGraphics();
 mobile.calls.length = 0;
 mobile.graphics.renderFrame(1 / 60, 'none', false);
-assert.equal(mobile.calls.length, 2);
+// シーン1回 → にじみ5回（1/4 へ取り出し・1/8・1/16・戻し2回）→ 出力1回
+assert.equal(mobile.graphics.getRenderQuality().bloom, true);
+assert.equal(mobile.calls.length, 7);
 assert.equal(mobile.calls[0].target.width, mobile.canvas.width);
-assert.equal(mobile.calls[1].target, null);
+assert.deepEqual(mobile.calls.slice(1, 6).map(c => c.target.width), [4, 8, 16, 8, 4].map(d => Math.round(mobile.canvas.width / d)));
+assert.equal(mobile.calls[6].target, null);
 assert.equal(mobile.graphics.renderer.autoClear, true);
+{
+  // フィルターの色調は出力シェーダーの行列で掛ける（色調のないフィルターでは切る）
+  const outputUniforms = mobile.calls[6].scene.children[0].material.uniforms;
+  assert.equal(outputUniforms.uGrade.value, 0);
+  assert.ok(outputUniforms.uBloom.value > 0);
+  mobile.graphics.renderFrame(1 / 60, 'silver', false);
+  assert.equal(outputUniforms.uGrade.value, 1);
+  const e = outputUniforms.uGradeMatrix.value.elements;
+  assert.ok(Math.abs(e[0] - e[1]) < 1e-9 && Math.abs(e[1] - e[2]) < 1e-9, 'Silver Screen must map every channel to the same gray');
+  const nightBloom = outputUniforms.uBloom.value;
+  mobile.graphics.renderFrame(1 / 60, 'tokyo_static', true);
+  assert.equal(outputUniforms.uGrade.value, 0);
+  assert.ok(outputUniforms.uBloom.value < nightBloom, 'Bloom must be weaker in daylight');
+}
 mobile.graphics.setRenderQuality('high');
 assert.equal(mobile.canvas.width, 1170);
 assert.equal(mobile.canvas.height, 2532);
@@ -146,6 +164,12 @@ assert.equal(mobile.canvas.height, 1170);
 mobile.graphics.setRenderQuality('light');
 assert.equal(mobile.graphics.getRenderQualityMode(), 'light');
 assert.equal(mobile.stored.get('cityfm.mobile.quality'), 'light');
+// 軽量モードはにじみを切る（シーン1回＋出力1回）
+mobile.calls.length = 0;
+mobile.graphics.renderFrame(1 / 60, 'none', false);
+assert.equal(mobile.graphics.getRenderQuality().bloom, false);
+assert.equal(mobile.calls.length, 2);
+assert.equal(mobile.calls[1].scene.children[0].material.uniforms.uBloom.value, 0);
 mobile.graphics.renderer.failRender = true;
 assert.throws(() => mobile.graphics.renderFrame(1 / 60, 'none', false));
 assert.equal(mobile.graphics.renderer.getRenderTarget(), null);
@@ -215,5 +239,5 @@ const blocked = await loadGraphics({ search: '?quality=invalid', blockedStorage:
 assert.equal(blocked.graphics.getRenderQualityMode(), 'auto');
 blocked.graphics.setRenderQuality('high');
 assert.equal(blocked.graphics.getRenderQualityMode(), 'high');
-console.log('PASS: pixel budgets, adaptive stability, portrait/landscape resize, quality persistence, blocked storage, HDR/fallback paths, render-state recovery, legacy and desktop pipelines, render-list reuse, environment disposal/failure recovery.');
+console.log('PASS: pixel budgets, bloom passes and filter grading, adaptive stability, portrait/landscape resize, quality persistence, blocked storage, HDR/fallback paths, render-state recovery, legacy and desktop pipelines, render-list reuse, environment disposal/failure recovery.');
 console.log('390×844 / DPR 3: legacy 487×1055; auto initial 780×1688; high 1170×2532. GPU appearance/FPS not measured by this test.');
