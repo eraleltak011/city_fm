@@ -8,6 +8,7 @@
     "verify:run": "node tools/verify/run.mjs --run-only",
     "verify:mobile": "node --experimental-vm-modules tools/verify/mobile-rendering.mjs",
     "verify:session": "node --experimental-vm-modules tools/verify/long-session.mjs",
+    "verify:sound": "node tools/verify/drive-sound.mjs",
     "perf": "node tools/perf/run.mjs"
   },
   "devDependencies": {
