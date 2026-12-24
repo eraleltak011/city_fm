@@ -34,7 +34,10 @@ export async function boot({ loadApp = () => import('./main.js'), paint = nextPa
     return true;
   } catch (error) {
     console.error('Initial scene loading failed:', error);
-    stage(progress ? progress.value : 0, '準備を完了できませんでした。再読み込みしてください。');
+    // WebGL が使えない端末では、何度読み直しても始まらない。理由を先に伝える
+    stage(progress ? progress.value : 0, /webgl/i.test(error?.message || '')
+      ? 'このブラウザでは3Dの景色を表示できません。別のブラウザで開くか、グラフィックの設定を確かめてください。'
+      : '準備を完了できませんでした。再読み込みしてください。');
     document.body.setAttribute('aria-busy', 'false');
     if (retry) {
       retry.hidden = false;

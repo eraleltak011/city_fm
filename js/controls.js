@@ -8,6 +8,8 @@ import { renderer, mobileRendererEnabled, getRenderQualityMode, setRenderQuality
 import { initPerfMeter, setPerfMeter, isPerfMeterOn, onPerfMeterChange } from './perfMeter.js';
 import { radioState, turnRadioOn, turnRadioOff, tuneStation, playStaticNoise, loadStationList, selectStationFromList } from './radio.js';
 import { applyMood, applyFilter, applyLocation, nextLocation } from './sceneSettings.js';
+import { loadPrefs, savePref } from './prefs.js';
+import { initDriveSound, setDriveSoundLevel } from './driveSound.js';
 
 // 検証ハーネス（tools/verify）は controls.js からこれらを呼ぶ
 export { applyMood, applyFilter, applyLocation, commitLocation } from './sceneSettings.js';
@@ -52,6 +54,12 @@ function buildSheetButtons() {
 }
 
 export function initControls() {
+  // 前に選んだ設定から始める（無ければ state.js の初期値）
+  const saved = loadPrefs();
+  state.screenFilter = saved.filter ?? state.screenFilter;
+  state.speedKmh = saved.speed ?? state.speedKmh;
+  state.radioVolume = saved.volume ?? state.radioVolume;
+  state.radioBand = saved.band ?? state.radioBand;
   buildSheetButtons();
   const qualityButtons = document.querySelectorAll('[data-render-quality]');
   const syncQuality = () => qualityButtons.forEach(button => {
@@ -75,6 +83,18 @@ export function initControls() {
   onPerfMeterChange(syncPerf);
   perfButtons.forEach(button => button.addEventListener('click', () => setPerfMeter(button.dataset.perfMeter === 'on')));
   initPerfMeter(renderer);
+  const soundButtons = document.querySelectorAll('[data-drive-sound]');
+  const syncSound = () => soundButtons.forEach(button => {
+    const active = button.dataset.driveSound === saved.sound;
+    button.classList.toggle('pill-active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  soundButtons.forEach(button => button.addEventListener('click', () => {
+    setDriveSoundLevel(button.dataset.driveSound);
+    syncSound();
+  }));
+  syncSound();
+  initDriveSound();
   document.querySelectorAll('.loc-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const targetLoc = btn.dataset.location;
@@ -104,6 +124,7 @@ export function initControls() {
     btn.addEventListener('click', () => {
       const band = btn.dataset.band;
       state.radioBand = band;
+      savePref('band', band);
       document.querySelectorAll('.band-btn').forEach(b => b.classList.toggle('pill-active', b.dataset.band === band));
       if (state.isRadioOn) turnRadioOn(band);
       else {
@@ -129,6 +150,7 @@ export function initControls() {
     btn.addEventListener('click', () => {
       const fKey = btn.dataset.filter;
       applyFilter(fKey);
+      savePref('filter', fKey);
       showToast(FILTER_CONFIG[fKey].toast);
     });
   });
@@ -172,9 +194,11 @@ export function initControls() {
   // 音量スライダー（PC・スマホ両対応・同期）
   const volumeSliders = document.querySelectorAll('.radio-vol-slider');
   volumeSliders.forEach(slider => {
+    slider.value = Math.round(state.radioVolume * 100);
     slider.addEventListener('input', (e) => {
       const val = Number(e.target.value);
       state.radioVolume = val / 100;
+      savePref('volume', state.radioVolume);
       if (radioState.audioEl) radioState.audioEl.volume = state.radioVolume;
       volumeSliders.forEach(s => {
         if (s !== e.target) s.value = val;
@@ -188,6 +212,7 @@ export function initControls() {
   function setCruiseSpeed(speed, notify = false) {
     const val = Math.max(30, Math.min(240, Math.round(speed)));
     state.speedKmh = val;
+    if (state.isStarted) savePref('speed', val); // 起動時の反映では書かない
     speedSliders.forEach(s => {
       s.value = val;
     });
@@ -339,6 +364,7 @@ export function initControls() {
       const nextIdx = (keys.indexOf(state.screenFilter) + 1) % keys.length;
       const nextKey = keys[nextIdx];
       applyFilter(nextKey);
+      savePref('filter', nextKey);
       showToast(FILTER_CONFIG[nextKey].toast);
     }
     else if (e.key === '[') { playStaticNoise(); if (state.isRadioOn) tuneStation(radioState.index - 1, true); }

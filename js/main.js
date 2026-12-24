@@ -35,6 +35,7 @@ import { updateTraffic, updatePlayerDriving } from './traffic.js';
 import { rainSystem, snowSystem, updateEvents } from './events.js';
 import { setRadioMuffle, radioState } from './radio.js';
 import { updateTunnelFx, getTunnelProgress } from './tunnelFx.js';
+import { updateDriveSound } from './driveSound.js';
 import { updateRoadGlow } from './roadGlow.js';
 import { updateFarTraffic } from './farTraffic.js';
 import { updateCarGlow } from './carGlow.js';
@@ -286,6 +287,7 @@ function animate(dt, elapsed, now) {
   // トンネル走行演出（画面の滲み・照明通過・ライティング・反響音・継ぎ目の振動）
   lastTunnelShake = updateTunnelFx(dt, elapsed);
   camera.position.y += lastTunnelShake;
+  updateDriveSound(dt, elapsed, MOODS[state.mood], inTunnel);
 
   // 濡れた路面の光（カメラ位置が決まってから並べる）
   updateRoadGlow(camera);

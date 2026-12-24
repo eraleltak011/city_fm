@@ -224,7 +224,7 @@ body.is-ready .ts-logo-script { animation: ts-script-in 1.4s var(--ease) 1.5s fo
 
 .ts-logo-sub {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px;
-  margin: 6px 0 0 6px;
+  margin: clamp(10px, 2.2vw, 34px) 0 0 6px; /* 斜めの Midnight の下へはみ出す g に重ねない */
   font: 800 clamp(11px, 1.3vw, 14px)/1.2 'Orbitron', sans-serif; letter-spacing: .52em; color: var(--gold);
   text-shadow: 0 0 12px rgba(255, 190, 90, .55);
 }
@@ -449,6 +449,8 @@ body.is-ready .ts-ticker { opacity: 1; }
 @media (max-height: 560px) and (orientation: landscape) {
   .ts-logo-main { font-size: clamp(48px, 9vw, 96px); }
   .ts-logo-script { font-size: clamp(40px, 7vw, 76px); }
+  .ts-logo-sub { margin-top: 8px; }
+  .ts-attract { justify-self: end; padding-bottom: 0; } /* 低い画面では、ロゴの下の行にボタンを重ねない */
   .ts-card-art { aspect-ratio: 3 / 1; }
   .ts-card-tag { display: none; }
 }
